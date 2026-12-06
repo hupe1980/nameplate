@@ -1,0 +1,19 @@
+[package]
+name = "bestand-events"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The CloudEvents catalogue of the bestand asset register: its event types and payloads; no_std, no I/O"
+documentation = "https://docs.rs/bestand-events"
+readme = "../../README.md"
+keywords = ["cloudevents", "events", "asset-management", "utility", "no-std"]
+categories = ["encoding", "no-std"]
+include = ["/src", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[dependencies]
+
+[lints]
+workspace = true
