@@ -25,7 +25,7 @@ jobs:
         env:
           RUSTDOCFLAGS: -Dwarnings
       - run: rustup target add thumbv7em-none-eabihf
-      - run: cargo check --locked --lib -p bestand -p bestand-events --target thumbv7em-none-eabihf
+      - run: cargo check --locked --lib -p nameplate -p nameplate-events --target thumbv7em-none-eabihf
       - run: cargo package --locked --workspace
 
   deny:

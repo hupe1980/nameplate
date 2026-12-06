@@ -1,4 +1,4 @@
-//! The CloudEvents catalogue of the bestand asset register.
+//! The CloudEvents catalogue of the nameplate asset register.
 //!
 //! Every event the register emits has a `type` under [`TYPE_PREFIX`]. The catalogue
 //! entries, their payloads and the envelope follow; this first release holds the prefix
@@ -7,7 +7,7 @@
 #![forbid(unsafe_code)]
 
 /// The prefix of every event type the register emits, ending with a dot.
-pub const TYPE_PREFIX: &str = "de.bestand.";
+pub const TYPE_PREFIX: &str = "de.nameplate.";
 
 /// Whether `ty` is one of the register's own event types: the prefix followed by at
 /// least one non-empty, dot-separated segment of lower-case ASCII letters, digits or `-`.
@@ -27,9 +27,10 @@ mod tests {
 
     #[test]
     fn own_types() {
-        assert!(is_own_type("de.bestand.device.installed"));
-        assert!(is_own_type("de.bestand.lot.sampled"));
-        for no in ["de.bestand.", "de.bestand", "de.bestand..x", "de.bestand.Device", "de.mako.x", ""] {
+        assert!(is_own_type("de.nameplate.device.installed"));
+        assert!(is_own_type("de.nameplate.lot.sampled"));
+        for no in ["de.nameplate.", "de.nameplate", "de.nameplate..x", "de.nameplate.Device", "de.mako.x", ""]
+        {
             assert!(!is_own_type(no), "{no}");
         }
     }

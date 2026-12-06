@@ -1,16 +1,16 @@
-//! The service shell of the bestand asset register.
+//! The service shell of the nameplate asset register.
 //!
 //! A daemon built on this crate reads its configuration, serves its probes and reports
 //! telemetry exactly as the register's own daemon does, so it can sit beside it. This
 //! first release holds the configuration naming rule: every setting is an environment
-//! variable `BESTAND_<KEY>`, and a secret may come from a file named in
-//! `BESTAND_<KEY>_FILE`.
+//! variable `NAMEPLATE_<KEY>`, and a secret may come from a file named in
+//! `NAMEPLATE_<KEY>_FILE`.
 #![forbid(unsafe_code)]
 
 /// The prefix of every environment variable the shell reads.
-pub const ENV_PREFIX: &str = "BESTAND_";
+pub const ENV_PREFIX: &str = "NAMEPLATE_";
 
-/// The environment variable that holds `key`: `BESTAND_` and the key in upper case,
+/// The environment variable that holds `key`: `NAMEPLATE_` and the key in upper case,
 /// with `-` and `.` written as `_`.
 pub fn env_var(key: &str) -> String {
     let mut name = String::with_capacity(ENV_PREFIX.len() + key.len());
@@ -36,8 +36,8 @@ mod tests {
 
     #[test]
     fn names() {
-        assert_eq!(env_var("database-url"), "BESTAND_DATABASE_URL");
-        assert_eq!(env_var("ops.port"), "BESTAND_OPS_PORT");
-        assert_eq!(file_var("database-url"), "BESTAND_DATABASE_URL_FILE");
+        assert_eq!(env_var("database-url"), "NAMEPLATE_DATABASE_URL");
+        assert_eq!(env_var("ops.port"), "NAMEPLATE_OPS_PORT");
+        assert_eq!(file_var("database-url"), "NAMEPLATE_DATABASE_URL_FILE");
     }
 }

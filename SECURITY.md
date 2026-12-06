@@ -8,7 +8,7 @@ someone without the right to see it, is a bug; please report one privately.
 ## Reporting
 
 Please report vulnerabilities privately through
-[GitHub security advisories](https://github.com/hupe1980/bestand/security/advisories/new)
+[GitHub security advisories](https://github.com/hupe1980/nameplate/security/advisories/new)
 rather than a public issue.
 
 ## Supported versions

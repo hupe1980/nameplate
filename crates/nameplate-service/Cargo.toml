@@ -1,13 +1,13 @@
 [package]
-name = "bestand-service"
+name = "nameplate-service"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "The service shell of the bestand asset register: configuration, probes and telemetry for a daemon of your own"
-documentation = "https://docs.rs/bestand-service"
+description = "The service shell of the nameplate asset register: configuration, probes and telemetry for a daemon of your own"
+documentation = "https://docs.rs/nameplate-service"
 readme = "../../README.md"
 keywords = ["service", "asset-management", "utility", "configuration"]
 categories = ["config", "web-programming"]

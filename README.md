@@ -1,4 +1,4 @@
-# bestand
+# nameplate
 
 The installed base of a utility: which device is installed where, and what is due.
 
@@ -8,7 +8,7 @@ The installed base of a utility: which device is installed where, and what is du
 A metering operator may not use a meter past its Eichfrist (MessEG § 37). It has to know
 every device it owns, where each is installed, when each must be re-verified or
 replaced, which lots a sampling result extends, and which replacement round or smart-meter
-rollout wave each belongs to. `bestand` is that register:
+rollout wave each belongs to. `nameplate` is that register:
 
 - **the device record** and its installation history at a site or metering location;
 - **due dates:** the Eichfrist by MessEV § 34 and Anlage 7, inspections, maintenance;
@@ -24,9 +24,9 @@ asset accounting, purchasing or stock.
 
 | Crate | What |
 |---|---|
-| `bestand` | the register's domain |
-| `bestand-events` | its CloudEvents catalogue (`de.bestand.*`); `no_std`, no I/O |
-| `bestand-service` | the service shell, to write a daemon of your own that sits beside the register's |
+| `nameplate` | the register's domain |
+| `nameplate-events` | its CloudEvents catalogue (`de.nameplate.*`); `no_std`, no I/O |
+| `nameplate-service` | the service shell, to write a daemon of your own that sits beside the register's |
 
 ## Licence
 

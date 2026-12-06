@@ -35,7 +35,7 @@ jobs:
       - name: Check the tag
         run: |
           version=$(cargo metadata --locked --no-deps --format-version 1 |
-            jq -er '.packages[] | select(.name == "bestand") | .version')
+            jq -er '.packages[] | select(.name == "nameplate") | .version')
           if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
             echo "::error::Tag must match the package version v$version"
             exit 1
@@ -51,7 +51,7 @@ jobs:
         run: |
           version=${GITHUB_REF_NAME#v}
           # The catalogue and the shell first, then the domain crate.
-          for crate in bestand-events bestand-service bestand; do
+          for crate in nameplate-events nameplate-service nameplate; do
             path=$(printf '%s' "$crate" | cut -c1-2)/$(printf '%s' "$crate" | cut -c3-4)/$crate
             published=$(curl -fsSL --retry 3 "https://index.crates.io/$path" |
               jq -sr --arg v "$version" '
