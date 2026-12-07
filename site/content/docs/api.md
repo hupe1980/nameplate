@@ -41,6 +41,7 @@ OpenAPI 3.1 liegt unter `/api/v1/openapi.json` und im Repository unter
 | `GET /api/v1/findings` | die [Befunde](@/docs/befunde.md) zum Stichtag: alle acht Prüfungen, die dringendste zuerst |
 | `GET /api/v1/horizon` | je Bauart: überfällig, ohne Frist, fällig in diesem und den acht folgenden Jahren; in `totals.planned` die davon geplanten |
 | `GET /api/v1/plans`, `GET /api/v1/plans/{id}` | die [Pläne](@/docs/plaene.md), einer mit Wellen und Fortschritt |
+| `GET /api/v1/lots`, `GET /api/v1/lots/{id}` | die [Lose](@/docs/lose.md) mit spätestem sicheren Prüfbeginn; `land` und `capacity` sind Pflicht. `…/losakte.csv` die Losakte |
 | `GET /api/v1/search?q=` | eine Kennung, genau, nicht unscharf: Gerät vor Platz |
 | `GET /api/v1/events` | die [Ereignisse](@/docs/ereignisse.md) als Feed, mit `cursor` und `limit` |
 
@@ -129,8 +130,39 @@ Beide nehmen die Datei als `text/csv`; die Regeln stehen beim [Abgleich](@/docs/
 
 Einen [Plan](@/docs/plaene.md#in-der-api) rechnest du mit `POST /api/v1/plans/preview`, legst
 ihn mit `POST /api/v1/plans` als Entwurf an und schreibst ihn mit `POST
-/api/v1/plans/{id}/commit` fest; es gelten dieselben Regeln für `Host` und JSON.
+/api/v1/plans/{id}/commit` fest. Den Bescheid zu einem [Los](@/docs/lose.md#bescheid) erfasst
+`POST /api/v1/lots/{id}/bescheid`, für alle Mitglieder in einem Zug. Für beide gelten dieselben
+Regeln für `Host` und JSON.
 
 Jeder neu erfasste Fakt wird ein [Ereignis](@/docs/ereignisse.md) `de.nameplate.fact.recorded`;
 bewegt er eine Frist, kommt `de.nameplate.frist.changed` dazu. Beide liest du im Feed
 `GET /api/v1/events` oder bekommst sie als Webhook.
+
+## KI-Vorschläge
+
+Mit einem eingerichteten [Modell](@/docs/ki.md) schlägt das Register vor, was ein Mensch dann
+übernimmt. Jeder Vorschlag ist schon von nameplate beurteilt und trägt
+`generated: {model, disclosure}`; keiner schreibt etwas. Es gelten dieselben Regeln für `Host`
+und Medientyp wie beim Schreiben.
+
+| Anfrage | Körper | Antwort |
+|---|---|---|
+| `GET /api/v1/proposals` | – | `{model, processor, kinds}`: was mit diesem Modell geht |
+| `POST /api/v1/proposals/query` | `{"question": "…"}`, höchstens 500 Zeichen | die Abfrage, ihre Bedingungen |
+| `POST /api/v1/proposals/profile?profile=P` | der Export als `text/csv` | das Profil als TOML, Urteil `better`, `same`, `worse` oder `invalid`, Zeilen vorher und nachher |
+| `POST /api/v1/proposals/bauart` | `{"bauart": "…"}` | eine Zeile der Anlage 7, eine Ausnahme oder eine Rückfrage, Urteil `fits`, `contradicts` oder `unknown` |
+| `POST /api/v1/proposals/plate?device=G` | das Foto als `image/jpeg`, `image/png` oder `image/webp`, höchstens 8 MiB | jedes Feld `equal`, `differs`, `unread` oder `inconsistent`, das Fristende mit beiden Kennzeichnungen |
+| `POST /api/v1/proposals/bauart/confirm` | `{"bauart", "row", "by"}` | `201`: die Korrektur des Bauart-Fakts |
+| `POST /api/v1/proposals/plate/confirm` | `{"device", "marking" oder "serial", "by"}` | `201`: die Korrektur des Geräte-Fakts |
+
+Eine bestätigte Korrektur nennt als Quelle `ki:<art>:<modell>:<kürzel>` und gilt ab dem Tag
+des korrigierten Fakts.
+
+| Antwort | Wann |
+|---|---|
+| `501` `model-unconfigured` | kein `NAMEPLATE_MODEL`: nameplate arbeitet ohne |
+| `403` `processor-required` | ein Foto, aber das Modell ist nicht als Auftragsverarbeiter erklärt |
+| `422` `question-unanswered` | auch der zweite Versuch ergab keine lesbare Abfrage |
+| `502` `model-answer-invalid`, `model-refused` | die Antwort hatte nicht die verlangte Form, oder der Anbieter lehnte ab |
+| `503` `model-busy` | schon vier Vorschläge in Arbeit |
+| `504` `model-timeout` | keine Antwort in 60 Sekunden |

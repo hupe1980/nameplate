@@ -1,6 +1,6 @@
 +++
 title = "Stichprobe"
-description = "Das Stichprobenverfahren der GM-VA SPV: Plan, Spreizung, sicherer Prüfbeginn."
+description = "Stichprobenverfahren nach GM-VA SPV berechnen: Plan A oder B, Spreizung, sicherer Prüfbeginn und ob ein Los rettbar ist."
 weight = 60
 
 [extra]
@@ -15,6 +15,9 @@ group = "Verstehen"
 Ein Los gleichartiger Geräte nähert sich dem Ende seiner Eichfrist. Lässt sich die Frist per
 Stichprobe verlängern, oder muss jedes Gerät gewechselt werden? Und wenn die Stichprobe
 scheitert: reicht die Zeit dann noch für den Wechsel?
+
+Hier rechnest du ein Los, das du selbst beschreibst. Aus dem Register stellt nameplate die
+Lose selbst zusammen: [Lose](@/docs/lose.md).
 
 ## Die Eingaben
 

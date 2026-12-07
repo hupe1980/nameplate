@@ -22,7 +22,7 @@ use crate::derivation::{Derivation, Step, de};
 use crate::eichfrist::{check_date, check_year};
 use crate::{Refusal, citations};
 
-/// Every lot answer says who decides (ADR-8).
+/// Every lot answer says who decides.
 pub const DECISION: &str = "Die Entscheidung trifft die Eichbehörde.";
 
 /// The largest lot the tables cover.
@@ -494,7 +494,20 @@ pub enum Verdict {
 }
 
 impl Verdict {
-    const fn text(self) -> &'static str {
+    /// Its code on the wire.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Savable => "savable",
+            Self::TooLate => "too-late",
+            Self::NotSavable => "not-savable",
+            Self::NotSampleable => "not-sampleable",
+        }
+    }
+
+    /// The verdict in German.
+    #[must_use]
+    pub const fn text(self) -> &'static str {
         match self {
             Self::Savable => "rettbar",
             Self::TooLate => "zu spät: der sichere Prüfbeginn ist verstrichen, Tauschplan nötig",

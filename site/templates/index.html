@@ -21,8 +21,13 @@
       "featureList": [
         "Eichfrist nach MessEV § 34 und Anlage 7, mit Wortlaut jeder Vorschrift",
         "Stichprobenplan nach GM-VA SPV mit spätestem sicheren Prüfbeginn",
+        "Lose aus dem Register: Countdown zum Prüfbeginn, Losakte, Bescheid",
         "Register des Gerätebestands mit Stichtag und Kenntnisstand",
         "Pläne für den Zählerwechsel: Besuche je Monat, ein Besuch je Gebäude",
+        "Abgleich mit dem ERP: CSV und SAP IS-U, Vorschau, Übernahme als Änderungssatz",
+        "Befunde: acht Prüfungen über dem Bestand, mit Vorschrift und erstem Schritt",
+        "KI-Vorschläge, geprüft und gekennzeichnet: Frage als Abfrage, Typenschild vom Foto",
+        "Regelwächter: jedes Zitat wöchentlich gegen den veröffentlichten Gesetzestext geprüft",
         "REST-API, MCP-Server, Webhooks und CloudEvents"
       ] },
     { "@type": "FAQPage",
@@ -118,6 +123,15 @@
     {{<shot name="devices" alt="Geräte zur Abfrage frist:2027 ist:eingebaut -hersteller:EMH, mit Chips und Liste" />}}
   </div>
   <div class="feature flip">
+    <div class="feature-text">
+      <p class="eyebrow">KI-Vorschläge</p>
+      <h3>Das Modell schlägt vor, nameplate prüft, du übernimmst</h3>
+      <p>Ein Foto vom Typenschild, Feld für Feld gegen das Register. Eine Frage, die zur Abfrage wird. Ein fremder ERP-Export, für den das Modell ein Profil schreibt und nameplate die ganze Datei nachliest. Jeder Vorschlag ist gekennzeichnet, gemessen an festen Eval-Sätzen, und die Frist rechnet nie ein Modell. Ohne Modell fehlt nichts außer den Vorschlägen.</p>
+      <p><a href="{{ get_url(path='@/docs/ki.md') | safe }}">KI-Vorschläge →</a></p>
+    </div>
+    {{<shot name="ai-plate" alt="Ein Typenschild gegen das Register: Kennzeichnung M22 auf dem Schild, M24 im Register, und das Fristende, das jede ergäbe" />}}
+  </div>
+  <div class="feature">
     <div class="feature-text">
       <p class="eyebrow">Suche</p>
       <h3>⌘K findet jedes Gerät und jeden Platz</h3>

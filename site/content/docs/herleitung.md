@@ -1,6 +1,6 @@
 +++
 title = "Herleitung"
-description = "Wie nameplate eine Eichfrist bestimmt, Schritt für Schritt, und wo es auslegt."
+description = "Wie nameplate eine Eichfrist nach MessEV § 34 bestimmt, Schritt für Schritt mit Wortlaut, und wo es auslegt."
 weight = 50
 
 [extra]

@@ -1,6 +1,6 @@
 +++
 title = "Pläne"
-description = "Aus dem, was fällig ist, Besuche je Monat machen: eine Abfrage, eine Kapazität, ein Besuch je Gebäude. Szenarien nebeneinander, Festschreiben, Fortschritt aus dem Register."
+description = "Zählerwechsel planen: fällige Geräte als Besuche je Monat, ein Besuch je Gebäude, Kapazität deines Teams, Szenarien und Fortschritt aus dem Register."
 weight = 47
 
 [extra]

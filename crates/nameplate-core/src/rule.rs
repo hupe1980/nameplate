@@ -175,6 +175,13 @@ struct Anlage7Request {
     op: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct QuellenRequest {
+    #[allow(dead_code)]
+    op: String,
+}
+
 // ── Answers ─────────────────────────────────────────────────────────────────
 
 #[derive(Serialize)]
@@ -214,6 +221,26 @@ struct Anlage7Answer {
     contract: &'static str,
     op: &'static str,
     anlage7: Vec<Anlage7Row>,
+}
+
+#[derive(Serialize)]
+struct QuoteRow {
+    rule: &'static str,
+    quote: &'static str,
+}
+
+#[derive(Serialize)]
+struct SourceRow {
+    #[serde(flatten)]
+    source: &'static crate::citations::Source,
+    citations: Vec<QuoteRow>,
+}
+
+#[derive(Serialize)]
+struct QuellenAnswer {
+    contract: &'static str,
+    op: &'static str,
+    quellen: Vec<SourceRow>,
 }
 
 #[derive(Serialize)]
@@ -304,12 +331,28 @@ pub fn respond(request: &str) -> Result<String, Refusal> {
                 .collect();
             serde_json::to_string(&Anlage7Answer { contract: CONTRACT, op: "anlage7", anlage7 })
         }
+        "quellen" => {
+            let _: QuellenRequest = parse(value)?;
+            let all = crate::citations::all();
+            let quellen = crate::citations::SOURCES
+                .iter()
+                .map(|source| SourceRow {
+                    source,
+                    citations: all
+                        .iter()
+                        .filter(|c| c.source == source.id)
+                        .map(|c| QuoteRow { rule: c.reference, quote: c.wording })
+                        .collect(),
+                })
+                .collect();
+            serde_json::to_string(&QuellenAnswer { contract: CONTRACT, op: "quellen", quellen })
+        }
         _ => {
             return Err(Refusal::new(
                 "unknown-op",
                 "op",
                 format!(
-                    "„{}“ ist keine Frage dieser Regel. Möglich: eichfrist, stichprobe, losnummer, anlage7.",
+                    "„{}“ ist keine Frage dieser Regel. Möglich: eichfrist, stichprobe, losnummer, anlage7, quellen.",
                     visible(&op)
                 ),
             ));

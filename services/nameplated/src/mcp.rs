@@ -78,6 +78,35 @@ pub struct PlanArgs {
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct NoArgs {}
 
+/// What a lot read needs beyond the register.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct LotsArgs {
+    /// The Bundesland, for the public holidays: `BW`, `BY`, … `NW`, … `TH`.
+    pub land: String,
+    /// Exchanges per working day, 1–100,000.
+    pub capacity: u32,
+    /// The Stichtag (`YYYY-MM-DD`; default: today in Berlin).
+    #[serde(default)]
+    pub on: Option<String>,
+}
+
+/// One lot.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct LotArgs {
+    /// The lot's id, `<bauart>.<year>.<prior>`, as `list_lots` gives it.
+    pub id: String,
+    /// The Bundesland, for the public holidays.
+    pub land: String,
+    /// Exchanges per working day, 1–100,000.
+    pub capacity: u32,
+    /// The Stichtag (`YYYY-MM-DD`; default: today in Berlin).
+    #[serde(default)]
+    pub on: Option<String>,
+    /// The category to assess it in: `4.1`, `4.2` or `4.3` (default: assumed).
+    #[serde(default)]
+    pub category: Option<String>,
+}
+
 /// The register's MCP server.
 #[derive(Debug, Clone)]
 pub struct Register {
@@ -263,6 +292,55 @@ impl Register {
     }
 
     #[tool(
+        description = "Candidate lots for a Stichprobe (GM-VA SPV): the installed devices of one Bauart whose Frist ends in the same year after the same extensions, each with its verdict, latest safe test start (days left), best start window and sample size, the latest safe start first. Needs the Bundesland (holidays) and exchanges per working day. The decision is the Eichbehörde's. Twin of GET /api/v1/lots.",
+        annotations(title = "Lose", read_only_hint = true, open_world_hint = false),
+        output_schema = schema_for_output::<api::lots::LotList>()
+    )]
+    async fn list_lots(&self, Parameters(p): Parameters<LotsArgs>) -> Result<CallToolResult, ErrorData> {
+        let params =
+            api::lots::LotParams { on: p.on, land: Some(p.land), capacity: Some(p.capacity), category: None };
+        answer(api::lots::read_lots(&self.api, &params).await, |l| {
+            let first = l.lots.first().map_or_else(String::new, |x| {
+                format!(
+                    " Zuerst {} {} bis {}: {}, sicherer Prüfbeginn {}.",
+                    x.flag,
+                    x.designation,
+                    x.last_day,
+                    x.verdict_text,
+                    x.safe_start.as_deref().unwrap_or("—")
+                )
+            });
+            format!("{} Lose.{first} {}", l.lots.len(), l.decision)
+        })
+    }
+
+    #[tool(
+        description = "One lot as a countdown: latest safe test start, best start window and the extension per start year, the sample plan, the category (assumed or named), homogeneity checked and not checkable, prior Losnummern, and the Herleitung with every rule quoted. List its devices with `find_devices` and `los:<id>`. Twin of GET /api/v1/lots/{id}.",
+        annotations(title = "Los", read_only_hint = true, open_world_hint = false),
+        output_schema = schema_for_output::<api::lots::LotAnswer>()
+    )]
+    async fn get_lot(&self, Parameters(p): Parameters<LotArgs>) -> Result<CallToolResult, ErrorData> {
+        let params = api::lots::LotParams {
+            on: p.on,
+            land: Some(p.land),
+            capacity: Some(p.capacity),
+            category: p.category,
+        };
+        answer(api::lots::read_lot(&self.api, &p.id, &params).await, |a| {
+            format!(
+                "{} {}, {} Geräte, Fristende {}: {}; sicherer Prüfbeginn {}. {}",
+                a.lot.flag,
+                a.lot.designation,
+                a.lot.size,
+                a.lot.last_day,
+                a.lot.verdict_text,
+                a.lot.safe_start.as_deref().unwrap_or("—"),
+                a.decision
+            )
+        })
+    }
+
+    #[tool(
         description = "What a key names: a meter (any identity) or a place (a MeLo-ID or site key that has had something installed), or nothing. Exact lookup, not fuzzy; a device wins over a place. Use the result with `device` or `place`. Twin of GET /api/v1/search.",
         annotations(title = "Search", read_only_hint = true, open_world_hint = false),
         output_schema = schema_for_output::<SearchAnswer>()
@@ -289,7 +367,8 @@ impl ServerHandler for Register {
                  for a Stichtag (`on`, default today in Berlin) and optionally a Kenntnisstand (`known_at`, \
                  what the register knew then). Start with `list_findings` for what needs acting on, `search` \
                  for a key, `horizon` for the overview, `find_devices` for a list by query; `device` explains a \
-                 Frist step by step; `list_plans` and `get_plan` show the plans of visits.",
+                 Frist step by step; `list_plans` and `get_plan` show the plans of visits; `list_lots` and `get_lot` the lots a \
+                 Stichprobe could save.",
             )
     }
 }

@@ -1,6 +1,6 @@
 +++
 title = "Schreibtisch"
-description = "Fristenhorizont, Befunde, Geräte, Gerät, Platz, Pläne und Abgleich: was der Schreibtisch zeigt und wie du ihn mit Maus, Tastatur und Zeitreise bedienst."
+description = "Fristenhorizont, Befunde, Geräte, Gerät, Platz, Pläne, Lose und Abgleich: was der Schreibtisch zeigt und wie du ihn mit Maus, Tastatur und Zeitreise bedienst."
 weight = 20
 
 [extra]
@@ -86,6 +86,15 @@ Szenarien, jedes mit „Übernehmen". Gespeichert wird ein Entwurf erst mit „A
 speichern", festgeschrieben mit deinem Kürzel. Ein festgeschriebener Plan zeigt seine Wellen,
 die offenen Besuche laut Plan und laut Register und die nächsten Besuche.
 
+## Lose
+
+{{ <shot name="lots" alt="Lose: oben die rettbaren mit spätestem sicheren Prüfbeginn, darunter die, für die nur ein Tauschplan hilft" /> }}
+
+Die [Lose](@/docs/lose.md), die eine Stichprobe retten kann, das dringendste zuerst. Beim
+ersten Besuch fragt die Seite nach Bundesland und Wechseln pro Arbeitstag und merkt sich
+beides in diesem Browser. Ein Los zeigt seinen Countdown, die Losakte zum Herunterladen, die
+Homogenität und das Formular für den Bescheid.
+
 ## Abgleich
 
 {{ <shot name="import" alt="Abgleich: Vorschau einer Zählerliste mit vier neuen und sieben abgewiesenen Zeilen, nach Grund" /> }}
@@ -96,6 +105,15 @@ unverändert oder abgewiesen ist. Die Abweisungen stehen nach Grund gruppiert, m
 Wert und Zeilennummern, damit du sie im ERP findest. Geschrieben wird erst, wenn du mit
 deinem Kürzel **Übernehmen** drückst. Was die Klassen heißen und welche Spalten ein Profil
 liest, steht beim [Abgleich](@/docs/abgleich.md).
+
+## KI-Vorschläge
+
+Ist ein [Modell](@/docs/ki.md) eingerichtet, erscheinen violette Knöpfe mit ✦: **Fragen**
+neben der Abfrage, **Profil vorschlagen** beim Abgleich, **Zeile vorschlagen** und
+**Typenschild prüfen** auf der Seite eines Geräts. Was das Modell vorschlägt, steht in einem
+violetten Kasten mit dem Namen des Modells und dem Hinweis „KI-generiert“; nameplate hat es
+schon geprüft. Übernommen wird es erst, wenn du es mit deinem Kürzel bestätigst. Ohne Modell
+gibt es keinen dieser Knöpfe.
 
 ## Stichtag und Kenntnisstand
 

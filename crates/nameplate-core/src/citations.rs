@@ -15,6 +15,78 @@ const MESSEG_37: &str = "de-messeg-37";
 const MESSEG_38: &str = "de-messeg-38";
 const GM_VA_SPV: &str = "de-gm-va-spv-2023-11-07-auszug";
 const MSBG_37: &str = "de-msbg-37";
+const ANLAGE_7_TEXT: &str = "de-messev-anlage-7";
+
+/// Where a citation's wording stands, so the Regelwächter can check it every week.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct Source {
+    /// The short name a [`Citation`] carries.
+    pub id: &'static str,
+    /// What it is, in German.
+    pub title: &'static str,
+    /// Where it is published.
+    pub url: &'static str,
+    /// For a PDF, the SHA-256 of the file the quotes were copied from: a PDF is compared by
+    /// its digest, an HTML page by every quote it must contain.
+    pub sha256: Option<&'static str>,
+}
+
+/// Every source a citation names.
+pub const SOURCES: [Source; 8] = [
+    Source {
+        id: MESSEV_14_TEXT,
+        title: "Mess- und Eichverordnung, § 14",
+        url: "https://www.gesetze-im-internet.de/messev/__14.html",
+        sha256: None,
+    },
+    Source {
+        id: MESSEV_34,
+        title: "Mess- und Eichverordnung, § 34",
+        url: "https://www.gesetze-im-internet.de/messev/__34.html",
+        sha256: None,
+    },
+    Source {
+        id: MESSEV_35,
+        title: "Mess- und Eichverordnung, § 35",
+        url: "https://www.gesetze-im-internet.de/messev/__35.html",
+        sha256: None,
+    },
+    Source {
+        id: ANLAGE_7_TEXT,
+        title: "Mess- und Eichverordnung, Anlage 7",
+        url: "https://www.gesetze-im-internet.de/messev/anlage_7.html",
+        sha256: None,
+    },
+    Source {
+        id: MESSEG_37,
+        title: "Mess- und Eichgesetz, § 37",
+        url: "https://www.gesetze-im-internet.de/messeg/__37.html",
+        sha256: None,
+    },
+    Source {
+        id: MESSEG_38,
+        title: "Mess- und Eichgesetz, § 38",
+        url: "https://www.gesetze-im-internet.de/messeg/__38.html",
+        sha256: None,
+    },
+    Source {
+        id: MSBG_37,
+        title: "Messstellenbetriebsgesetz, § 37",
+        url: "https://www.gesetze-im-internet.de/messbg/__37.html",
+        sha256: None,
+    },
+    Source {
+        id: GM_VA_SPV,
+        title: "GM-VA SPV, Stand 07.11.2023 (Vollzugsbehörden, über die DAM)",
+        url: "https://dam-germany.de/?qs_fileControl=E7DCE935DA620722FEB90DE28A47E5AADD4586E6&qs_fileId=143&qs_lastModified=1711540904700&qs_servlet=downloadIxServlet&rq_RecId=3237",
+        sha256: Some("eb7f814d9ddb5498e6b56d861483023a737587db63dab19f8e9950942fa5f519"),
+    },
+];
+
+/// The source by its short name.
+pub fn source(id: &str) -> Option<&'static Source> {
+    SOURCES.iter().find(|s| s.id == id)
+}
 
 /// MessEV § 34 Abs. 1 Satz 1 Nr. 2: a period set by an old PTB approval.
 pub const MESSEV_34_1_NR2: Citation = Citation {
@@ -251,7 +323,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.5.1",
             wording: "Wasserzähler für Kaltwasser und ihre mechanischen Zusatzeinrichtungen mit Ausnahme der Einrichtungen nach Nummer 5.5.5",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -259,7 +331,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.5.2",
             wording: "Wasserzähler für Warmwasser mit Ausnahme der Zähler nach Nummer 5.5.4",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -267,7 +339,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.5.3",
             wording: "elektronische Zusatzeinrichtungen für Wasserzähler (Kalt- und Warmwasser), sofern diese netzbetrieben sind und bei batteriebetriebenen Geräten die Lebensdauer der Batterie mindestens für diesen Zeitraum ausreicht oder ein Batteriewechsel ohne Verletzung von Kennzeichen möglich ist mit Ausnahme der Einrichtungen nach Nummer 6.8",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -275,7 +347,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.5.4",
             wording: "Kondensatwasserzähler",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -283,7 +355,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.5.5",
             wording: "Einrichtungen zur Messwertübertragung einschließlich der zugehörigen Messwertgeber an Wasserzählern",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -291,7 +363,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.6.1",
             wording: "Gaszähler, ausgenommen Wirkdruckgaszähler, soweit nicht unter den Nummern 5.6.2 bis 5.6.13 dieser Anlage etwas anderes festgelegt ist",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -299,7 +371,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.6.2",
             wording: "Balgengaszähler mit einem maximalen Durchfluss von 10 m3/h oder kleiner sowie Turbinenradgaszähler mit dauergeschmierten Lagern der Turbinenradwelle (ohne Schmierungseinrichtung) sowie Ultraschallgaszähler mit einem maximalen Durchfluss von mindestens 1 600 m3/h",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -307,7 +379,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.6.3",
             wording: "Balgengaszähler mit einem maximalen Durchfluss von über 10 m3/h und kleiner 25 m3/h, Turbinenradgaszähler mit Schmierungseinrichtung mit einem maximalen Durchfluss von 4 000 m3/h und kleiner sowie Wirbelgaszähler",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -315,7 +387,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.6.4",
             wording: "Balgen- und Drehkolbengaszähler mit einem maximalen Durchfluss von 25 m³/h bis 1 600 m³/h",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -323,7 +395,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.6.5",
             wording: "Turbinenradgaszähler mit Schmierungseinrichtung mit einem maximalen Durchfluss von über 4 000 m3/h bis kleiner 16 000 m3/h",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -331,7 +403,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.6.6",
             wording: "Drehkolbengaszähler mit einem maximalen Durchfluss von über 1 600 m3/h sowie Turbinenradgaszähler mit Schmierungseinrichtung mit einem maximalen Durchfluss von 16 000 m3/h und größer",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -339,7 +411,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.6.7",
             wording: "Drehkolbengaszähler, Turbinenradgaszähler, Wirbelgaszähler und Ultraschallgaszähler im geschäftlichen Verkehr zwischen gleichbleibenden Partnern mit einem maximalen Durchfluss von mindestens 1 600 m3/h Gas im Betriebszustand, wenn ein Vergleichszähler eingebaut ist, der zu Vergleichsmessungen in Reihe geschaltet werden kann, oder wenn in Dauerreihenschaltung ein Vergleichszähler mit unterschiedlichen physikalischen Messverfahren eingebaut ist oder zwei Ultraschallgaszähler mit unterschiedlicher Reaktion auf Strömungseinflüsse eingebaut sind, unter der Voraussetzung, dass Vergleichsmessungen bei der ersten Inbetriebnahme und nachfolgend mindestens einmal jährlich ausgeführt werden, deren Ergebnisse keine Veränderungen der Abweichungen von mehr als der Hälfte der Eichfehlergrenzen gegenüber den bei der Inbetriebnahme festgestellten Abweichungen zeigen",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -347,7 +419,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.6.8",
             wording: "Wirkdruckgaszähler, wenn ein Filter vorgeschaltet ist, das durch Differenzdruckmessung mit Maximumanzeige überwacht wird, oder Wirkdruckgaszähler ohne Filter, wenn die Blenden mindestens nach 2 Jahren von einer Eichbehörde oder einer staatlich anerkannten Prüfstelle überprüft werden und keine Beschädigungen oder Verschmutzungen aufweisen",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -355,7 +427,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.6.9",
             wording: "Temperatur-, Zustands- und Dichte-Mengenumwerter für Gase",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -363,7 +435,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.6.10",
             wording: "mechanische Zusatzeinrichtungen für Gasmessgeräte mit Ausnahme der Gebergeräte und der Schalteinrichtungen",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -371,7 +443,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.6.11",
             wording: "elektronische Zusatzeinrichtungen für Gasmessgeräte, sofern diese netzbetrieben sind und bei batteriebetriebenen Geräten die Lebensdauer der Batterie mindestens für diesen Zeitraum ausreicht oder ein Batteriewechsel ohne Verletzung von Kennzeichen möglich ist mit Ausnahme der Einrichtungen nach Nummer 6.8",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -379,7 +451,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.6.12",
             wording: "Gebergeräte für Gasmessgeräte und für deren Zusatzeinrichtungen",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -387,7 +459,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 5.6.13",
             wording: "Umschalt- und Zuschalteinrichtungen für Gaszähler",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -395,7 +467,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 6.1",
             wording: "Elektrizitätszähler in der Ausführung als Einphasen- und Mehrphasen-Wechselstromzähler mit Induktionsmesswerk einschließlich Doppeltarifzähler, mit Ausnahme der Zähler nach Nummer 6.2",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -403,7 +475,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 6.2",
             wording: "Elektrizitätszähler in der Ausführung als Einphasen- und Mehrphasen-Wechselstromzähler mit Induktionsmesswerk als Messwandlerzähler, als mechanische Mehrtarif-, Maximum- und Überverbrauchszähler sowie mechanische Zusatzeinrichtungen für Elektrizitätszähler",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -411,7 +483,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 6.3",
             wording: "Elektrizitätszähler in der Ausführung als Einphasen- und Mehrphasen-Wechselstromzähler mit elektronischem Messwerk für direkten Anschluss und Anschluss an Messwandler sowie eingebaute und getrennt angeordnete elektronische Zusatzeinrichtungen für Elektrizitätszähler, sofern diese netzbetrieben sind und bei batteriebetriebenen Geräten die Lebensdauer der Batterie mindestens für diesen Zeitraum ausreicht oder ein Batteriewechsel ohne Verletzung von Kennzeichen möglich ist mit Ausnahme der Einrichtungen nach Nummer 6.8",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -419,7 +491,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 6.4",
             wording: "Elektrizitätszähler für Gleichstrom mit Ausnahme der Elektrizitätszähler nach der Nummer 6.5",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -427,7 +499,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 6.5",
             wording: "Elektrizitätszähler für Gleichstrom mit elektronischem Messwerk",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -435,7 +507,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 6.6",
             wording: "Messwandler für Elektrizitätszähler",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -443,7 +515,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 6.7",
             wording: "Messgeräte und Zusatzeinrichtungen bei der Lieferung von Elektrizität für Elektrofahrzeuge und an Ladepunkten mit Ausnahme der Einrichtungen nach Nummer 6.8",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -451,7 +523,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 6.8",
             wording: "Smart-Meter-Gateways, die den technischen Vorgaben des Teils 2 Kapitel 3 des Messstellenbetriebsgesetzes entsprechen sowie Kommunikationsadapter zur Anbindung von Messgeräten und Messeinrichtungen nach § 2 Satz 1 Nummer 10 des Messstellenbetriebsgesetzes an ein Smart-Meter-Gateway",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -459,7 +531,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 7.1",
             wording: "Wärmezähler und Kältezähler",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -467,7 +539,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 7.2",
             wording: "Warm- und Heißwasserzähler für Wärmetauscher-Kreislaufsysteme",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -475,7 +547,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 7.3",
             wording: "elektronische Zusatzeinrichtungen für Wärme- und Kältezähler, sofern diese netzbetrieben sind und bei batteriebetriebenen Geräten die Lebensdauer der Batterie mindestens für diesen Zeitraum ausreicht oder ein Batteriewechsel ohne Verletzung von Kennzeichen möglich ist mit Ausnahme der Einrichtungen nach Nummer 6.8",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -483,7 +555,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 10.1",
             wording: "Brennwertmessgeräte für Gase",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -491,7 +563,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 10.2",
             wording: "Brennwert-Mengenumwerter für Gase",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
     (
@@ -499,7 +571,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
         Citation {
             reference: "MessEV Anlage 7 Nr. 10.3",
             wording: "Gasdruckregelgeräte zur thermischen Gasabrechnung, wenn Geräte der Genauigkeitsklassen AC 2,5 und AC 5 mindestens einmal jährlich und Geräte der Genauigkeitsklassen AC 10 mindestens in Zeitabständen, die der Eichfrist der zugehörigen Gaszähler entsprechen, vom Versorgungsunternehmen nachgeprüft, gekennzeichnet und die Ergebnisse aufgezeichnet werden",
-            source: "de-messev-anlage-7",
+            source: ANLAGE_7_TEXT,
         },
     ),
 ];
@@ -537,6 +609,7 @@ pub fn all() -> Vec<Citation> {
         GMVA_ANNEX_3_LQ,
         GMVA_LOS_50,
         GMVA_ANNEX_7,
+        MSBG_37_2,
     ];
     all.extend(MESSEG_37_2);
     all.extend(GMVA_CATEGORY);
@@ -550,3 +623,20 @@ pub const MSBG_37_2: Citation = Citation {
     wording: "Spätestens drei Monate vor der Ausstattung der Messstelle mit einem intelligenten Messsystem nach § 29 Absatz 1 Nummer 1 und Absatz 2 oder mit einem intelligenten Messsystem und einer Steuerungseinrichtung nach § 29 Absatz 1 Nummer 2 hat der grundzuständige Messstellenbetreiber den betroffenen Anschlussnutzer, Anschlussnehmer, Anlagenbetreiber sowie Messstellenbetreiber zu informieren",
     source: MSBG_37,
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // every quote names a source the Regelwächter can fetch.
+    #[test]
+    fn every_citation_names_a_known_source() {
+        for c in all() {
+            let s = source(c.source).unwrap_or_else(|| panic!("{}: {}", c.reference, c.source));
+            assert!(s.url.starts_with("https://"), "{}", s.id);
+        }
+        for s in SOURCES {
+            assert!(all().iter().any(|c| c.source == s.id), "{} is cited by nothing", s.id);
+        }
+    }
+}

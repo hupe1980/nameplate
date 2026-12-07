@@ -26,7 +26,7 @@ uuid = { workspace = true, features = ["v7"] }
 clap = { workspace = true, features = ["env"] }
 # Dates and times cross as text and are cast in SQL: no type adapter needed.
 sqlx = { version = "0.9", default-features = false, features = ["postgres", "runtime-tokio", "uuid", "json"] }
-tokio = { version = "1.45", features = ["rt-multi-thread", "macros", "net", "signal"] }
+tokio = { version = "1.45", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "query", "json"] }
 # The API's OpenAPI document, from which the desk's client types are generated.
 utoipa = { version = "5.5", default-features = false, features = ["macros", "uuid", "preserve_order"] }
@@ -39,12 +39,20 @@ tracing = { version = "0.1", default-features = false, features = ["std"] }
 rmcp = { version = "3.12", default-features = false, features = ["server", "macros", "transport-streamable-http-server"] }
 # The tools' input and output schemas.
 schemars = { version = "1.2", features = ["uuid1"] }
+# The model at the edges: Anthropic, OpenAI, Gemini or any chat-completions
+# server (Ollama, vLLM), with the answer held to a JSON Schema; and a model-less stand-in.
+agentplane = { version = "0.62", default-features = false, features = ["providers", "fake-model"] }
+async-trait = "0.1"
+# A photo for the model, inline.
+base64 = "0.22"
 
 [dev-dependencies]
 proptest = { workspace = true }
 tower = { version = "0.5", default-features = false, features = ["util"] }
+# Paused time: the model's 60 s are tested in no time.
+tokio = { version = "1.45", features = ["test-util"] }
 # A tool's structured answer checked against its declared output schema.
-jsonschema = { version = "0.64", default-features = false }
+jsonschema = { version = "0.56", default-features = false }
 
 [lints]
 workspace = true

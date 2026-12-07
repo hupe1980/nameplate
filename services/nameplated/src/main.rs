@@ -138,10 +138,59 @@ enum Command {
         #[command(subcommand)]
         action: PlanAction,
     },
+    /// Candidate lots for a Stichprobe, the latest safe start first.
+    Lots {
+        /// The Bundesland, for the public holidays (BW, BY, … NW, … TH).
+        #[arg(long)]
+        land: String,
+        /// Exchanges per working day.
+        #[arg(long)]
+        capacity: u32,
+        /// The Stichtag (default: today in Berlin).
+        #[arg(long)]
+        on: Option<Date>,
+    },
+    /// One lot as a countdown; with `--losakte` its members as CSV for the Prüfstelle.
+    Lot {
+        /// The lot's id, as `lots` lists it.
+        id: String,
+        /// The Bundesland, for the public holidays.
+        #[arg(long)]
+        land: String,
+        /// Exchanges per working day.
+        #[arg(long)]
+        capacity: u32,
+        /// The Stichtag (default: today in Berlin).
+        #[arg(long)]
+        on: Option<Date>,
+        /// Assess it in this category (4.1, 4.2, 4.3) instead of the assumed one.
+        #[arg(long)]
+        category: Option<String>,
+        /// Write the Losakte to this file.
+        #[arg(long)]
+        losakte: Option<std::path::PathBuf>,
+    },
     /// Derive every Frist again: a dry run reports, `--apply` writes.
     Rederive {
         #[arg(long)]
         apply: bool,
+    },
+    /// Score a model on an eval set: `NAMEPLATE_MODEL`, else the sets' reference
+    /// answers. Exit 1 below the gate.
+    Eval {
+        /// `fragen`, `bauarten`, `dialekte`, `typenschilder` or `alle`.
+        set: String,
+        /// The eval folder.
+        #[arg(long, default_value = "evals")]
+        dir: std::path::PathBuf,
+        /// Answer each case with the next case's reference: the run must fail its gate.
+        #[arg(long)]
+        perturbed: bool,
+    },
+    /// Ask the model (`NAMEPLATE_MODEL`) for a proposal. Records nothing.
+    Propose {
+        #[command(subcommand)]
+        what: ProposeWhat,
     },
     /// Serve the desk and its API on a loopback address.
     Serve {
@@ -155,6 +204,23 @@ enum Command {
         /// A fixed today, for demos and screenshots.
         #[arg(long)]
         today: Option<Date>,
+    },
+}
+
+#[derive(Subcommand)]
+enum ProposeWhat {
+    /// A question in German as a query: `propose query 'Gaszähler, die 2027 ablaufen'`.
+    Query {
+        /// The question, at most 500 characters.
+        question: String,
+    },
+    /// A profile for an export the current profile reads badly, judged over the whole file.
+    Profile {
+        /// The export: a CSV file.
+        file: std::path::PathBuf,
+        /// The profile it is read with now.
+        #[arg(long, default_value = "standard")]
+        profile: String,
     },
 }
 
@@ -558,6 +624,95 @@ fn findings_text(f: &api::Findings) -> String {
     s
 }
 
+fn lot_line(s: &mut String, l: &api::lots::LotLine) {
+    use std::fmt::Write as _;
+    let _ = writeln!(
+        s,
+        "{} {} · Fristende {} · {} Geräte · Kategorie {} · {}",
+        l.flag,
+        l.designation,
+        day(Some(&l.last_day)),
+        zahl(u64::from(l.size)),
+        l.category,
+        l.verdict_text
+    );
+    if let Some(safe) = &l.safe_start {
+        let left = match l.days_left {
+            Some(-1) => "seit gestern vorbei".to_owned(),
+            Some(n) if n < 0 => format!("seit {} Tagen vorbei", -n),
+            Some(0) => "heute".to_owned(),
+            Some(1) => "morgen".to_owned(),
+            Some(n) => format!("in {n} Tagen"),
+            None => String::new(),
+        };
+        let _ = writeln!(s, "   Spätester sicherer Prüfbeginn: {} ({left})", day(Some(safe)));
+    }
+    if let Some(b) = &l.best {
+        let _ = writeln!(
+            s,
+            "   Bester Prüfbeginn: {}–{} → verlängert bis {}",
+            day(Some(&b.from)),
+            day(Some(&b.to)),
+            day(Some(&b.extended_to))
+        );
+    }
+}
+
+fn lots_text(l: &api::lots::LotList) -> String {
+    use std::fmt::Write as _;
+    let mut s = String::new();
+    let _ = writeln!(
+        s,
+        "Lose am {} · {} · {} Wechsel pro Arbeitstag\n{}",
+        day(Some(&l.as_of.on)),
+        l.land,
+        zahl(u64::from(l.capacity)),
+        l.decision
+    );
+    if l.lots.is_empty() {
+        let _ = writeln!(s, "\nKein Los.");
+    }
+    for x in &l.lots {
+        s.push('\n');
+        lot_line(&mut s, x);
+        let _ = writeln!(s, "   {}", x.query);
+    }
+    if l.without > 0 {
+        let _ = writeln!(
+            s,
+            "\nOhne Los: {} Geräte (keine Stichprobe für ihre Zeile der Anlage 7).",
+            zahl(l.without)
+        );
+    }
+    s
+}
+
+fn lot_text(a: &api::lots::LotAnswer) -> String {
+    use std::fmt::Write as _;
+    let mut s = String::new();
+    lot_line(&mut s, &a.lot);
+    if let Some(why) = &a.lot.category_assumed {
+        let _ = writeln!(s, "   Kategorie {}: {why}", a.lot.category);
+    }
+    if let Some(n) = a.lot.sample {
+        let _ = writeln!(s, "   Stichprobe: {n} Geräte");
+    }
+    let _ = writeln!(s, "\nHomogenität");
+    for c in &a.homogeneity.checked {
+        let _ = writeln!(s, "   {} {}: {}", if c.ok { "✓" } else { "✗" }, c.label, c.detail);
+    }
+    let _ = writeln!(s, "   ? prüfe selbst: {}", a.homogeneity.unchecked.join(", "));
+    let (stock, early) = (a.homogeneity.in_stock, a.homogeneity.ended_early);
+    if stock + early > 0 {
+        let _ = writeln!(s, "   nicht im Los: {} im Lager, {} vorzeitig beendet", zahl(stock), zahl(early));
+    }
+    if !a.prior_lots.is_empty() {
+        let _ = writeln!(s, "   frühere Lose: {}", a.prior_lots.join(", "));
+    }
+    let _ = writeln!(s, "\n{}\n{}", a.lot.query, a.decision);
+    s
+}
+
 /// A refused request: the problem, and under a refused query a caret at its position.
 fn problem_exit(p: &nameplate_service::Problem, query: &str, json: bool) -> ExitCode {
     if json {
@@ -576,6 +731,171 @@ fn today() -> Date {
     Timestamp::now()
         .to_zoned_datetime(jiff::tz::TimeZone::get("Europe/Berlin").unwrap_or(jiff::tz::TimeZone::UTC))
         .date()
+}
+
+/// `nameplated eval`: every named set scored, exit 1 when one is below its gate.
+async fn eval(set: &str, dir: &std::path::Path, perturbed: bool, json: bool) -> ExitCode {
+    use nameplated::evals::{self, Set};
+    let sets: Vec<Set> = if set == "alle" {
+        Set::ALL.to_vec()
+    } else if let Some(s) = Set::parse(set) {
+        vec![s]
+    } else {
+        eprintln!("Kein Eval-Satz „{set}“: fragen, bauarten, dialekte, typenschilder oder alle.");
+        return ExitCode::from(2);
+    };
+    let configured = if perturbed { Ok(None) } else { nameplated::model::Model::from_env() };
+    let model = match configured.and_then(|m| m.map_or_else(|| evals::reference(dir, &sets, perturbed), Ok)) {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(2);
+        }
+    };
+    let mut passed = true;
+    let mut out = Vec::new();
+    for s in sets {
+        match evals::run(&model, dir, s, today()).await {
+            Ok(score) => {
+                passed &= score.passed();
+                if json {
+                    out.push(json!({"set": s.name(), "model": model.name(), "percent": score.percent(),
+                        "gate": s.gate(), "passed": score.passed(), "right": score.right, "total": score.total,
+                        "fields": score.fields.iter().map(|(f, r, t)| json!({"field": f, "right": r, "total": t})).collect::<Vec<_>>(),
+                        "misses": score.misses}));
+                } else {
+                    println!("{}", score.report());
+                }
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::from(2);
+            }
+        }
+    }
+    if json {
+        println!("{}", serde_json::Value::Array(out));
+    } else {
+        println!("Modell: {}", model.name());
+    }
+    if passed { ExitCode::SUCCESS } else { ExitCode::from(1) }
+}
+
+/// `nameplated propose`: the model's proposal and the judge's word, recorded nowhere.
+async fn propose(what: &ProposeWhat, json: bool) -> ExitCode {
+    use nameplated::proposals::{self as ask, Refused};
+    let model = match nameplated::model::Model::from_env() {
+        Ok(Some(m)) => m,
+        Ok(None) => {
+            eprintln!("Kein Modell eingerichtet ({}). nameplate arbeitet ohne.", config::env_var("model"));
+            return ExitCode::from(2);
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(2);
+        }
+    };
+    let refused = |e: Refused| {
+        let text = match e {
+            Refused::Model(f) => f.problem().2.to_owned(),
+            Refused::Unanswered(q) => format!("Keine lesbare Abfrage: {q}"),
+            Refused::Input(r) => r.message,
+        };
+        eprintln!("{text}");
+        ExitCode::from(1)
+    };
+    match what {
+        ProposeWhat::Query { question } => {
+            let q = match nameplate_core::proposal::question(question) {
+                Ok(q) => q,
+                Err(r) => {
+                    eprintln!("{}", r.message);
+                    return ExitCode::from(2);
+                }
+            };
+            match ask::query(&model, q, today()).await {
+                Ok((text, _)) if json => {
+                    println!(
+                        "{}",
+                        json!({"question": q, "query": text, "model": model.name(), "disclosure": nameplate_core::proposal::DISCLOSURE})
+                    );
+                }
+                Ok((text, _)) => {
+                    println!("{text}");
+                    eprintln!("{} ({})", nameplate_core::proposal::DISCLOSURE, model.name());
+                }
+                Err(e) => return refused(e),
+            }
+        }
+        ProposeWhat::Profile { file, profile } => {
+            let profiles = match Profiles::load(
+                std::env::var_os("NAMEPLATE_PROFILE_DIR").as_deref().map(std::path::Path::new),
+            ) {
+                Ok(p) => p,
+                Err(e) => {
+                    eprintln!("{e}");
+                    return ExitCode::from(2);
+                }
+            };
+            let current = match profiles.resolve(profile) {
+                Ok(p) => p,
+                Err(r) => {
+                    eprintln!("{}", r.message);
+                    return ExitCode::from(2);
+                }
+            };
+            let bytes = match std::fs::read(file) {
+                Ok(b) => b,
+                Err(e) => {
+                    eprintln!("{}: {e}", file.display());
+                    return ExitCode::from(2);
+                }
+            };
+            match ask::profile(&model, &current, &bytes).await {
+                Ok(p) => return print_profile(&p, &model.name(), json),
+                Err(e) => return refused(e),
+            }
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+/// A proposed profile: the TOML on stdout, the verdict on stderr; exit 1 when it reads worse.
+fn print_profile(p: &nameplated::proposals::ProfileProposal, model: &str, json: bool) -> ExitCode {
+    use nameplate_core::proposal::{DISCLOSURE, ProfileVerdict};
+    let j = &p.judgement;
+    if json {
+        println!(
+            "{}",
+            json!({"toml": p.toml, "verdict": j.verdict, "rows": j.rows,
+            "refused_before": j.refused_before, "refused_after": j.refused_after,
+            "worse_count": j.worse_count, "worse": j.worse, "model": model,
+            "disclosure": DISCLOSURE})
+        );
+    } else {
+        print!("{}", p.toml);
+        let word = match j.verdict {
+            ProfileVerdict::Better => "Liest besser",
+            ProfileVerdict::Same => "Liest gleich",
+            ProfileVerdict::Worse => "Liest schlechter",
+            ProfileVerdict::Invalid => "Kein gültiges Profil",
+        };
+        eprintln!(
+            "{word}. Abgelehnt: {} → {} von {} Zeilen; anders gelesen: {}.",
+            zahl(j.refused_before as u64),
+            zahl(j.refused_after as u64),
+            zahl(j.rows as u64),
+            zahl(j.worse_count as u64)
+        );
+        for w in &j.worse {
+            eprintln!("  Zeile {}: {}", w.line, w.what);
+        }
+        eprintln!("{DISCLOSURE} ({model})");
+    }
+    if matches!(j.verdict, ProfileVerdict::Worse | ProfileVerdict::Invalid) {
+        return ExitCode::from(1);
+    }
+    ExitCode::SUCCESS
 }
 
 fn fail(e: &Error, json: bool) -> ExitCode {
@@ -628,6 +948,11 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
         Store::apply_schema(&owner).await.map_err(err)?;
         println!("Schema angelegt.");
         return Ok(ExitCode::SUCCESS);
+    }
+    match &cli.command {
+        Command::Eval { set, dir, perturbed } => return Ok(eval(set, dir, *perturbed, json).await),
+        Command::Propose { what } => return Ok(propose(what, json).await),
+        _ => {}
     }
     // SR-011: until there is sign-in, the desk is for this machine only; refused before
     // anything connects.
@@ -714,7 +1039,7 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
     let pool = database::connect(&url, me, 16).await.map_err(|e| (Error::Db(e), json))?;
     let store = Store::from_pool(pool);
     match cli.command {
-        Command::Schema => unreachable!("handled above"),
+        Command::Schema | Command::Eval { .. } | Command::Propose { .. } => unreachable!("handled above"),
         Command::Seed { scale, seed, on, .. } => {
             let on = on.unwrap_or_else(today);
             let started = std::time::Instant::now();
@@ -916,6 +1241,54 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
                 }
             }
         }
+        Command::Lots { land, capacity, on } => {
+            let api = Api::new(store.clone());
+            let p = api::lots::LotParams {
+                on: Some(on.unwrap_or_else(today).to_string()),
+                land: Some(land),
+                capacity: Some(capacity),
+                category: None,
+            };
+            match api::lots::read_lots(&api, &p).await {
+                Ok(l) if json => println!("{}", serde_json::to_string(&l).unwrap_or_default()),
+                Ok(l) => print!("{}", lots_text(&l)),
+                Err(p) => return Ok(problem_exit(&p, "", json)),
+            }
+        }
+        Command::Lot { id, land, capacity, on, category, losakte } => {
+            let api = Api::new(store.clone());
+            let on = on.unwrap_or_else(today).to_string();
+            let p = api::lots::LotParams {
+                on: Some(on.clone()),
+                land: Some(land),
+                capacity: Some(capacity),
+                category,
+            };
+            let a = match api::lots::read_lot(&api, &id, &p).await {
+                Ok(a) => a,
+                Err(p) => return Ok(problem_exit(&p, "", json)),
+            };
+            if let Some(path) = losakte {
+                let d = api::Dates { on: Some(on), known_at: None };
+                match api::lots::read_losakte(&api, &id, &d).await {
+                    Ok((_, csv)) => {
+                        if let Err(e) = std::fs::write(&path, csv) {
+                            eprintln!("{}: {e}", path.display());
+                            return Ok(ExitCode::from(2));
+                        }
+                    }
+                    Err(p) => return Ok(problem_exit(&p, "", json)),
+                }
+                if !json {
+                    eprintln!("Losakte: {} ({} Geräte)", path.display(), zahl(u64::from(a.lot.size)));
+                }
+            }
+            if json {
+                println!("{}", serde_json::to_string(&a).unwrap_or_default());
+            } else {
+                print!("{}", lot_text(&a));
+            }
+        }
         Command::Plans => {
             let api = Api::new(store.clone());
             match api::plans::read_plans(&api).await {
@@ -1065,7 +1438,21 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
             if let Some(hook) = webhook {
                 nameplated::delivery::spawn(store.clone(), hook, readiness.clone(), shutdown.clone());
             }
-            let api = Api { store, today, profiles: std::sync::Arc::new(profiles) };
+            let model = match nameplated::model::Model::from_env() {
+                Ok(m) => m.map(std::sync::Arc::new),
+                Err(e) => {
+                    eprintln!("Das Modell ist nicht einzurichten: {e}");
+                    return Ok(ExitCode::from(2));
+                }
+            };
+            if let Some(m) = &model {
+                eprintln!(
+                    "KI-Vorschläge von {} ({}).",
+                    m.name(),
+                    if m.processor { "Auftragsverarbeiter" } else { "ohne Fotos und ganze Zeilen" }
+                );
+            }
+            let api = Api { store, today, profiles: std::sync::Arc::new(profiles), model };
             let mut server = Server::new(me, readiness, shutdown)
                 .with(api::router(api.clone()))
                 .with(nameplated::mcp::router(api));

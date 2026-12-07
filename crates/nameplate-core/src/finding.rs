@@ -1,4 +1,4 @@
-//! Befunde: what someone must act on, derived from the register and never typed (ADR-13).
+//! Befunde: what someone must act on, derived from the register and never typed.
 //!
 //! A [`Check`] holds or does not for an [`Entry`] on a Stichtag. A Befund is a check that
 //! holds for a subject; its identity is (check, subject), and it disappears with its cause.
@@ -307,6 +307,7 @@ mod tests {
             gap: None,
             erp: None,
             plans: Vec::new(),
+            lot: None,
         }
     }
 

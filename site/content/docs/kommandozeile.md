@@ -36,6 +36,7 @@ Unter jedem Schritt steht im Terminal der Wortlaut der Vorschrift.
 | `nameplate losnummer <nummer>` | eine Losnummer nach GM-VA SPV Anhang 7, Stelle für Stelle |
 | `nameplate anlage7` | die 32 Zeilen der Anlage 7 mit ihren Fristen |
 | `nameplate rule` | eine Anfrage [`nameplate.rule/1`](@/docs/vertrag.md) von stdin |
+| `nameplate quellen` | jede zitierte Vorschrift mit Fundstelle und Zahl der Zitate; der [Regelwächter](@/docs/ki.md#der-regelwachter) liest `--json` |
 
 Andere Fristbeginne als die Kennzeichnung:
 
@@ -84,11 +85,16 @@ abgewiesen sind, und mit `2`, wenn Datei oder Profil nicht lesbar sind.
 | `nameplated horizon` | Fristen je Bauart und Jahr |
 | `nameplated plan new --title T --scope '<abfrage>' --start JJJJ-MM --capacity N` | die Vorschau eines [Plans](@/docs/plaene.md); mit `--compare N`, `--separate`, `--target TAG`, `--reason imsys --notice TAG`; mit `--save` als Entwurf gespeichert |
 | `nameplated plans` | alle Pläne |
+| `nameplated lots --land NW --capacity 60` | die [Lose](@/docs/lose.md), die rettbaren zuerst |
+| `nameplated lot <id> --land NW --capacity 60` | ein Los als Countdown; mit `--losakte DATEI` die Losakte, mit `--category 4.3` in anderer Kategorie |
 | `nameplated plan show <plan>` | ein Plan, über seine Id oder Nummer (`P-3`), mit Wellen und Fortschritt |
 | `nameplated plan commit <id> --by KÜRZEL` | einen Entwurf festschreiben |
 | `nameplated plan withdraw <plan> --by KÜRZEL --why GRUND` | einen festgeschriebenen Plan zurückziehen |
 | `nameplated rederive [--apply]` | jede Frist neu herleiten; ohne `--apply` nur berichten |
 | `nameplated serve [--bind ADR] [--desk DIR] [--today TAG]` | Schreibtisch, API, MCP und Ereignisse ausliefern |
+| `nameplated propose query '<frage>'` | eine Frage als [Abfrage](@/docs/abfragen.md), vom Modell vorgeschlagen und vom Parser geprüft; braucht `NAMEPLATE_MODEL` |
+| `nameplated propose profile DATEI [--profile P]` | ein Profil für einen Export, den `P` schlecht liest, über die ganze Datei beurteilt; Exit 1, wenn es schlechter liest |
+| `nameplated eval <satz> [--dir evals] [--perturbed]` | ein Modell auf einem [Eval-Satz](@/docs/ki.md#messen-bevor-du-vertraust) messen: `fragen`, `bauarten`, `dialekte`, `typenschilder` oder `alle`; Exit 1 unter der Schwelle |
 
 Alle lesenden Befehle nehmen `--on` für den Stichtag; `device` und `place` dazu
 `--known-at` für den Kenntnisstand. `find` blättert mit `--cursor` (der `next_cursor` der vorigen
@@ -101,6 +107,26 @@ $ nameplated find 'befund:vorzeitig sparte:strom' --limit 2
 04.01.2025  E-0009017    XMB Beispielzähler eHZ-B vorzeitig beendet DE9999901234500000000000000007729  [vorzeitig]
 15.01.2025  E-0045371    XMA Musterzähler E3      vorzeitig beendet DE9999901234500000000000000039008  [vorzeitig]
 … weiter mit --cursor 2025-01-15_015678de-8c10-7b26-a20c-e509714002f1.7e1b5fc0
+```
+
+Mit einem Modell (siehe [KI-Vorschläge](@/docs/ki.md)) schlägt `propose` vor und schreibt nichts;
+`eval` misst, ob du dem Modell trauen kannst. Ohne `NAMEPLATE_MODEL` misst `eval` die
+Referenzantworten der Sätze selbst.
+
+```console
+$ nameplated propose query 'Gaszähler, deren Frist 2027 endet'
+sparte:gas frist:2027
+KI-generiert: Vorschlag eines Sprachmodells (Art. 50 KI-Verordnung). Prüfe ihn, bevor du ihn übernimmst. (anthropic:claude-sonnet-5-5)
+$ nameplated propose profile stadtwerk.csv > stadtwerk.toml
+Liest besser. Abgelehnt: 200 → 0 von 200 Zeilen; anders gelesen: 0.
+KI-generiert: …
+$ nameplated eval alle
+fragen: 100.0 % (200 von 200 Fragen als dieselbe Abfrage); Schwelle 90 % – bestanden
+bauarten: 100.0 % (500 von 500 Bauarten mit derselben Zeile, Ausnahme oder Rückfrage); Schwelle 95 % – bestanden
+dialekte: 100.0 % (1000 von 1000 Zeilen gleich gelesen); Schwelle 99 % – bestanden
+typenschilder: 100.0 % (300 von 300 im schwächsten Feld richtig gelesen); Schwelle 95 % – bestanden
+…
+Modell: reference:evals
 ```
 
 ```console

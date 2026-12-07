@@ -5,7 +5,7 @@
 set shell := ["bash", "-uc"]
 
 # MSRV: keep in sync with `rust-version` in Cargo.toml.
-msrv := "1.94"
+msrv := "1.94.1"
 
 wasm_built := "target/wasm32-unknown-unknown/wasm/nameplate_wasm.wasm"
 
@@ -37,7 +37,7 @@ doctor:
     exit $missing
 
 # ✅ Everything CI runs, in CI order (start the database first: just db-up)
-ci: fmt-check lint test msrv doc parity site-check deny desk-check
+ci: fmt-check lint test msrv doc parity site-check deny desk-check evals
     @echo "✅ all checks passed"
 
 # 🎨 Format the workspace
@@ -118,6 +118,15 @@ seed scale="1" on="2026-11-02":
 serve today="2026-11-02": desk-build
     NAMEPLATE_DATABASE_URL={{app_url}} cargo run -q -p nameplated -- serve --today {{today}}
 
+# ✦ The desk with KI-Vorschläge from the eval sets' reference answers, at :8081 (no network)
+serve-ai today="2026-11-02": desk-build
+    NAMEPLATE_MODEL=reference:evals NAMEPLATE_MODEL_PROCESSOR=true NAMEPLATE_DATABASE_URL={{app_url}} cargo run -q -p nameplated -- serve --bind 127.0.0.1:8081 --today {{today}}
+
+# ✦ The eval sets regenerated (plate photos rendered) and scored; `model=1` scores NAMEPLATE_MODEL
+evals model="":
+    node evals/make.mjs --plates
+    {{ if model == "" { "env -u NAMEPLATE_MODEL" } else { "" } }} cargo run -q --release -p nameplated -- eval alle
+
 # ── The desk ─────────────────────────────────────────────────────────────────
 
 # 📦 Install the desk's dependencies
@@ -140,7 +149,7 @@ desk-build:
 desk-dev:
     cd desk && npm run dev
 
-# 🎭 Browser tests against a running `just serve`
+# 🎭 Browser tests against a running `just serve` and `just serve-ai`
 desk-e2e:
     cd desk && NAMEPLATE_DATABASE_URL={{app_url}} npm run e2e
 

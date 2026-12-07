@@ -107,6 +107,12 @@ pub struct FristState {
     pub gap: Option<Gap>,
     /// SHA-256 over the rule's inputs and the rule version, lower-case hex.
     pub digest: String,
+    /// The year the current Frist began: marking, Eichung or Inverkehrbringen.
+    pub start_year: Option<i16>,
+    /// The lot extensions applied to it, in years (what a lot's members must share).
+    pub extended: u8,
+    /// Their Losnummern, in the order they took effect.
+    pub lots: Vec<String>,
 }
 
 impl FristState {
@@ -190,7 +196,15 @@ fn digest(device: &Device, bauart: &Bauart) -> String {
 }
 
 fn none(gap: Gap, digest: String) -> FristState {
-    FristState { eichfrist: None, derivation: None, gap: Some(gap), digest }
+    FristState {
+        eichfrist: None,
+        derivation: None,
+        gap: Some(gap),
+        digest,
+        start_year: None,
+        extended: 0,
+        lots: Vec::new(),
+    }
 }
 
 /// Derive a device's Eichfrist from its facts.
@@ -246,6 +260,10 @@ pub fn frist_of(device: &Device, bauart: &Bauart) -> Result<FristState, Refusal>
     }
 
     let after = |d: Date| since <= d;
+    let start_year = match &start {
+        Start::Marking(m) => m.year,
+        Start::Eichung(d) | Start::Inverkehrbringen(d) | Start::Nacheichung { on: d, .. } => d.year(),
+    };
     let mut case = Case::new(frist, start);
     case.extensions = extensions(&device.lot_extensions, after);
     case.application = device.applications.iter().filter(|(d, _)| after(*d)).max().copied();
@@ -254,7 +272,17 @@ pub fn frist_of(device: &Device, bauart: &Bauart) -> Result<FristState, Refusal>
     if let Some(step) = inferred {
         derivation.steps.insert(0, step);
     }
-    Ok(FristState { eichfrist: Some(eichfrist), derivation: Some(derivation), gap: None, digest })
+    let extended = case.extensions.iter().map(|v| v.years).fold(0u8, u8::saturating_add);
+    let lots = case.extensions.iter().filter_map(|v| v.lot.clone()).collect();
+    Ok(FristState {
+        eichfrist: Some(eichfrist),
+        derivation: Some(derivation),
+        gap: None,
+        digest,
+        start_year: Some(start_year),
+        extended,
+        lots,
+    })
 }
 
 /// The lot decisions in a window, in the order they took effect: a follow-up extends the
@@ -312,6 +340,9 @@ mod tests {
             derivation: None,
             gap: None,
             digest: String::new(),
+            start_year: None,
+            extended: 0,
+            lots: Vec::new(),
         };
         let on = |s: &str| s.parse::<Date>().unwrap();
         assert_eq!(st("2027-12-31").status(on("2025-12-31")), Status::Valid);

@@ -13,6 +13,7 @@ use std::fmt::Write as _;
 use jiff::civil::Date;
 use nameplate_core::finding::{Check, lead_end};
 use nameplate_core::import::ErpFrist;
+use nameplate_core::lose::LotId;
 use nameplate_core::query::{Entry, Key, Planned, Query, Sparte, Term, Value};
 use nameplate_core::register::frist::{Gap, Status};
 use nameplate_core::register::ids::Role;
@@ -58,6 +59,10 @@ impl Joins {
                     j.place = true;
                 }
                 Key::Sparte | Key::Zeile | Key::Hersteller | Key::Bauart => j.bauart = true,
+                Key::Los => {
+                    j.bauart = true;
+                    j.installation = true;
+                }
                 Key::Nummer => j.device = true,
                 Key::Befund => {
                     for v in &t.values {
@@ -134,7 +139,7 @@ fn candidates(qb: &mut QueryBuilder<Postgres>, on: Date, late: &[Uuid]) {
 const COLUMNS: &str = "SELECT f.device_id, d.number, d.serial, b.flag::text, b.designation, b.row, b.id, \
      coalesce(p.melo, p.site), d.received::text, f.due::text, f.ended_early_on::text, \
      coalesce(f.usable_through, f.last_day)::text, f.gap, c.day::text, c.year, \
-     (m.committed_at AT TIME ZONE 'Europe/Berlin')::date::text, i.role";
+     (m.committed_at AT TIME ZONE 'Europe/Berlin')::date::text, i.role, f.last_day::text, f.extended";
 
 const LAST: &str = "coalesce(f.usable_through, f.last_day)";
 const ENDED: &str = "coalesce(f.ended_early_on <= k.on_day, false)";
@@ -393,8 +398,23 @@ fn push_value(qb: &mut QueryBuilder<Postgres>, key: Key, v: &Value, on: Date, la
         Value::Planned(yes) => {
             qb.push(format!("{}EXISTS (SELECT 1 {})", if *yes { "" } else { "NOT " }, open_visits()));
         }
+        Value::Lot(id) => push_lot(qb, *id, on),
     }
     qb.push(")");
+}
+
+/// A lot's members on `on` (`lose::lot_of`, installed, its year not past), on `frist_lot`.
+pub(crate) fn push_lot(qb: &mut QueryBuilder<Postgres>, id: LotId, on: Date) {
+    if id.year < on.year() {
+        qb.push("false");
+        return;
+    }
+    qb.push("f.bauart_id = ").push_bind(id.bauart);
+    qb.push(" AND f.extended = ").push_bind(i16::from(id.prior));
+    qb.push(" AND f.last_day BETWEEN ").push_bind(format!("{}-01-01", id.year)).push("::date AND ");
+    qb.push_bind(format!("{}-12-31", id.year)).push("::date");
+    qb.push(" AND f.ended_early_on IS NULL AND i.id IS NOT NULL AND b.row = ANY(");
+    qb.push_bind(nameplate_core::lose::ROWS.map(str::to_owned).to_vec()).push(")");
 }
 
 /// A term: its values or'ed. In a WHERE, NULL already fails, so only a negated term needs
@@ -451,6 +471,13 @@ fn found(r: &PgRow) -> Option<Found> {
             gap: r.get::<Option<&str>, _>(12).and_then(Gap::from_code),
             erp: erp.zip(date(r, 15)),
             plans: Vec::new(),
+            lot: nameplate_core::lose::lot_of(
+                r.get(6),
+                r.get::<Option<&str>, _>(5),
+                date(r, 17),
+                r.get::<Option<String>, _>(10).is_some(),
+                u8::try_from(r.get::<i16, _>(18)).unwrap_or(0),
+            ),
         },
         role: r.get::<Option<&str>, _>(16).and_then(Role::from_code),
     })

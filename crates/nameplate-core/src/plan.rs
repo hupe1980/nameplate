@@ -1,4 +1,4 @@
-//! Pläne: what goes to the field, when, and whether it is in time (ADR-10, ADR-11).
+//! Pläne: what goes to the field, when, and whether it is in time.
 //!
 //! A plan's members are devices with a place, a building and a deadline. [`schedule`] groups
 //! them into visits (one per building when the plan bundles, else one per place), orders the

@@ -269,6 +269,10 @@ mod tests {
         let d = DinNumber::parse("1 emh 00 12345678", "din").unwrap();
         assert_eq!((d.medium, d.flag.as_str(), d.block, d.number), ('1', "EMH", 0, 12_345_678));
         assert_eq!(d.to_string(), "1EMH0012345678");
+        // The production block is a byte in hex: block 10 is `0A`, and `10` is block 16.
+        let d = DinNumber::parse("E TST 0a 12345678", "din").unwrap();
+        assert_eq!((d.block, d.to_string().as_str()), (10, "ETST0A12345678"));
+        assert_eq!(DinNumber::parse("ETST1012345678", "din").unwrap().block, 16);
         for bad in [
             "",
             "1EMH0012345",

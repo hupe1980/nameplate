@@ -7,8 +7,6 @@ period (MessEG § 37). nameplate derives that date for every electricity, gas, w
 meter under MessEV § 34 and Anlage 7. Each date names the provision that produces it and quotes
 it word for word, so anyone can check it.
 
-> Pre-1.0: the contracts, the API and the schema may still change, without migration.
-
 <a href="https://hupe1980.github.io/nameplate/docs/schreibtisch/">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hupe1980/nameplate/main/site/static/screenshots/horizon-dark.webp">
@@ -16,18 +14,25 @@ it word for word, so anyone can check it.
   </picture>
 </a>
 
+## Status
+
+**Experimental, pre-1.0.** The contracts, the API and the schema may still change, without
+migration; the CHANGELOG names every such change.
+
 ## What's in the box
 
 | | |
 |---|---|
-| **The rule** | Eichfrist under MessEV § 34 and the 32 supply-meter rows of Anlage 7, with re-verification, disuse, PTB type approvals, early end (MessEG § 37 Abs. 2) and a timely application (§ 38). Sampling under GM-VA SPV: is a lot savable, with which plan, and by when must testing start. The independent [`metering`](https://crates.io/crates/metering) crate recomputes every § 34 date; if the two disagree, nameplate refuses rather than pick one. |
-| **The register** | `nameplated`: your installed base as append-only facts in PostgreSQL 18, on two time axes, the *Stichtag* (when it was true) and the *Kenntnisstand* (when the register learnt it). Corrections cite what they correct; identities are checked, never silently merged. Every device's Frist is re-derived on every fact and stored with the rule version that produced it. Devices that are no measuring instrument (a Steuerbox, a modem) live there too, without a Frist. |
-| **The import** | Bring your installed base over from the ERP: a CSV export (nameplate's column list, or SAP IS-U's device view as it is) read through a profile, previewed against the register (new, changed, moved, removed, refused, with every refusal's line, column and value), then committed as one change set. The same file twice records nothing; the ERP's own Eichfrist is compared and kept as its claim, never as a Frist. `nameplate import` checks a file offline, `nameplate profile` drafts a profile for a new one. |
-| **The findings** | Eight checks over the whole register, derived on every read and never stored: installed after the Eichfrist ran out, installed after an early end, the ERP states another Frist, no Fristbeginn known, a Bauart without a basis, due within six months, a planned visit after the Frist, a spare in stock past its Frist. Each quotes the rule that makes it a finding and names the first thing to do, gravest first. |
-| **The plans** | What is due, as visits per month: a query, a capacity per month and one visit per building across media. No optimiser, only rules: scenarios side by side, every device that would come too late with its risk days, MsbG § 37 Abs. 2 for an iMSys rollout. A committed plan is frozen and numbered; the register measures its progress. |
-| **The query** | One line that finds devices, the same in the desk, the API, the command line and MCP: `frist:2027 sparte:gas -hersteller:EMH`. A query nameplate cannot read is refused with its position and the nearest word, never guessed. |
-| **The desk** | A fast, keyboard-first web UI: the deadline horizon, the findings inbox, the device query, a device with its derivation and its life, plans with a live preview, time travel, ⌘K search, and the import with drag and drop. WCAG 2.2 AA, light and dark. |
-| **The interfaces** | REST API (OpenAPI 3.1, RFC 9457 problems, idempotent fact writes), events as CloudEvents via a pull feed or signed Standard Webhooks, and a read-only MCP server for AI assistants. |
+| **The rule** | Eichfrist under MessEV § 34 and the 32 supply-meter rows of Anlage 7, including re-verification, disuse, early end (MessEG § 37 Abs. 2) and a timely application (§ 38). Sampling under GM-VA SPV. The independent [`metering`](https://crates.io/crates/metering) crate recomputes every date; if the two disagree, nameplate refuses. A weekly *Regelwächter* checks every quotation against the published law. |
+| **The register** | `nameplated`: your installed base as append-only facts in PostgreSQL 18, on two time axes (*Stichtag*, *Kenntnisstand*). Corrections cite what they correct. Gateways, Steuerboxen and CLS modules live there too, without a Frist. |
+| **The import** | ERP exports (nameplate's column list or SAP IS-U as it is) read through a profile, previewed, committed as one change set. The same file twice records nothing. |
+| **The findings** | Eight checks over the whole register, gravest first, each quoting its rule and naming the first step. |
+| **The plans** | What is due as visits per month under a capacity, one visit per building across media. Scenarios side by side, MsbG § 37 Abs. 2 for iMSys rollouts. |
+| **The lots** | The lots a Stichprobe could save, each counting down to its latest safe test start, with a Losakte for the test body. |
+| **The query** | One line for desk, API, CLI and MCP: `frist:2027 sparte:gas -hersteller:EMH`. What it cannot read, it refuses with the position. |
+| **AI at the edges** | Optional. A model proposes, nameplate judges, a person commits: a question becomes a query, an unknown export gets a profile, a Bauart an Anlage 7 row, a plate photo is compared with the register. Marked under Art. 50 of the AI Act, scored on fixed eval sets. Without a model nothing is missing but the proposals. |
+| **The desk** | Keyboard-first web UI: horizon, findings, devices, plans, lots, import, time travel, ⌘K. WCAG 2.2 AA, light and dark. |
+| **The interfaces** | REST (OpenAPI 3.1, RFC 9457), CloudEvents as a feed or signed Standard Webhooks, and a read-only MCP server. |
 
 nameplate computes; **the Eichbehörde decides**. A step that rests on interpretation rather
 than the wording alone is marked as such.
@@ -85,9 +90,11 @@ desk and the law it implements. Start with [Einstieg](https://hupe1980.github.io
 the [register](https://hupe1980.github.io/nameplate/docs/register/),
 [import](https://hupe1980.github.io/nameplate/docs/abgleich/),
 [plans](https://hupe1980.github.io/nameplate/docs/plaene/),
+[lots](https://hupe1980.github.io/nameplate/docs/lose/),
 [API](https://hupe1980.github.io/nameplate/docs/api/),
 [events](https://hupe1980.github.io/nameplate/docs/ereignisse/),
-[MCP](https://hupe1980.github.io/nameplate/docs/mcp/) and
+[MCP](https://hupe1980.github.io/nameplate/docs/mcp/),
+[AI proposals](https://hupe1980.github.io/nameplate/docs/ki/) and
 [operations](https://hupe1980.github.io/nameplate/docs/betrieb/) pages cover the rest.
 Code, identifiers and the wire format are English; statutory terms stay German
 (*Eichfrist*, *Stichtag*, *Bauart*).
@@ -100,7 +107,8 @@ Code, identifiers and the wire format are English; statutory terms stay German
 | `crates/nameplate` | The `nameplate` command, a thin shell over the core. |
 | `crates/nameplate-events` | The CloudEvents catalogue (`de.nameplate.*`) and its JSON Schemas. |
 | `crates/nameplate-service` | The service shell: settings, probes, shutdown, telemetry, RFC 9457 problems, hardened headers, the SPA host. Domain-free; write a sibling daemon with it. |
-| `services/nameplated` | The register daemon: PostgreSQL store, the import, REST API, MCP, event outbox and webhooks, admin commands, the Musterstadt generator. |
+| `services/nameplated` | The register daemon: PostgreSQL store, the import, REST API, MCP, event outbox and webhooks, AI proposals and evals, admin commands, the Musterstadt generator. |
+| `evals/` | The eval sets for AI proposals, generated by `make.mjs`. |
 | `desk/` | The desk: React 19, React Aria, TanStack Router and Query, a client generated from the OpenAPI document, Playwright and axe tests. |
 | `tools/nameplate-wasm` | The calculator's WebAssembly module: imports nothing, exports three functions. |
 | `site/` | The Zola site: landing page, calculator, documentation. |

@@ -37,7 +37,7 @@ tagline = "jede Eichfrist, mit Herleitung"
 og_image = "og.jpg"
 author = "hupe1980"
 # The released version, for structured data; bump with the workspace.
-version = "0.1.0"
+version = "0.3.0"
 repository = "https://github.com/hupe1980/nameplate"
 license = "MIT OR Apache-2.0"
 theme_light = "#fbfaf7"

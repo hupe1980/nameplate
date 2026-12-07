@@ -1,5 +1,5 @@
 //! The query grammar: one line that means the same in the desk's address, the API, the
-//! command line and MCP (ADR-14).
+//! command line and MCP.
 //!
 //! `sparte:gas frist:2027..2029 ist:eingebaut -hersteller:EMH`: terms are and, the values
 //! of one term (`sparte:gas,wasser`) are or, a leading `-` negates the term, a bare word is
@@ -24,6 +24,7 @@ use uuid::Uuid;
 use crate::eichfrist::Frist;
 use crate::finding::Check;
 use crate::import::ErpFrist;
+use crate::lose::LotId;
 use crate::plan::Month;
 use crate::register::device::{Bauart, Device};
 use crate::register::frist::{FristState, Gap, Status};
@@ -71,6 +72,8 @@ pub struct Entry {
     /// Its visits in committed plans (not withdrawn ones): plans are work product, not
     /// facts, so the store fills this and the replay leaves it empty.
     pub plans: Vec<Planned>,
+    /// The candidate lot it belongs to when installed ([`crate::lose::lot_of`]).
+    pub lot: Option<LotId>,
 }
 
 /// A device's visit in a committed plan.
@@ -111,6 +114,16 @@ impl Entry {
             gap: f.and_then(|f| f.gap),
             erp: None,
             plans: Vec::new(),
+            lot: crate::lose::lot_of(
+                b.id,
+                match &b.frist {
+                    Some(Frist::Row(m)) => Some(m.as_str()),
+                    _ => None,
+                },
+                e.and_then(|e| e.last_day),
+                e.is_some_and(|e| e.ended_early_on.is_some()),
+                f.map_or(0, |f| f.extended),
+            ),
         }
     }
 
@@ -159,13 +172,15 @@ pub enum Key {
     Befund,
     /// A committed plan: `P-<n>`, `ja` (an open visit) or `nein`.
     Plan,
+    /// A candidate lot by its id.
+    Los,
     /// A bare word: a device number or a serial; `*` for any run of characters.
     Nummer,
 }
 
 impl Key {
     /// The keys a person types before a colon.
-    pub const NAMED: [Self; 10] = [
+    pub const NAMED: [Self; 11] = [
         Self::Frist,
         Self::Status,
         Self::Ist,
@@ -176,6 +191,7 @@ impl Key {
         Self::Platz,
         Self::Befund,
         Self::Plan,
+        Self::Los,
     ];
 
     /// The key as typed.
@@ -191,6 +207,7 @@ impl Key {
             Self::Platz => "platz",
             Self::Befund => "befund",
             Self::Plan => "plan",
+            Self::Los => "los",
             Self::Nummer => "nummer",
         }
     }
@@ -208,6 +225,7 @@ impl Key {
             Self::Platz => "Platz",
             Self::Befund => "Befund",
             Self::Plan => "Plan",
+            Self::Los => "Los",
             Self::Nummer => "Nummer",
         }
     }
@@ -275,7 +293,8 @@ impl Sparte {
         }
     }
 
-    fn label(self) -> &'static str {
+    /// The Sparte in German: „Strom“, „Wärme“.
+    pub fn label(self) -> &'static str {
         match self {
             Self::Strom => "Strom",
             Self::Gas => "Gas",
@@ -397,6 +416,8 @@ pub enum Value {
     Plan(u32),
     /// `plan:ja` when true, `plan:nein` when false.
     Planned(bool),
+    /// `los:` — a candidate lot.
+    Lot(LotId),
 }
 
 impl Value {
@@ -414,6 +435,7 @@ impl Value {
             Self::Plan(n) => format!("P-{n}"),
             Self::Planned(true) => "ja".to_owned(),
             Self::Planned(false) => "nein".to_owned(),
+            Self::Lot(id) => id.to_string(),
         }
     }
 
@@ -439,6 +461,7 @@ impl Value {
             Self::Plan(n) => format!("P-{n}"),
             Self::Planned(true) => "geplant".to_owned(),
             Self::Planned(false) => "nicht geplant".to_owned(),
+            Self::Lot(id) => format!("Fristende {}, {} Jahre verlängert", id.year, id.prior),
         }
     }
 }
@@ -524,6 +547,7 @@ fn value_holds(key: Key, v: &Value, e: &Entry, on: Date) -> bool {
         Value::Befund(c) => c.holds(e, on),
         Value::Plan(n) => e.plans.iter().any(|p| p.plan == *n),
         Value::Planned(yes) => e.next_visit().is_some() == *yes,
+        Value::Lot(id) => e.lot == Some(*id) && e.installed() && id.year >= on.year(),
     }
 }
 
@@ -788,6 +812,12 @@ fn value(key: Key, v: &str, at: usize) -> Result<Value, QueryError> {
                 })?)
             }
         }
+        Key::Los => Value::Lot(v.parse().map_err(|_| {
+            QueryError::at(
+                at,
+                format!("„{v}“ ist kein Los. Ein Los heißt <Bauart>.<Jahr>.<Vorverlängerung>."),
+            )
+        })?),
         Key::Bauart | Key::Platz | Key::Nummer => Value::Text(v.to_owned()),
     })
 }
@@ -916,6 +946,7 @@ mod tests {
             gap: None,
             erp: None,
             plans: Vec::new(),
+            lot: None,
         }
     }
 

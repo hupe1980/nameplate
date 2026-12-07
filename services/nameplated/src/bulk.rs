@@ -197,6 +197,8 @@ pub(crate) async fn write_devices(
         }
         let e = frist.eichfrist.as_ref();
         let derivation = frist.derivation.as_ref().map(|x| serde_json::to_string(x).unwrap_or_default());
+        let (start_year, extended) = (frist.start_year.map(|y| y.to_string()), frist.extended.to_string());
+        let lots = crate::store::lots_json(&frist.lots);
         row(
             &mut fristen,
             &[
@@ -211,6 +213,9 @@ pub(crate) async fn write_devices(
                 derivation.as_deref(),
                 Some(&b.id.to_string()),
                 Some(if d.retired.is_none() && d.disposed.is_none() { "t" } else { "f" }),
+                start_year.as_deref(),
+                Some(&extended),
+                lots.as_deref(),
             ],
         );
         if let Some(out) = out.as_deref_mut() {
@@ -230,7 +235,7 @@ pub(crate) async fn write_devices(
     )
     .await?;
     copy(c, "COPY external_id (device_id, owner, kind, id) FROM STDIN", external).await?;
-    copy(c, "COPY frist (device_id, last_day, ended_early_on, usable_through, due, rule_version, digest, gap, derivation, bauart_id, on_books) FROM STDIN", fristen).await?;
+    copy(c, "COPY frist (device_id, last_day, ended_early_on, usable_through, due, rule_version, digest, gap, derivation, bauart_id, on_books, start_year, extended, lots) FROM STDIN", fristen).await?;
 
     let wanted: Vec<&PlaceKey> = {
         let mut seen = BTreeSet::new();

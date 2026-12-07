@@ -107,9 +107,19 @@ fn quoted(s: &str) -> String {
     out
 }
 
-/// Propose a profile for `bytes`.
-#[allow(clippy::too_many_lines)]
-pub fn propose(bytes: &[u8]) -> Result<Proposal, Refusal> {
+/// A file as a proposal reads it: decoded, its delimiter guessed, every column kept.
+#[derive(Debug, Clone)]
+pub struct Sniffed {
+    /// UTF-8, else Windows-1252.
+    pub utf8: bool,
+    /// The delimiter the header uses most.
+    pub delimiter: u8,
+    /// The header and the rows.
+    pub records: read::Records,
+}
+
+/// Decode `bytes` and split them, guessing encoding and delimiter.
+pub fn sniff(bytes: &[u8]) -> Result<Sniffed, Refusal> {
     let utf8 = std::str::from_utf8(bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes)).is_ok();
     let encoding = if utf8 { super::profile::Encoding::Utf8 } else { super::profile::Encoding::Windows1252 };
     let text = read::decode(bytes, encoding)?;
@@ -117,19 +127,32 @@ pub fn propose(bytes: &[u8]) -> Result<Proposal, Refusal> {
     let delimiter =
         b";,\t|".iter().copied().max_by_key(|d| first.bytes().filter(|b| b == d).count()).unwrap_or(b';');
     let records = read::records(&text, delimiter, |h| (0..h.len()).collect())?;
-    let sample: Vec<&Vec<String>> = records.rows.iter().take(SAMPLE).map(|(_, r)| r).collect();
-    let values = |i: usize| sample.iter().filter_map(move |r| r.get(i)).filter(|v| !v.is_empty());
+    Ok(Sniffed { utf8, delimiter, records })
+}
 
+/// The field each header column goes by, as the draft places them.
+pub fn placed(header: &[String]) -> Vec<(Field, usize)> {
     let mut taken: Vec<(Field, usize)> = Vec::new();
     for field in Field::ALL {
-        let found =
-            records.header.iter().enumerate().find(|(i, h)| {
-                !taken.iter().any(|(_, t)| t == i) && names(field).contains(&normal(h).as_str())
-            });
+        let found = header
+            .iter()
+            .enumerate()
+            .find(|(i, h)| !taken.iter().any(|(_, t)| t == i) && names(field).contains(&normal(h).as_str()));
         if let Some((i, _)) = found {
             taken.push((field, i));
         }
     }
+    taken
+}
+
+/// Propose a profile for `bytes`.
+#[allow(clippy::too_many_lines)]
+pub fn propose(bytes: &[u8]) -> Result<Proposal, Refusal> {
+    let Sniffed { utf8, delimiter, records } = sniff(bytes)?;
+    let sample: Vec<&Vec<String>> = records.rows.iter().take(SAMPLE).map(|(_, r)| r).collect();
+    let values = |i: usize| sample.iter().filter_map(move |r| r.get(i)).filter(|v| !v.is_empty());
+
+    let taken = placed(&records.header);
     let column = |i: usize| records.header.get(i).cloned().unwrap_or_default();
 
     let mut dates: Vec<&str> = Vec::new();

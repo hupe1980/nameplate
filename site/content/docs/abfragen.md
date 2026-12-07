@@ -1,6 +1,6 @@
 +++
 title = "Abfragen"
-description = "Eine Zeile, die Geräte findet: frist:2027 sparte:gas -hersteller:EMH. Dieselbe Abfrage im Schreibtisch, in der API, auf der Kommandozeile und für KI-Assistenten."
+description = "Eine Zeile findet Geräte: frist:2027 sparte:gas -hersteller:EMH. Dieselbe Abfrage im Schreibtisch, in der API, auf der Kommandozeile und per MCP."
 weight = 35
 
 [extra]
@@ -45,6 +45,7 @@ eine Abfrage kannst du verschicken: wer ihn öffnet, sieht dieselben Geräte.
 | `bauart:` | die Typbezeichnung | `bauart:"Musterzähler F16"` |
 | `platz:` | eine MeLo-ID oder ein Standort | `platz:DE99999*` |
 | `befund:` | ein [Befund](@/docs/befunde.md): `überfällig`, `vorzeitig`, `erp`, `ohne-beginn`, `ohne-grundlage`, `bald`, `nach-frist`, `lager` | `befund:überfällig` |
+| `los:` | ein [Los](@/docs/lose.md) über seine Id: seine Mitglieder am Stichtag | `los:<bauart>.2027.0` |
 | `plan:` | die Nummer eines festgeschriebenen [Plans](@/docs/plaene.md) (auch zurückgezogen), `ja` für einen offenen Besuch in einem festgeschriebenen Plan, `nein` für keinen | `plan:P-3`, `plan:nein` |
 
 Ein Tag steht als `31.12.2027` oder `2027-12-31`. Ein Bereich schließt beide Enden ein:

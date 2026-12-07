@@ -47,6 +47,9 @@ export function Shell() {
           <Link to="/plaene" activeOptions={{ includeSearch: false }}>
             {t.nav.plans}
           </Link>
+          <Link to="/lose" activeOptions={{ includeSearch: false }}>
+            {t.nav.lots}
+          </Link>
           <Link to="/abgleich" activeOptions={{ includeSearch: false }}>
             {t.nav.import}
           </Link>

@@ -46,7 +46,9 @@ use crate::find::{After, Found};
 use crate::import::{self, Profiles, Report};
 use crate::store::{DeviceView, Store};
 
+pub mod lots;
 pub mod plans;
+pub mod proposals;
 
 /// How many years the horizon looks ahead of the Stichtag's year.
 pub const YEARS_AHEAD: i16 = 8;
@@ -63,12 +65,21 @@ pub struct Api {
     pub today: Option<Date>,
     /// The import profiles: the built-ins and those loaded at start.
     pub profiles: Arc<Profiles>,
+    /// The model that makes proposals; none means nameplate proposes nothing.
+    pub model: Option<Arc<crate::model::Model>>,
 }
 
 impl Api {
     /// The API over `store`, with the built-in profiles and today in Berlin.
     pub fn new(store: Store) -> Self {
-        Self { store, today: None, profiles: Arc::new(Profiles::default()) }
+        Self { store, today: None, profiles: Arc::new(Profiles::default()), model: None }
+    }
+}
+
+impl Api {
+    /// Today in Berlin, or the server's fixed day.
+    pub fn today(&self) -> Date {
+        self.today.unwrap_or_else(|| Timestamp::now().to_zoned_datetime(berlin()).date())
     }
 }
 
@@ -95,6 +106,17 @@ pub fn router(api: Api) -> Router {
         .route("/api/v1/plans/{id}", get(plans::get_one).put(plans::change).delete(plans::delete))
         .route("/api/v1/plans/{id}/commit", post(plans::commit))
         .route("/api/v1/plans/{id}/withdraw", post(plans::withdraw))
+        .route("/api/v1/lots", get(lots::list))
+        .route("/api/v1/lots/{id}", get(lots::get_one))
+        .route("/api/v1/lots/{id}/losakte.csv", get(lots::losakte))
+        .route("/api/v1/lots/{id}/bescheid", post(lots::bescheid))
+        .route("/api/v1/proposals", get(proposals::capabilities))
+        .route("/api/v1/proposals/query", post(proposals::query))
+        .route("/api/v1/proposals/profile", post(proposals::profile))
+        .route("/api/v1/proposals/bauart", post(proposals::bauart))
+        .route("/api/v1/proposals/bauart/confirm", post(proposals::confirm_bauart))
+        .route("/api/v1/proposals/plate", post(proposals::plate))
+        .route("/api/v1/proposals/plate/confirm", post(proposals::confirm_plate))
         .route("/api/v1/events", get(crate::feed::events))
         .route("/api/v1/openapi.json", get(|| async { axum::Json(Doc::openapi()) }))
         .route(
@@ -181,7 +203,7 @@ struct Ctx {
 
 impl Ctx {
     fn new(api: &Api, d: &Dates) -> Answer<Self> {
-        let today = api.today.unwrap_or_else(|| Timestamp::now().to_zoned_datetime(berlin()).date());
+        let today = api.today();
         let on = match d.on.as_deref().filter(|s| !s.is_empty()) {
             None => today,
             Some(s) => {
@@ -842,6 +864,9 @@ pub struct DeviceAnswer {
     pub findings: Vec<DeviceFinding>,
     /// Its visits in committed plans, by plan number (only for now).
     pub plans: Vec<DevicePlanVisit>,
+    /// The candidate lot it is a member of on the Stichtag (`/api/v1/lots/{id}`).
+    #[schema(example = "0190a0f0-0000-7000-8000-00000000000b.2027.0")]
+    pub lot: Option<String>,
     /// What happened, in record order, corrections beside what they correct.
     pub history: Vec<HistoryEntry>,
 }
@@ -1134,6 +1159,7 @@ fn device_answer(
             designation: v.bauart.designation.clone(),
         },
         plans: plans.iter().map(DevicePlanVisit::from).collect(),
+        lot: entry.lot.filter(|l| entry.installed() && l.year >= ctx.on.year()).map(|l| l.to_string()),
         lifecycle: d.lifecycle(ctx.on).map(|l| l.as_str().to_owned()),
         installed: d.installation_on(ctx.on).map(|x| Installed {
             place: x.place.to_string(),
@@ -1797,7 +1823,8 @@ async fn commit_import(
     servers((url = "http://127.0.0.1:8080", description = "The default loopback address")),
     paths(horizon, devices, findings, device, place, search, record_facts, profiles, preview_import, commit_import,
           plans::list, plans::preview, plans::create, plans::get_one, plans::change, plans::delete, plans::commit,
-          plans::withdraw, crate::feed::events),
+          plans::withdraw, lots::list, lots::get_one, lots::losakte, lots::bescheid, proposals::capabilities, proposals::query, proposals::profile, proposals::bauart,
+          proposals::confirm_bauart, proposals::plate, proposals::confirm_plate, crate::feed::events),
     components(schemas(Problem)),
     tags(
         (name = "register", description = "The register on a Stichtag as known at a Kenntnisstand: read-only"),
@@ -1807,6 +1834,13 @@ async fn commit_import(
         (name = "plans", description = "Pläne: what is due, turned into monthly visits against a capacity, one visit \
             per building when bundled. A draft and a preview write nothing to the register; a commit freezes the \
             schedule, which is then only withdrawn, never changed. Plans are work product, never facts."),
+        (name = "lots", description = "Lose: candidate lots from the register, each assessed by the Stichprobe rule \
+            (GM-VA SPV) as a countdown to its latest safe start, its Losakte, and the Bescheid entered once as \
+            `lot-extended` facts. Die Entscheidung trifft die Eichbehörde."),
+        (name = "proposals", description = "KI-Vorschläge: a model proposes, a deterministic judge checks, a person \
+            commits. Only with `NAMEPLATE_MODEL`; without one every proposal is 501 `model-unconfigured` and nameplate \
+            is complete. Nothing is recorded but the two confirmations, each one `corrected` fact with the source \
+            `ki:<kind>:<model>:<handle>`. Every answer is marked as generated."),
         (name = "events", description = "What the register emits, as CloudEvents 1.0: `de.nameplate.fact.recorded` for every \
             recorded fact, `de.nameplate.frist.changed` when a device's due day, last day or status moved. Read here as a \
             feed, or pushed as Standard Webhooks when `NAMEPLATE_WEBHOOK_URL` is set.")

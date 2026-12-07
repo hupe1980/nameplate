@@ -29,6 +29,10 @@ erscheinen in keinem Log.
 | `NAMEPLATE_PROFILE_DIR` | Verzeichnis mit eigenen [Profilen](@/docs/abgleich.md#profile) (`*.toml`) für den Abgleich | – |
 | `NAMEPLATE_WEBHOOK_URL` | Empfänger der [Ereignisse](@/docs/ereignisse.md#zugestellt-webhooks) | aus |
 | `NAMEPLATE_WEBHOOK_SECRET` / `_FILE` | Schlüssel `whsec_…` zum Signieren | – |
+| `NAMEPLATE_MODEL` | das Modell für [KI-Vorschläge](@/docs/ki.md), `<anbieter>:<modell>`: `anthropic`, `openai`, `gemini`, `chat` (jede Chat-Completions-API) | aus: nameplate schlägt nichts vor |
+| `NAMEPLATE_MODEL_KEY` / `_FILE` | der Schlüssel des Anbieters; erscheint in keiner Antwort und keinem Log | – |
+| `NAMEPLATE_MODEL_URL` | eine andere Adresse des Anbieters, für `chat` Pflicht (etwa ein Modell im eigenen Rechenzentrum) | die des Anbieters |
+| `NAMEPLATE_MODEL_PROCESSOR` | `true`, wenn der Anbieter dein Auftragsverarbeiter ist: dann sieht er Fotos und ganze Zeilen | `false` |
 
 ## PostgreSQL
 
@@ -52,7 +56,7 @@ erreicht keine Probe, eine Probe keinen Schreibtisch.
 
 | Pfad | Antwort |
 |---|---|
-| `GET /livez` | `200 {"name": "nameplated", "version": "0.2.0"}`, solange der Prozess lebt |
+| `GET /livez` | `200 {"name": "nameplated", "version": "0.3.0"}`, solange der Prozess lebt |
 | `GET /readyz` | `200 {"ready": true, "probes": {"postgres": {"state": "up"}}, "info": {…}}`, sonst `503` mit dem, worauf es wartet; `info.webhook` zeigt den Stand der Zustellung |
 
 Die Datenbank wird alle fünf Sekunden geprüft. Fällt sie aus, wird `/readyz` `503`, und
@@ -91,17 +95,22 @@ PostgreSQL 18 in Docker):
 |---|---|---|
 | eine Geräteseite | < 100 ms | 4 ms |
 | Suche nach einer Kennung | < 100 ms | 1 ms |
-| die erste Seite aller Geräte, mit Gesamtzahl | < 500 ms | 30 ms |
+| die erste Seite aller Geräte, mit Gesamtzahl | < 500 ms | 29 ms |
 | `frist:2030` | < 500 ms | 58 ms |
-| `befund:überfällig sparte:gas` | < 500 ms | 146 ms |
-| `bauart:Muster* -hersteller:XMA ist:eingebaut` | < 500 ms | 395 ms |
-| alle acht Befunde mit den ältesten Fällen | < 500 ms | 336 ms |
-| der Fristenhorizont | < 300 ms | 151 ms |
-| ein Plan über 188.411 Geräte, Vorschau | < 2 s | 656 ms |
-| `plan:P-1`, mit Gesamtzahl | < 500 ms | 252 ms |
-| alle Befunde, mit diesem Plan | < 500 ms | 417 ms |
-| der Fristenhorizont, mit diesem Plan | < 300 ms | 160 ms |
-| alle Fristen neu herleiten | < 10 min | 43 s |
+| `befund:überfällig sparte:gas` | < 500 ms | 147 ms |
+| `bauart:Muster* -hersteller:XMA ist:eingebaut` | < 500 ms | 374 ms |
+| alle acht Befunde mit den ältesten Fällen | < 500 ms | 363 ms |
+| der Fristenhorizont | < 300 ms | 145 ms |
+| alle Lose, bewertet | < 1 s | 375 ms |
+| ein Los | < 500 ms | 214 ms |
+| die Losakte des größten Loses | < 2 s | 291 ms |
+| `los:<id>`, mit Gesamtzahl | < 500 ms | 267 ms |
+| ein Plan über 188.411 Geräte, Vorschau | < 2 s | 639 ms |
+| `plan:P-1`, mit Gesamtzahl | < 500 ms | 223 ms |
+| alle Befunde, mit diesem Plan | < 500 ms | 464 ms |
+| der Fristenhorizont, mit diesem Plan | < 300 ms | 149 ms |
+| ein Bescheid für 4.821 Geräte (einmal) | < 10 s | 2,0 s |
+| alle Fristen neu herleiten | < 10 min | 29 s |
 
 Zwei Dinge halten das so: `nameplated seed` lässt danach `VACUUM (ANALYZE)` laufen, damit der
 Planer nicht auf leere Statistiken baut, und PostgreSQL in Docker braucht mehr als die

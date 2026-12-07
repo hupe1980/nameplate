@@ -96,7 +96,9 @@ Ein Gerät ist dasselbe Gerät, wenn FLAG und Seriennummer gleich sind. Dazu pr�
 - Die **Gerätenummer** des Betreibers ist eindeutig unter allen Geräten, die nicht entsorgt
   sind; nach `disposed` darf ein neues Gerät sie tragen.
 - Die **Identifikationsnummer** nach DIN 43863-5 ist eindeutig, und ihre FLAG und
-  Seriennummer müssen zu denen des Geräts passen (`identification-mismatch`).
+  Seriennummer müssen zu denen des Geräts passen (`identification-mismatch`). Den
+  Fertigungsblock liest nameplate als Byte in zwei Hex-Ziffern (`00`–`FE`) und speichert ihn
+  groß, ohne Leerzeichen: `1 emh 0a 12345678` wird `1EMH0A12345678`.
 - **Kennungen anderer Systeme** (`{"owner": "sap", "kind": "equipment", "id": "4000005308"}`)
   sind je Eigentümer, Art und Wert eindeutig; höchstens 16 je Gerät.
 
@@ -136,6 +138,11 @@ dem Grund in einem Satz:
 
 Ihre Geräte stehen im Register wie jedes andere: Lebenslauf, Platz in der Rolle `control`
 oder `auxiliary`, Gebäude, Pläne. Sie haben keine Frist und sind kein Befund `ohne-grundlage`.
+
+Messwandler sind dagegen eichpflichtig, nur unbefristet (Anlage 7 Nr. 6.6): Bauart mit
+`row` 6.6, eingebaut in der Rolle `transformer`, Status `no-frist`. Eine SIM-Karte ist kein
+Gerät am Platz; ihre ICCID steht als externe Kennung am Modem oder Gateway
+(`{"owner": "mobilfunk", "kind": "iccid", "id": "…"}`), und die Suche findet das Gerät über sie.
 
 ## Ablehnungen
 

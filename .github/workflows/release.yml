@@ -40,6 +40,10 @@ jobs:
             echo "::error::Tag must match the package version v$version"
             exit 1
           fi
+          if ! grep -qx "version = \"$version\"" site/config.toml; then
+            echo "::error::site/config.toml [extra] version must be $version (the site's structured data)"
+            exit 1
+          fi
 
       - name: Exchange GitHub identity for a crates.io token
         id: auth

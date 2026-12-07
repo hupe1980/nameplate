@@ -2,7 +2,7 @@
 // as nameplated orders them. The server reads the query; the desk shows what it read as
 // chips, and a refusal where it starts.
 
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
@@ -17,7 +17,8 @@ import {
   TagGroup,
   TagList,
 } from "react-aria-components";
-import { api, Problem, read } from "../api/client.ts";
+import { api, Problem, read, type Schemas } from "../api/client.ts";
+import { AiNote, AiRefusal, useModel } from "../design/AiNote.tsx";
 import { FindingMark, Head, Pending, ScrollRegion, StatusBadge } from "../design/parts.tsx";
 import { count, day, monthShort } from "../format/format.ts";
 import { at, without } from "../format/query.ts";
@@ -32,6 +33,17 @@ export function DevicesView() {
   useEffect(() => setDraft(q), [q]);
   const ask = (next: string) =>
     navigate({ search: (p) => ({ ...p, q: next.trim() === "" ? undefined : next.trim() }) });
+  // Fragen: the model writes the query, the parser reads it, the chips show what it read.
+  const model = useModel();
+  const [asked, setAsked] = useState<Schemas["QueryProposal"] | null>(null);
+  const question = useMutation({
+    mutationFn: (text: string) =>
+      read(api.POST("/api/v1/proposals/query", { body: { question: text } })),
+    onSuccess: (p) => {
+      setAsked(p);
+      void ask(p.query);
+    },
+  });
 
   const pages = useInfiniteQuery({
     queryKey: ["devices", on, q],
@@ -93,15 +105,40 @@ export function DevicesView() {
                 autoCorrect="off"
                 maxLength={1000}
               />
-              <Button type="submit" className="button primary">
+              {/* slot={null}: inside a SearchField a Button is its clear button otherwise. */}
+              <Button slot={null} type="submit" className="button primary">
                 {t.devices.find}
               </Button>
+              {model.can("query") && (
+                <Button
+                  slot={null}
+                  className="button ai"
+                  isDisabled={question.isPending || draft.trim() === ""}
+                  onPress={() => question.mutate(draft)}
+                >
+                  ✦ {question.isPending ? t.ai.asking : t.ai.ask}
+                </Button>
+              )}
             </div>
+            {model.can("query") && <p className="meta field-hint">{t.ai.askHint}</p>}
           </SearchField>
         </form>
       </search>
+      <AiRefusal error={question.error} />
+      {asked && asked.query === q && (
+        <AiNote generated={asked.generated}>
+          <p>
+            {t.ai.asked(asked.question)} {t.ai.askedCheck}
+          </p>
+        </AiNote>
+      )}
       {refusal ? (
-        <Refusal q={q} problem={refusal} ask={ask} />
+        <Refusal
+          q={q}
+          problem={refusal}
+          ask={ask}
+          {...(model.can("query") ? { question: () => question.mutate(q) } : {})}
+        />
       ) : (
         first &&
         first.terms.length > 0 && (
@@ -238,7 +275,12 @@ export function DevicesView() {
 }
 
 /** A refused query: the sentence, the query with the place it fails marked, and a fix. */
-function Refusal(props: { q: string; problem: Problem; ask: (q: string) => void }) {
+function Refusal(props: {
+  q: string;
+  problem: Problem;
+  ask: (q: string) => void;
+  question?: () => void;
+}) {
   const { q, problem } = props;
   const where = problem.position ? at(q, problem.position) : null;
   return (
@@ -265,6 +307,11 @@ function Refusal(props: { q: string; problem: Problem; ask: (q: string) => void 
             onPress={() => props.ask(`${where.before}${problem.hint}${where.after}`)}
           >
             {t.devices.meant(problem.hint)}
+          </Button>
+        )}
+        {props.question && (
+          <Button className="button ai" onPress={props.question}>
+            ✦ {t.ai.askRefused}
           </Button>
         )}
       </div>

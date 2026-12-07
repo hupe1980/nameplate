@@ -42,6 +42,12 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Die Quellen jedes Zitats: wo der Wortlaut steht, den der Regelwächter jede Woche prüft.
+    Quellen {
+        /// Die Antwort als JSON (nameplate.rule/1).
+        #[arg(long)]
+        json: bool,
+    },
     /// Eine Anfrage nameplate.rule/1 von stdin beantworten (JSON hinein, JSON hinaus).
     Rule,
     /// Einen ERP-Export offline prüfen: was liest das Profil, was weist es ab?
@@ -202,6 +208,7 @@ fn main() -> ExitCode {
         }
         Command::Losnummer { value, json } => (json!({"op": "losnummer", "value": value}), json),
         Command::Anlage7 { json } => (json!({"op": "anlage7"}), json),
+        Command::Quellen { json } => (json!({"op": "quellen"}), json),
     };
     let answer = nameplate_core::rule::answer(&request.to_string());
     let v: Value = serde_json::from_str(&answer).unwrap_or(Value::Null);
@@ -281,6 +288,20 @@ fn text(v: &Value) -> String {
             r["code"].as_str().unwrap_or(""),
             r["message"].as_str().unwrap_or("")
         );
+        return out;
+    }
+    if let Some(sources) = v.get("quellen").and_then(Value::as_array) {
+        for q in sources {
+            let n = q["citations"].as_array().map_or(0, Vec::len);
+            let _ = writeln!(
+                out,
+                "{bold}{}{from_steps} · {n} {}{}\n  {}",
+                q["title"].as_str().unwrap_or(""),
+                if n == 1 { "Zitat" } else { "Zitate" },
+                if q["sha256"].is_string() { " · PDF, per Prüfsumme" } else { "" },
+                q["url"].as_str().unwrap_or("")
+            );
+        }
         return out;
     }
     if let Some(rows) = v.get("anlage7").and_then(Value::as_array) {

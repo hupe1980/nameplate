@@ -7,7 +7,7 @@ weight = 10
 group = "Loslegen"
 +++
 
-Du brauchst Rust 1.94 oder neuer, Node.js 26 oder neuer und Docker (oder ein eigenes
+Du brauchst Rust 1.94.1 oder neuer, Node.js 26 oder neuer und Docker (oder ein eigenes
 PostgreSQL 18). `just doctor` sagt dir, was fehlt.
 
 ## 1. Holen und bauen

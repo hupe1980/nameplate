@@ -11,15 +11,23 @@
 //! | [`outbox`] | the events: appended with their cause, read as CloudEvents |
 //! | [`feed`] | `GET /api/v1/events`: the events as a pull feed |
 //! | [`delivery`] | the webhook: every event, in order, signed per Standard Webhooks |
+//! | [`model`] | the model at the edges: the configured provider behind a gate |
+//! | [`proposals`] | what a model proposes, asked and judged per kind |
+//! | [`evals`] | the eval sets, their reference stand-in and the scorer |
 
 pub mod api;
 mod bulk;
+pub mod confirm;
 pub mod delivery;
+pub mod evals;
 pub mod feed;
 pub mod find;
 pub mod import;
+pub mod lots;
 pub mod mcp;
+pub mod model;
 pub mod musterstadt;
 pub mod outbox;
 pub mod plans;
+pub mod proposals;
 pub mod store;

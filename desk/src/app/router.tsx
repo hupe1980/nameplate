@@ -13,6 +13,8 @@ import { DevicesView } from "../views/Devices.tsx";
 import { FindingsView } from "../views/Findings.tsx";
 import { HorizonView } from "../views/Horizon.tsx";
 import { ImportView } from "../views/Import.tsx";
+import { LotView } from "../views/Lot.tsx";
+import { LotsView } from "../views/Lots.tsx";
 import { NotFound } from "../views/NotFound.tsx";
 import { PlaceView } from "../views/Place.tsx";
 import { PlanView } from "../views/Plan.tsx";
@@ -90,6 +92,17 @@ const plan = createRoute({
   component: PlanView,
 });
 
+const lots = createRoute({
+  getParentRoute: () => root,
+  path: "/lose",
+  component: LotsView,
+});
+const lot = createRoute({
+  getParentRoute: () => root,
+  path: "/lose/$id",
+  component: LotView,
+});
+
 const importRoute = createRoute({
   getParentRoute: () => root,
   path: "/abgleich",
@@ -105,6 +118,8 @@ export const router = createRouter({
     place,
     plans,
     plan,
+    lots,
+    lot,
     importRoute,
   ]),
   defaultPreload: "intent",

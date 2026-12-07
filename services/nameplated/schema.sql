@@ -147,7 +147,12 @@ CREATE TABLE frist (
     on_books       boolean NOT NULL,
     -- When `due` last changed, under the writers' clock lock: a plan's late visits are those
     -- late at its commit and those whose Frist moved since.
-    due_moved      timestamptz NOT NULL DEFAULT clock_timestamp()
+    due_moved      timestamptz NOT NULL DEFAULT clock_timestamp(),
+    -- What a lot's members share (GM-VA SPV 5): the year the Frist began, the lot extensions
+    -- applied to it in years, and their Losnummern (a JSON array, NULL when none).
+    start_year     int2,
+    extended       int2 NOT NULL DEFAULT 0 CHECK (extended BETWEEN 0 AND 255),
+    lots           jsonb
 )
 -- The derivation (about 1.4 KB) goes out of line: lists and counts scan narrow rows, and
 -- only the device page reads it. Inline, it made the table seven times larger.
@@ -158,6 +163,8 @@ CREATE INDEX frist_horizon ON frist (bauart_id, due) WHERE on_books;
 -- The few devices the checks find beyond the due order: an early end or no Frist at all.
 CREATE INDEX frist_unusual ON frist (device_id) WHERE on_books AND (ended_early_on IS NOT NULL OR gap IN ('no-basis', 'no-start'));
 CREATE INDEX frist_moved ON frist (due_moved);
+-- Candidate lots: devices with a running Frist, by Bauart, prior extensions and end.
+CREATE INDEX frist_lot ON frist (bauart_id, extended, last_day) WHERE on_books AND ended_early_on IS NULL AND last_day IS NOT NULL;
 
 -- One row per committed Abgleich: which file, read by which profile, committed by whom.
 -- Every fact it recorded has the source `import:<id>`. Digests and counts only: no cell of
@@ -234,7 +241,7 @@ BEGIN
 END $$;
 CREATE TRIGGER webhook_forward BEFORE UPDATE ON webhook_delivery FOR EACH ROW EXECUTE FUNCTION webhook_forward();
 
--- Pläne: nameplate's own work product, never facts (ADR-10). A draft holds its settings
+-- Pläne: nameplate's own work product, never facts. A draft holds its settings
 -- only; its schedule is computed when read. A commit freezes the schedule into visits and
 -- members, gives the plan its number and records sign and time; from then on the plan is
 -- never changed, only withdrawn beside it (SR-002 of 005).

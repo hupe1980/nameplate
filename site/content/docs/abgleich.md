@@ -1,6 +1,6 @@
 +++
 title = "Abgleich"
-description = "Den Gerätebestand aus dem ERP übernehmen: eine CSV-Datei, ein Profil, eine Vorschau, die nichts schreibt, und eine Übernahme als ein Änderungssatz. Dieselbe Datei zweimal ändert nichts."
+description = "Den Zählerbestand aus dem ERP übernehmen (CSV, SAP IS-U): Profil, Vorschau ohne Schreiben, Übernahme als ein Änderungssatz. Wiederholt ändert sie nichts."
 weight = 65
 
 [extra]
@@ -167,6 +167,25 @@ Speichern, prüfen, dann: nameplate import <datei> --profile <profil.toml>
 Der Vorschlag erkennt deutsche Spaltennamen, die technischen Namen aus SAP, Trennzeichen,
 Zeichensatz und Datumsformate. Die Codetabellen legt er mit den gefundenen Werten an,
 auskommentiert zum Ausfüllen.
+
+### Mit einem Modell
+
+Den Vorschlag von `nameplate profile` füllst du von Hand: die Codetabellen, und was es nicht
+erkennt. Mit einem [Modell](@/docs/ki.md) füllt das Modell sie aus, und nameplate prüft das
+Ergebnis. Wirft die Vorschau viele Zeilen ab, bietet der Schreibtisch **✦ Profil vorschlagen**
+an; auf der Kommandozeile heißt es `nameplated propose profile`.
+
+nameplate liest dann **die ganze Datei mit beiden Profilen**: wie viele Zeilen das alte und
+das neue abweisen, und ob jede Zeile, die das alte liest, beim neuen dasselbe ergibt. Liest
+das neue Profil auch nur eine Zeile anders, heißt das Urteil „Liest schlechter“, mit den
+ersten 20 Zeilen. Das Profil lädst du herunter, prüfst es und legst es zu deinen Profilen.
+Übernommen wird nichts, bevor du mit dem Profil die Vorschau liest.
+
+Das Modell sieht die Kopfzeile, die Form der Werte jeder Spalte (`99.99.9999`, `AAA`), die
+Werte der Spalten, die eine Geräteart beschreiben (Hersteller, Typ, Zulassung, Zeile,
+Kennzeichnung), und die Abweisungen des alten Profils. Einen Namen, eine Anschrift oder eine
+ganze Zeile sieht es nur, wenn du es als Auftragsverarbeiter erklärt hast: dann die ersten 20
+Zeilen.
 
 ## Offline prüfen
 

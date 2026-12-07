@@ -32,6 +32,9 @@
   --no-soft: light-dark(oklch(0.955 0.022 27), oklch(0.27 0.05 27));
   --warn: light-dark(oklch(0.5 0.1 60), oklch(0.8 0.11 75));
   --warn-soft: light-dark(oklch(0.955 0.04 85), oklch(0.28 0.04 75));
+  /* What a model proposed, until a person confirms it: its own colour, never a state's. */
+  --ai: light-dark(oklch(0.5 0.13 295), oklch(0.8 0.1 295));
+  --ai-soft: light-dark(oklch(0.96 0.025 295), oklch(0.27 0.045 295));
 
   --shadow: 0 1px 2px oklch(0.2 0.02 70 / 0.08), 0 18px 40px oklch(0.2 0.02 70 / 0.14);
 

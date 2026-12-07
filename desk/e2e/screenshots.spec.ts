@@ -55,6 +55,23 @@ test("horizon", async ({ page }) => {
   await shoot(page, "horizon");
 });
 
+test("a lot as a countdown", async ({ page }) => {
+  await page.goto("/lose");
+  await page.evaluate(() =>
+    localStorage.setItem("nameplate.lots", JSON.stringify({ land: "NW", capacity: 60 })),
+  );
+  await page.goto("/lose");
+  await shoot(page, "lots");
+  await page
+    .getByRole("region", { name: /Rettbar/ })
+    .getByRole("row")
+    .nth(1)
+    .getByRole("link")
+    .click();
+  await expect(page.getByText("Spätester sicherer Prüfbeginn")).toBeVisible();
+  await shoot(page, "lot");
+});
+
 test("findings", async ({ page }) => {
   await page.goto("/befunde");
   await shoot(page, "findings");
@@ -134,4 +151,35 @@ test("import preview", async ({ page }) => {
     .locator(".preview")
     .evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 72));
   await shoot(page, "import");
+});
+
+// KI-Vorschläge, from the reference stand-in (`just serve-ai`, NAMEPLATE_AI_URL).
+test.describe("with the reference model", () => {
+  test.use({ baseURL: process.env.NAMEPLATE_AI_URL ?? "http://127.0.0.1:8081" });
+  const evals = resolve(import.meta.dirname, "../../evals");
+
+  test("a question as chips", async ({ page }) => {
+    await page.goto("/geraete");
+    await page
+      .getByRole("searchbox", { name: "Abfrage" })
+      .fill("Gaszähler, deren Frist 2027 endet");
+    await page.getByRole("button", { name: /Fragen/ }).click();
+    await expect(page.getByRole("region", { name: "KI-Vorschlag" })).toBeVisible();
+    await shoot(page, "ai-question");
+  });
+
+  test("a plate against the register", async ({ page }) => {
+    await page.goto("/geraet/G-0011686");
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles(resolve(evals, "typenschilder/img/typenschilder-001.png"));
+    const note = page.getByRole("region", { name: "Typenschild prüfen" });
+    await expect(note).toContainText("weicht ab");
+    await note.getByRole("textbox", { name: "Dein Kürzel" }).fill("mk");
+    await page
+      .locator(".ai-propose")
+      .first()
+      .evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 96));
+    await shoot(page, "ai-plate");
+  });
 });

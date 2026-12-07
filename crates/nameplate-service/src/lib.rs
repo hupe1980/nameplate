@@ -32,8 +32,7 @@
 //! # }
 //! ```
 //!
-//! Idempotency and sign-in arrive with the hand-over milestone (M6); until then a
-//! daemon on this shell binds loopback only.
+//! The shell has no sign-in: a daemon on it binds loopback only.
 #![forbid(unsafe_code)]
 
 pub mod config;

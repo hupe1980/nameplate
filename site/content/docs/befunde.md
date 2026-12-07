@@ -1,6 +1,6 @@
 +++
 title = "Befunde"
-description = "Was du tun musst, das Dringendste zuerst: acht Prüfungen über dem Register, jede mit ihrer Vorschrift im Wortlaut, ihrem ersten Schritt und den Geräten, die sie findet."
+description = "Acht Prüfungen über dem Register, das Dringendste zuerst: abgelaufene Eichfristen, fehlender Fristbeginn, Plan nach Frist. Mit Vorschrift und erstem Schritt."
 weight = 45
 
 [extra]

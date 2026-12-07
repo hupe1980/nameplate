@@ -4,7 +4,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   Button,
   Disclosure,
@@ -22,6 +22,7 @@ import {
 } from "react-aria-components";
 import { api, Problem, read, type Schemas } from "../api/client.ts";
 import { queries } from "../app/query.ts";
+import { AiNote, AiRefusal, useModel } from "../design/AiNote.tsx";
 import { Head, Pending, ScrollRegion } from "../design/parts.tsx";
 import { count, day, instant, size } from "../format/format.ts";
 import { t } from "../i18n/de.ts";
@@ -149,6 +150,13 @@ export function ImportView() {
         </div>
       )}
       {preview.error && <Pending error={preview.error} retry={() => look(file, profile)} />}
+      {/* A profile proposal where it helps: refused rows, or a file the profile cannot read. */}
+      {file &&
+        !preview.isPending &&
+        ((report && !report.import && report.counts.refused > 0) ||
+          (preview.error instanceof Problem && preview.error.status === 422)) && (
+          <ProposeProfile file={file} profile={profile} />
+        )}
       {report && !preview.isPending && (
         <Preview report={report}>
           {report.import ? (
@@ -209,6 +217,97 @@ export function ImportView() {
         </Preview>
       )}
     </>
+  );
+}
+
+/** Abgleich mit KI: a profile proposed for this file, judged over the whole file. */
+function ProposeProfile(props: { file: File; profile: string }) {
+  const model = useModel();
+  const propose = useMutation({
+    mutationFn: () =>
+      read(
+        api.POST("/api/v1/proposals/profile", {
+          params: { query: { profile: props.profile } },
+          body: props.file as unknown as string,
+          bodySerializer: (b: unknown) => b as BodyInit,
+          headers: { "Content-Type": "text/csv" },
+        }),
+      ),
+  });
+  // Another file or profile: the last proposal is not this one's.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on input change only
+  useEffect(() => propose.reset(), [props.file, props.profile]);
+  const p = propose.data;
+  const href = useMemo(
+    () => (p ? URL.createObjectURL(new Blob([p.toml], { type: "application/toml" })) : undefined),
+    [p],
+  );
+  useEffect(() => () => (href ? URL.revokeObjectURL(href) : undefined), [href]);
+  if (!model.can("profile")) return null;
+  const j = p?.judgement;
+  return (
+    <div className="ai-propose">
+      {!p && (
+        <p className="ai-propose-ask">
+          <Button
+            className="button ai"
+            isDisabled={propose.isPending}
+            onPress={() => propose.mutate()}
+          >
+            ✦ {propose.isPending ? t.ai.profileBusy : t.ai.profile}
+          </Button>
+          <span className="meta"> {t.ai.profileLead}</span>
+        </p>
+      )}
+      <AiRefusal error={propose.error} />
+      {p && j && (
+        <AiNote generated={p.generated} title={t.ai.profile}>
+          <p>
+            <strong>{t.ai.verdict[j.verdict] ?? j.verdict}.</strong>{" "}
+            {j.invalid ??
+              t.ai.refusedChange(count(j.refused_before), count(j.refused_after), count(j.rows))}
+          </p>
+          {j.worse_count > 0 && (
+            <>
+              <p>{t.ai.worseLines(count(j.worse_count))}</p>
+              <ul className="ai-list">
+                {j.worse.map((w) => (
+                  <li key={w.line}>{t.ai.worseLine(w.line, w.what)}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          {p.explanations.length > 0 && (
+            <>
+              <p>{t.ai.explanations}</p>
+              <ul className="ai-list">
+                {p.explanations.map((e) => (
+                  <li key={`${e.column}|${e.value}`}>
+                    <span className="mono">
+                      {e.column} = {e.value}
+                    </span>
+                    : {e.text}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <ScrollRegion label={t.ai.toml}>
+            <pre className="ai-toml">{p.toml}</pre>
+          </ScrollRegion>
+          <p>
+            <a
+              className="button"
+              download={`${props.file.name.replace(/\.[^.]*$/, "")}.toml`}
+              href={href}
+            >
+              {t.ai.download}
+            </a>{" "}
+            <span className="meta">{t.ai.downloadHint}</span>
+          </p>
+        </AiNote>
+      )}
+    </div>
   );
 }
 

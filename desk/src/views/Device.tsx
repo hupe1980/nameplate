@@ -1,21 +1,27 @@
 // One device: the verdict first, then its Typenschild and where it is, why its Frist is
 // what it is, what the register knew when, and its life, newest first.
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import {
   Button,
   Disclosure,
   DisclosurePanel,
+  FileTrigger,
   Heading,
+  Input,
   Label,
   Slider,
   SliderOutput,
   SliderThumb,
   SliderTrack,
+  Text,
+  TextField,
 } from "react-aria-components";
 import { api, Problem, read, type Schemas } from "../api/client.ts";
+import { queries } from "../app/query.ts";
+import { AiNote, AiRefusal, useModel } from "../design/AiNote.tsx";
 import { Head, Pending, SeverityBadge, toneOf } from "../design/parts.tsx";
 import { day, instant, month } from "../format/format.ts";
 import { t } from "../i18n/de.ts";
@@ -105,14 +111,244 @@ function Overview({ d }: { d: Device }) {
           )}
         </div>
       </section>
+      {f.status === "no-frist" && !f.row && <ProposeRow d={d} />}
       {d.findings.length > 0 && <DeviceFindings findings={d.findings} />}
       {d.plans.length > 0 && <Planned plans={d.plans} />}
       <div className="split">
         <Plate d={d} />
         <Where d={d} />
       </div>
+      <CheckPlate d={d} />
       {f.steps.length > 0 && <Why steps={f.steps} />}
     </>
+  );
+}
+
+const HANDLE = "nameplate.handle";
+
+/** Who confirms a proposal: kept for the next time, as on the other forms. */
+function useHandle() {
+  const [by, setBy] = useState(() => (localStorage.getItem(HANDLE) ?? "").slice(0, 16));
+  const keep = () => localStorage.setItem(HANDLE, by.trim());
+  const field = (
+    <TextField
+      className="field"
+      value={by}
+      onChange={setBy}
+      isRequired
+      maxLength={16}
+      autoComplete="nickname"
+    >
+      <Label>{t.ai.by}</Label>
+      <Input />
+      <Text slot="description" className="meta">
+        {t.ai.byHint}
+      </Text>
+    </TextField>
+  );
+  return { by: by.trim(), keep, field };
+}
+
+/** A recorded confirmation: invalidate everything the correction may change. */
+function useConfirm<B>(
+  path: "/api/v1/proposals/bauart/confirm" | "/api/v1/proposals/plate/confirm",
+) {
+  return useMutation({
+    mutationFn: (body: B) =>
+      read(api.POST(path, { body: body as never })) as Promise<Schemas["Confirmed"]>,
+    onSuccess: () => queries.invalidateQueries(),
+  });
+}
+
+/** Zeile vorschlagen: a device without basis, its Bauart's row as the model sees it. */
+function ProposeRow({ d }: { d: Device }) {
+  const model = useModel();
+  const handle = useHandle();
+  const propose = useMutation({
+    mutationFn: () => read(api.POST("/api/v1/proposals/bauart", { body: { bauart: d.bauart.id } })),
+  });
+  const confirm = useConfirm<Schemas["BauartConfirm"]>("/api/v1/proposals/bauart/confirm");
+  if (!model.can("bauart")) return null;
+  const p = propose.data;
+  return (
+    <div className="ai-propose">
+      {!p && (
+        <p className="ai-propose-ask">
+          <Button
+            className="button ai"
+            isDisabled={propose.isPending}
+            onPress={() => propose.mutate()}
+          >
+            ✦ {propose.isPending ? t.ai.bauartBusy : t.ai.bauart}
+          </Button>
+          <span className="meta"> {t.ai.bauartLead}</span>
+        </p>
+      )}
+      <AiRefusal error={propose.error} />
+      {p && (
+        <AiNote generated={p.generated} title={t.ai.bauart}>
+          <p>
+            <strong>
+              {p.row ? t.ai.row(p.row, p.row_name ?? "") : p.exempt ? t.ai.exempt : t.ai.question}
+            </strong>
+            {p.verdict && (
+              <span
+                className={`badge tone-${p.verdict === "fits" ? "good" : p.verdict === "unknown" ? "muted" : "bad"}`}
+              >
+                {" "}
+                {t.ai.rowVerdict[p.verdict] ?? p.verdict}
+              </span>
+            )}
+          </p>
+          <p>{p.exempt ?? p.question ?? p.reason}</p>
+          {p.verdict_text && <p className="meta">{p.verdict_text}</p>}
+          {confirm.data ? (
+            <p className="notice tone-good boxed" role="status">
+              {t.ai.confirmed(confirm.data.source)}
+            </p>
+          ) : (
+            (p.row || p.exempt) &&
+            p.verdict !== "contradicts" &&
+            p.verdict !== "not-a-row" && (
+              <form
+                className="commit-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handle.keep();
+                  confirm.mutate({
+                    bauart: d.bauart.id,
+                    row: p.row ?? null,
+                    exempt: p.exempt ?? null,
+                    by: handle.by,
+                  });
+                }}
+              >
+                {handle.field}
+                <Button
+                  type="submit"
+                  className="button"
+                  isDisabled={confirm.isPending || handle.by === ""}
+                >
+                  {p.row ? t.ai.takeRow(p.row) : t.ai.takeExempt}
+                </Button>
+              </form>
+            )
+          )}
+          <AiRefusal error={confirm.error} />
+        </AiNote>
+      )}
+    </div>
+  );
+}
+
+/** Typenschild prüfen: a photo read by the model, compared field by field with the register. */
+function CheckPlate({ d }: { d: Device }) {
+  const model = useModel();
+  const handle = useHandle();
+  const read_ = useMutation({
+    mutationFn: (file: File) =>
+      read(
+        api.POST("/api/v1/proposals/plate", {
+          params: { query: { device: d.id } },
+          body: file as unknown as number[],
+          bodySerializer: (b: unknown) => b as BodyInit,
+          headers: { "Content-Type": file.type || "image/jpeg" },
+        }),
+      ),
+  });
+  const confirm = useConfirm<Schemas["PlateConfirm"]>("/api/v1/proposals/plate/confirm");
+  if (!model.can("plate")) return null;
+  const p = read_.data;
+  const differs = (field: string) =>
+    p?.fields.find((f) => f.field === field && f.check === "differs" && f.read)?.read ?? null;
+  const marking = differs("marking");
+  const serial = differs("serial");
+  return (
+    <div className="ai-propose">
+      <p className="ai-propose-ask">
+        <FileTrigger
+          acceptedFileTypes={["image/jpeg", "image/png", "image/webp"]}
+          onSelect={(files) => {
+            const f = files?.[0];
+            if (f) {
+              confirm.reset();
+              read_.mutate(f);
+            }
+          }}
+        >
+          <Button className="button ai" isDisabled={read_.isPending}>
+            ✦ {read_.isPending ? t.ai.plateBusy : t.ai.plate}
+          </Button>
+        </FileTrigger>
+        <span className="meta"> {t.ai.plateLead}</span>
+      </p>
+      <AiRefusal error={read_.error} />
+      {p && (
+        <AiNote generated={p.generated} title={t.ai.plate}>
+          <table className="ai-compare">
+            <thead>
+              <tr>
+                <th scope="col">{t.ai.field}</th>
+                <th scope="col">{t.ai.read}</th>
+                <th scope="col">{t.ai.recorded}</th>
+                <th scope="col">{t.ai.compared}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {p.fields.map((f) => (
+                <tr key={f.field} className={f.check}>
+                  <th scope="row">{f.label}</th>
+                  <td className="mono">{f.read ?? "–"}</td>
+                  <td className="mono">{f.recorded ?? "–"}</td>
+                  <td>
+                    {t.ai.check[f.check] ?? f.check}
+                    {f.note && <span className="meta"> · {f.note}</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {p.fristende && (
+            <p>
+              <strong>
+                {t.ai.fristende(
+                  p.fristende.register ? day(p.fristende.register) : "–",
+                  p.fristende.plate ? day(p.fristende.plate) : "–",
+                )}
+              </strong>
+            </p>
+          )}
+          {confirm.data ? (
+            <p className="notice tone-good boxed" role="status">
+              {t.ai.confirmed(confirm.data.source)}
+            </p>
+          ) : (
+            (marking || serial) && (
+              <form
+                className="commit-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handle.keep();
+                  confirm.mutate({ device: d.id, marking, serial, by: handle.by });
+                }}
+              >
+                {handle.field}
+                <Button
+                  type="submit"
+                  className="button"
+                  isDisabled={confirm.isPending || handle.by === ""}
+                >
+                  {[marking && t.ai.takeMarking(marking), serial && t.ai.takeSerial(serial)]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Button>
+              </form>
+            )
+          )}
+          <AiRefusal error={confirm.error} />
+        </AiNote>
+      )}
+    </div>
   );
 }
 
@@ -243,6 +479,16 @@ function Where({ d }: { d: Device }) {
             <dd>{day(f.last_day)}</dd>
           </>
         )}
+        {d.lot && (
+          <>
+            <dt>{t.lots.kicker}</dt>
+            <dd>
+              <Link to="/lose/$id" params={{ id: d.lot }} search={(s) => s}>
+                {t.lots.deviceLot}
+              </Link>
+            </dd>
+          </>
+        )}
         {f.usable_through && (
           <>
             <dt>{t.device.usableThrough}</dt>
@@ -275,10 +521,10 @@ function Where({ d }: { d: Device }) {
 }
 
 /** The Herleitung, step by step, each with its paragraph and wording. */
-function Why({ steps }: { steps: Schemas["StepAnswer"][] }) {
+export function Why({ steps, title }: { steps: Schemas["StepAnswer"][]; title?: string }) {
   return (
     <section aria-labelledby="why">
-      <h2 id="why">{t.device.why}</h2>
+      <h2 id="why">{title ?? t.device.why}</h2>
       <ol className="steps">
         {steps.map((s, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: steps are an ordered derivation, never reordered

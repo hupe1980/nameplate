@@ -108,7 +108,7 @@ pub struct RuleVersion {
 /// The rule's version of this build.
 pub const RULE_VERSION: RuleVersion = RuleVersion {
     nameplate: env!("CARGO_PKG_VERSION"),
-    metering: "0.33",
+    metering: "0.34",
     messeg: "2024-10-23",
     messev: "2024-12-11",
     gm_va_spv: "2023-11-07",

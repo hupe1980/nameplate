@@ -7,7 +7,7 @@
       "name": "MIT OR Apache-2.0",
       "identifier": "MIT OR Apache-2.0"
     },
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "servers": [
     {
@@ -730,6 +730,388 @@
         }
       }
     },
+    "/api/v1/lots": {
+      "get": {
+        "tags": [
+          "lots"
+        ],
+        "summary": "Every candidate lot on the Stichtag.",
+        "description": "A candidate lot is the installed devices on the books of one Bauart whose running Frist\nends in the same year after the same lot extensions. Each is assessed by the Stichprobe\nrule (GM-VA SPV) with the Bundesland's holidays and the stated exchanges per working\nday; savable lots come first, by their latest safe start. The category is assumed unless a lot's page\nnames another. Die Entscheidung trifft die Eichbehörde.",
+        "operationId": "listLots",
+        "parameters": [
+          {
+            "name": "on",
+            "in": "query",
+            "description": "The Stichtag (`YYYY-MM-DD`; default: today in Berlin).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-11-02"
+          },
+          {
+            "name": "land",
+            "in": "query",
+            "description": "The Bundesland, for the public holidays: `BW`, `BY`, … `NW`, … `TH`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "NW"
+          },
+          {
+            "name": "capacity",
+            "in": "query",
+            "description": "Exchanges per working day, 1–100,000.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "example": 60
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "One lot only: the category to assess it in, `4.1`, `4.2` or `4.3` (default: assumed).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "4.3"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every candidate lot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`land` or `capacity` missing or wrong, or a date malformed (`land-missing`, `land-unknown`, `capacity-missing`, `capacity-invalid`, `date-invalid`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`, `query-too-slow`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lots/{id}": {
+      "get": {
+        "tags": [
+          "lots"
+        ],
+        "summary": "One lot: its countdown, best window, sample plan, homogeneity and Herleitung.",
+        "operationId": "getLot",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The lot's id, `<bauart>.<year>.<prior>`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "on",
+            "in": "query",
+            "description": "The Stichtag (`YYYY-MM-DD`; default: today in Berlin).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-11-02"
+          },
+          {
+            "name": "land",
+            "in": "query",
+            "description": "The Bundesland, for the public holidays: `BW`, `BY`, … `NW`, … `TH`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "NW"
+          },
+          {
+            "name": "capacity",
+            "in": "query",
+            "description": "Exchanges per working day, 1–100,000.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "example": 60
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "One lot only: the category to assess it in, `4.1`, `4.2` or `4.3` (default: assumed).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "4.3"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The id, `land`, `capacity` or `category` is wrong (`lot-id-malformed`, `land-missing`, `land-unknown`, `capacity-missing`, `capacity-invalid`, `category-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No member on the Stichtag (`lot-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lots/{id}/bescheid": {
+      "post": {
+        "tags": [
+          "lots"
+        ],
+        "summary": "Enter the Bescheid once: one `lot-extended` fact per member, all or none.",
+        "description": "Every member's Fristende moves by the same rule as for a single fact, and the lot\nleaves the list. Refused as `lot-changed` when the lot's members changed since the page\nwas read. Loopback only, with a JSON body, like facts and imports.",
+        "operationId": "recordBescheid",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The lot's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BescheidInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BescheidRecorded"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is wrong (`sign-invalid`, `date-invalid`, `lot-id-malformed`, `body-malformed`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The `Host` does not name this machine (`host-refused`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No member on the Stichtag (`lot-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The members changed since they were read (`lot-changed`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `application/json` (`media-type-unsupported`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The register refuses the extension (`fact-malformed`, `extension-invalid`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lots/{id}/losakte.csv": {
+      "get": {
+        "tags": [
+          "lots"
+        ],
+        "summary": "A lot's members as the Prüfstelle wants them: the Losakte.",
+        "description": "CSV with `;`, UTF-8 with a byte-order mark and CRLF; one row per member, by serial\nnumber; only the columns the application needs (no building, no external ids). A cell\nthat begins like a formula is prefixed with `'`.",
+        "operationId": "getLosakte",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The lot's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "on",
+            "in": "query",
+            "description": "The Stichtag, the day the answer is for (`YYYY-MM-DD`; default: today in Berlin).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-11-02"
+          },
+          {
+            "name": "known_at",
+            "in": "query",
+            "description": "The Kenntnisstand, what the register knew then: RFC 3339, a Berlin wall-clock\ntime (`2025-06-30T12:00`), or a day (its end in Berlin). Default: now.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2025-06-30T12:00:00+02:00"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Losakte",
+            "content": {
+              "text/csv": {}
+            }
+          },
+          "400": {
+            "description": "The id is malformed (`lot-id-malformed`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No member on the Stichtag (`lot-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/places/{key}": {
       "get": {
         "tags": [
@@ -1397,6 +1779,572 @@
         }
       }
     },
+    "/api/v1/proposals": {
+      "get": {
+        "tags": [
+          "proposals"
+        ],
+        "summary": "What the configured model can do; the desk shows exactly these affordances.",
+        "operationId": "getProposals",
+        "responses": {
+          "200": {
+            "description": "The model, if one is configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/proposals/bauart": {
+      "post": {
+        "tags": [
+          "proposals"
+        ],
+        "summary": "Bauart: an Anlage 7 row (or why it is no measuring instrument, or a question) for a\nBauart, judged against the medium its devices' DIN numbers name.",
+        "operationId": "proposeBauart",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BauartInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The proposal and the judge's finding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BauartProposal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not this machine (`host-refused`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Bauart (`bauart-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "No model (`model-unconfigured`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model's answer was unusable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/proposals/bauart/confirm": {
+      "post": {
+        "tags": [
+          "proposals"
+        ],
+        "summary": "Record a confirmed row or exemption: a `corrected` fact of the Bauart's\n`bauart-recorded`, source `ki:bauart:<model>:<handle>`. Every device of the Bauart\ngets its Frist from the rule.",
+        "operationId": "confirmBauart",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BauartConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Confirmed"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not this machine (`host-refused`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such Bauart (`bauart-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Neither or both of row and exempt, an unknown row, or a bad handle",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "No model (`model-unconfigured`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/proposals/plate": {
+      "post": {
+        "tags": [
+          "proposals"
+        ],
+        "summary": "Typenschild: a photo of a device's plate read by the model and compared field by field\nwith the register. Only for a processor: a photo can show more than the plate.",
+        "operationId": "proposePlate",
+        "parameters": [
+          {
+            "name": "device",
+            "in": "query",
+            "description": "Any identity of the device.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "1EMH0012345678"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The reading against the register",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlateProposal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not this machine (`host-refused`), or the model is no processor (`processor-required`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such device (`device-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "More than 8 MiB (`request-too-large`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JPEG, PNG or WebP (`media-type-unsupported`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "No model (`model-unconfigured`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model's answer was unusable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/proposals/plate/confirm": {
+      "post": {
+        "tags": [
+          "proposals"
+        ],
+        "summary": "Record a confirmed plate reading: a `corrected` fact of the device's\n`device-received` with the marking or serial read, source `ki:typenschild:<model>:<handle>`.",
+        "operationId": "confirmPlate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlateConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Confirmed"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not this machine (`host-refused`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such device (`device-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Nothing to correct, a marking that is none, or a bad handle",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "No model (`model-unconfigured`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/proposals/profile": {
+      "post": {
+        "tags": [
+          "proposals"
+        ],
+        "summary": "Abgleich: a profile proposed for an export the current profile reads badly, judged by\nreading the whole file with both. The model sees the header, value shapes and the\nvalues of device-type columns, whole rows only when it is a processor.",
+        "operationId": "proposeProfile",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "query",
+            "description": "A profile's name from `GET /api/v1/profiles` (default `standard`).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "sap-isu"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The profile and the judge's finding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileProposal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not this machine (`host-refused`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "More than 64 MiB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not `text/csv`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unknown profile or unreadable file",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "No model (`model-unconfigured`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model's answer was unusable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Four proposals running (`model-busy`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "No answer in 60 s (`model-timeout`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/proposals/query": {
+      "post": {
+        "tags": [
+          "proposals"
+        ],
+        "summary": "Fragen: a question in German as a query the parser reads, with one retry carrying the\nparser's refusal. The answer is the query; the register answers it.",
+        "operationId": "proposeQuery",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The query, judged by the parser",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryProposal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not this machine (`host-refused`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not `application/json`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The question is empty, too long or has control characters (`question-invalid`); no readable query came of it (`question-unanswered`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "No model (`model-unconfigured`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model's answer was unusable (`model-answer-invalid`, `model-refused`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Four proposals running (`model-busy`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "No answer in 60 s (`model-timeout`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/search": {
       "get": {
         "tags": [
@@ -1472,6 +2420,54 @@
           }
         }
       },
+      "BauartConfirm": {
+        "type": "object",
+        "description": "A confirmed row or exemption.",
+        "required": [
+          "bauart",
+          "by"
+        ],
+        "properties": {
+          "bauart": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Bauart."
+          },
+          "row": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The row; or"
+          },
+          "exempt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "why it is no measuring instrument."
+          },
+          "by": {
+            "type": "string",
+            "description": "Who confirms: a handle of 1–16 characters.",
+            "example": "mk"
+          }
+        }
+      },
+      "BauartInputBody": {
+        "type": "object",
+        "description": "A Bauart to propose a row for.",
+        "required": [
+          "bauart"
+        ],
+        "properties": {
+          "bauart": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Bauart's id."
+          }
+        }
+      },
       "BauartLine": {
         "type": "object",
         "description": "A Bauart the file names that is new or differs.",
@@ -1517,6 +2513,84 @@
           }
         }
       },
+      "BauartProposal": {
+        "type": "object",
+        "description": "A proposed Anlage 7 row, exemption or question for a Bauart.",
+        "required": [
+          "bauart",
+          "flag",
+          "designation",
+          "reason",
+          "generated"
+        ],
+        "properties": {
+          "bauart": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Bauart."
+          },
+          "flag": {
+            "type": "string",
+            "description": "Its manufacturer and type."
+          },
+          "designation": {
+            "type": "string",
+            "description": "Its type designation."
+          },
+          "row": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The proposed row.",
+            "example": "6.1"
+          },
+          "row_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The row's name in Anlage 7."
+          },
+          "exempt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "No measuring instrument, because …"
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A question for the planner instead of a guess."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why, in German."
+          },
+          "verdict": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`fits`, `contradicts`, `unknown` or `not-a-row`; null for a question.",
+            "example": "fits"
+          },
+          "verdict_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The judge's reason."
+          },
+          "generated": {
+            "$ref": "#/components/schemas/Generated",
+            "description": "The marking."
+          }
+        }
+      },
       "BauartRef": {
         "type": "object",
         "description": "A Bauart, briefly.",
@@ -1538,6 +2612,112 @@
           "designation": {
             "type": "string",
             "description": "The type designation."
+          }
+        }
+      },
+      "BescheidInput": {
+        "type": "object",
+        "description": "A Bescheid as entered.",
+        "required": [
+          "decided",
+          "tests_began",
+          "years",
+          "members",
+          "by"
+        ],
+        "properties": {
+          "decided": {
+            "type": "string",
+            "description": "The day of the decision (`YYYY-MM-DD`); the facts take effect then.",
+            "example": "2027-03-15"
+          },
+          "tests_began": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The year the tests began.",
+            "example": 2027
+          },
+          "years": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The extension in years, 1–20.",
+            "example": 5,
+            "minimum": 0
+          },
+          "losnummer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Losnummer, up to 64 characters.",
+            "example": "MS-2027-001"
+          },
+          "members": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many members the page showed; another count now is refused (`lot-changed`).",
+            "example": 4812,
+            "minimum": 0
+          },
+          "by": {
+            "type": "string",
+            "description": "The planner's sign, 1–16 characters.",
+            "example": "hp"
+          },
+          "on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Stichtag the members were read on (default: today)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "BescheidRecorded": {
+        "type": "object",
+        "description": "What a Bescheid recorded.",
+        "required": [
+          "recorded",
+          "source"
+        ],
+        "properties": {
+          "recorded": {
+            "type": "integer",
+            "description": "`lot-extended` facts recorded, one per member.",
+            "example": 4812,
+            "minimum": 0
+          },
+          "source": {
+            "type": "string",
+            "description": "The source every fact carries.",
+            "example": "bescheid:hp"
+          }
+        }
+      },
+      "BestStart": {
+        "type": "object",
+        "description": "The best start window and what it extends to.",
+        "required": [
+          "from",
+          "to",
+          "extended_to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "First day.",
+            "example": "2027-01-04"
+          },
+          "to": {
+            "type": "string",
+            "description": "Last day: the latest safe start.",
+            "example": "2027-02-09"
+          },
+          "extended_to": {
+            "type": "string",
+            "description": "The extended last day when tests begin in that window.",
+            "example": "2032-12-31"
           }
         }
       },
@@ -1567,6 +2747,35 @@
             "format": "int32",
             "description": "Open by the facts recorded by the month's end; absent for months not begun.",
             "minimum": 0
+          }
+        }
+      },
+      "Capabilities": {
+        "type": "object",
+        "description": "What the configured model can do.",
+        "required": [
+          "processor",
+          "kinds"
+        ],
+        "properties": {
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`<provider>:<model>`; null without a model: the desk then shows no AI affordance.",
+            "example": "anthropic:claude-sonnet-5-5"
+          },
+          "processor": {
+            "type": "boolean",
+            "description": "The operator declared the model a processor: it may see photos and whole rows."
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The kinds of proposal it makes: `query`, `profile`, `bauart`, and `plate` for a processor."
           }
         }
       },
@@ -1713,6 +2922,26 @@
             "type": "integer",
             "description": "Facts recorded.",
             "minimum": 0
+          }
+        }
+      },
+      "Confirmed": {
+        "type": "object",
+        "description": "A confirmed correction.",
+        "required": [
+          "fact",
+          "source"
+        ],
+        "properties": {
+          "fact": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The `corrected` fact."
+          },
+          "source": {
+            "type": "string",
+            "description": "Its source.",
+            "example": "ki:bauart:claude-sonnet-5-5:mk"
           }
         }
       },
@@ -1930,6 +3159,14 @@
             },
             "description": "Its visits in committed plans, by plan number (only for now)."
           },
+          "lot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The candidate lot it is a member of on the Stichtag (`/api/v1/lots/{id}`).",
+            "example": "0190a0f0-0000-7000-8000-00000000000b.2027.0"
+          },
           "history": {
             "type": "array",
             "items": {
@@ -2134,6 +3371,29 @@
             "type": "string",
             "description": "Pass as `cursor` for the next page; on the last page, the cursor to poll with.",
             "example": "1042"
+          }
+        }
+      },
+      "Explanation": {
+        "type": "object",
+        "description": "One refusal group explained.",
+        "required": [
+          "column",
+          "value",
+          "text"
+        ],
+        "properties": {
+          "column": {
+            "type": "string",
+            "description": "The file's column."
+          },
+          "value": {
+            "type": "string",
+            "description": "The refused value."
+          },
+          "text": {
+            "type": "string",
+            "description": "Why, in German."
           }
         }
       },
@@ -2637,6 +3897,51 @@
           }
         }
       },
+      "Fristenden": {
+        "type": "object",
+        "description": "The Fristende the register gives, and the one the plate's marking would give.",
+        "properties": {
+          "register": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "As recorded."
+          },
+          "plate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "With the marking read."
+          }
+        }
+      },
+      "Generated": {
+        "type": "object",
+        "description": "The marking every proposal carries (Art. 50 KI-Verordnung).",
+        "required": [
+          "model",
+          "disclosure",
+          "source"
+        ],
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "The model that made it.",
+            "example": "anthropic:claude-sonnet-5-5"
+          },
+          "disclosure": {
+            "type": "string",
+            "description": "The disclosure, in German."
+          },
+          "source": {
+            "type": "string",
+            "description": "The source a fact from it carries, before `:<handle>`.",
+            "example": "ki:bauart:claude-sonnet-5-5"
+          }
+        }
+      },
       "HistoryEntry": {
         "type": "object",
         "description": "One fact in a device's history.",
@@ -2684,6 +3989,69 @@
                 "description": "The last correction of it, if any."
               }
             ]
+          }
+        }
+      },
+      "Homogeneity": {
+        "type": "object",
+        "description": "What nameplate checked for homogeneity, and what it cannot.",
+        "required": [
+          "checked",
+          "unchecked",
+          "in_stock",
+          "ended_early"
+        ],
+        "properties": {
+          "checked": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomogeneityCheck"
+            },
+            "description": "The checks made, each with its answer."
+          },
+          "unchecked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the register does not hold: the planner's check (GM-VA SPV 5)."
+          },
+          "in_stock": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of its Bauart, year and prior extensions: devices in stock on the Stichtag, left out.",
+            "minimum": 0
+          },
+          "ended_early": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of its Bauart and year: devices whose Frist ended early, left out.",
+            "minimum": 0
+          }
+        }
+      },
+      "HomogeneityCheck": {
+        "type": "object",
+        "description": "One homogeneity check.",
+        "required": [
+          "label",
+          "ok",
+          "detail"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "What was checked.",
+            "example": "Bauart und Zulassung"
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "Whether it holds."
+          },
+          "detail": {
+            "type": "string",
+            "description": "The answer in German.",
+            "example": "alle EMH eHZ"
           }
         }
       },
@@ -2996,6 +4364,267 @@
                 "description": "Its next visit in a committed plan, else its earliest done one."
               }
             ]
+          }
+        }
+      },
+      "LotAnswer": {
+        "type": "object",
+        "description": "One lot as a countdown.",
+        "required": [
+          "as_of",
+          "decision",
+          "land",
+          "capacity",
+          "lot",
+          "homogeneity",
+          "prior_lots"
+        ],
+        "properties": {
+          "as_of": {
+            "$ref": "#/components/schemas/AsOf",
+            "description": "As of."
+          },
+          "decision": {
+            "type": "string",
+            "description": "Who decides.",
+            "example": "Die Entscheidung trifft die Eichbehörde."
+          },
+          "land": {
+            "type": "string",
+            "description": "The Bundesland used."
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Exchanges per working day used.",
+            "minimum": 0
+          },
+          "lot": {
+            "$ref": "#/components/schemas/LotLine",
+            "description": "Its line."
+          },
+          "assessment": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The Stichprobe's full answer (`stichprobe` of `nameplate.rule/1`); absent over 150,000."
+          },
+          "derivation": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Its Herleitung."
+          },
+          "homogeneity": {
+            "$ref": "#/components/schemas/Homogeneity",
+            "description": "Homogeneity."
+          },
+          "prior_lots": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The Losnummern of its members' prior extensions."
+          }
+        }
+      },
+      "LotLine": {
+        "type": "object",
+        "description": "One candidate lot.",
+        "required": [
+          "id",
+          "bauart",
+          "flag",
+          "designation",
+          "row",
+          "kind",
+          "last_day",
+          "size",
+          "years",
+          "prior_years",
+          "category",
+          "verdict_text",
+          "query"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its id, `<bauart>.<year>.<prior>`.",
+            "example": "0190a0f0-0000-7000-8000-00000000000b.2027.0"
+          },
+          "bauart": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Bauart."
+          },
+          "flag": {
+            "type": "string",
+            "description": "The manufacturer.",
+            "example": "EMH"
+          },
+          "designation": {
+            "type": "string",
+            "description": "The type designation.",
+            "example": "eHZ"
+          },
+          "approval": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The approval."
+          },
+          "row": {
+            "type": "string",
+            "description": "The Anlage 7 row.",
+            "example": "6.1"
+          },
+          "kind": {
+            "type": "string",
+            "description": "The GM-VA device kind, in German.",
+            "example": "Elektrizitätszähler mit Induktionsmesswerk"
+          },
+          "last_day": {
+            "type": "string",
+            "description": "The members' last day.",
+            "example": "2027-12-31"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Members on the Stichtag.",
+            "example": 4812,
+            "minimum": 0
+          },
+          "years": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "Their start years."
+          },
+          "prior_years": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Lot extensions already applied, in years.",
+            "minimum": 0
+          },
+          "category": {
+            "type": "string",
+            "description": "`4.1`, `4.2` or `4.3`.",
+            "example": "4.1"
+          },
+          "category_assumed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why, when nameplate assumed it."
+          },
+          "verdict": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`savable`, `too-late`, `not-savable`, `not-sampleable`; absent over 150,000 members.",
+            "example": "savable"
+          },
+          "verdict_text": {
+            "type": "string",
+            "description": "The verdict in German.",
+            "example": "rettbar"
+          },
+          "safe_start": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The latest safe day to begin testing; absent when the lot cannot be sampled.",
+            "example": "2027-02-09"
+          },
+          "days_left": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Days from the Stichtag to it; negative when past.",
+            "example": 99
+          },
+          "best": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BestStart",
+                "description": "The best start window."
+              }
+            ]
+          },
+          "sample": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Devices in the first sample.",
+            "example": 125,
+            "minimum": 0
+          },
+          "query": {
+            "type": "string",
+            "description": "The query for its members.",
+            "example": "los:0190a0f0-0000-7000-8000-00000000000b.2027.0"
+          }
+        }
+      },
+      "LotList": {
+        "type": "object",
+        "description": "Every candidate lot.",
+        "required": [
+          "as_of",
+          "decision",
+          "land",
+          "capacity",
+          "lots",
+          "without"
+        ],
+        "properties": {
+          "as_of": {
+            "$ref": "#/components/schemas/AsOf",
+            "description": "As of."
+          },
+          "decision": {
+            "type": "string",
+            "description": "Who decides.",
+            "example": "Die Entscheidung trifft die Eichbehörde."
+          },
+          "land": {
+            "type": "string",
+            "description": "The Bundesland used."
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Exchanges per working day used.",
+            "minimum": 0
+          },
+          "lots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LotLine"
+            },
+            "description": "The lots: savable ones first by their latest safe start, then the rest likewise."
+          },
+          "without": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Installed devices with a running Frist that form no lot: their Anlage 7 row has no\nStichprobe in nameplate, or their Bauart names none.",
+            "minimum": 0
           }
         }
       },
@@ -3496,6 +5125,123 @@
           }
         }
       },
+      "PlateConfirm": {
+        "type": "object",
+        "description": "A confirmed plate reading.",
+        "required": [
+          "device",
+          "by"
+        ],
+        "properties": {
+          "device": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The device."
+          },
+          "marking": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The marking as read; or"
+          },
+          "serial": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "the serial as read."
+          },
+          "by": {
+            "type": "string",
+            "description": "Who confirms: a handle of 1–16 characters.",
+            "example": "mk"
+          }
+        }
+      },
+      "PlateField": {
+        "type": "object",
+        "description": "One plate field against the register.",
+        "required": [
+          "field",
+          "label",
+          "check"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "`flag`, `designation`, `serial`, `marking`, `approval`, `din`."
+          },
+          "label": {
+            "type": "string",
+            "description": "In German."
+          },
+          "read": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "As read; null when the model was not sure."
+          },
+          "recorded": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "As recorded."
+          },
+          "check": {
+            "type": "string",
+            "description": "`equal`, `differs`, `unread` or `inconsistent`.",
+            "example": "differs"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why inconsistent."
+          }
+        }
+      },
+      "PlateProposal": {
+        "type": "object",
+        "description": "A plate read and compared with the register.",
+        "required": [
+          "device",
+          "fields",
+          "generated"
+        ],
+        "properties": {
+          "device": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The device."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlateField"
+            },
+            "description": "Every field compared."
+          },
+          "fristende": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Fristenden",
+                "description": "When the marking differs: both Fristenden."
+              }
+            ]
+          },
+          "generated": {
+            "$ref": "#/components/schemas/Generated",
+            "description": "The marking."
+          }
+        }
+      },
       "Previously": {
         "type": "object",
         "description": "A commit of the same file before.",
@@ -3666,6 +5412,59 @@
           }
         }
       },
+      "ProfileJudgement": {
+        "type": "object",
+        "description": "The judge's finding on a profile: the whole file read with both.",
+        "required": [
+          "verdict",
+          "rows",
+          "refused_before",
+          "refused_after",
+          "worse",
+          "worse_count"
+        ],
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "description": "`better`, `same`, `worse` or `invalid`.",
+            "example": "better"
+          },
+          "rows": {
+            "type": "integer",
+            "description": "Data rows.",
+            "minimum": 0
+          },
+          "refused_before": {
+            "type": "integer",
+            "description": "Refused by the current profile.",
+            "minimum": 0
+          },
+          "refused_after": {
+            "type": "integer",
+            "description": "Refused by the proposal.",
+            "minimum": 0
+          },
+          "worse": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorseLine"
+            },
+            "description": "Rows read worse, at most 20."
+          },
+          "worse_count": {
+            "type": "integer",
+            "description": "Rows read worse in all.",
+            "minimum": 0
+          },
+          "invalid": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the proposal is invalid."
+          }
+        }
+      },
       "ProfileList": {
         "type": "object",
         "description": "The import profiles this server offers.",
@@ -3679,6 +5478,37 @@
               "$ref": "#/components/schemas/ProfileInfo"
             },
             "description": "Built-ins first, then those of `NAMEPLATE_PROFILE_DIR`."
+          }
+        }
+      },
+      "ProfileProposal": {
+        "type": "object",
+        "description": "A proposed profile.",
+        "required": [
+          "toml",
+          "explanations",
+          "judgement",
+          "generated"
+        ],
+        "properties": {
+          "toml": {
+            "type": "string",
+            "description": "The profile (`nameplate.profile/1`) to review, save in the profile folder and use."
+          },
+          "explanations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Explanation"
+            },
+            "description": "The current refusals explained."
+          },
+          "judgement": {
+            "$ref": "#/components/schemas/ProfileJudgement",
+            "description": "The judge's finding."
+          },
+          "generated": {
+            "$ref": "#/components/schemas/Generated",
+            "description": "The marking."
           }
         }
       },
@@ -3763,6 +5593,52 @@
               "$ref": "#/components/schemas/VisitAnswer"
             },
             "description": "The next open visits in schedule order, with their devices (at most 50)."
+          }
+        }
+      },
+      "QueryProposal": {
+        "type": "object",
+        "description": "A question as a query.",
+        "required": [
+          "question",
+          "query",
+          "terms",
+          "generated"
+        ],
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "The question."
+          },
+          "query": {
+            "type": "string",
+            "description": "The query, as the parser writes it.",
+            "example": "sparte:gas frist:2027"
+          },
+          "terms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each term in German, as the device list shows it."
+          },
+          "generated": {
+            "$ref": "#/components/schemas/Generated",
+            "description": "The marking."
+          }
+        }
+      },
+      "QuestionInput": {
+        "type": "object",
+        "description": "A question.",
+        "required": [
+          "question"
+        ],
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "1–500 characters.",
+            "example": "Gaszähler, die 2027 ablaufen"
           }
         }
       },
@@ -4270,6 +6146,26 @@
           }
         },
         "additionalProperties": false
+      },
+      "WorseLine": {
+        "type": "object",
+        "description": "A row the proposal reads worse.",
+        "required": [
+          "line",
+          "what"
+        ],
+        "properties": {
+          "line": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The file's line.",
+            "minimum": 0
+          },
+          "what": {
+            "type": "string",
+            "description": "What changed."
+          }
+        }
       }
     }
   },
@@ -4289,6 +6185,14 @@
     {
       "name": "plans",
       "description": "Pläne: what is due, turned into monthly visits against a capacity, one visit per building when bundled. A draft and a preview write nothing to the register; a commit freezes the schedule, which is then only withdrawn, never changed. Plans are work product, never facts."
+    },
+    {
+      "name": "lots",
+      "description": "Lose: candidate lots from the register, each assessed by the Stichprobe rule (GM-VA SPV) as a countdown to its latest safe start, its Losakte, and the Bescheid entered once as `lot-extended` facts. Die Entscheidung trifft die Eichbehörde."
+    },
+    {
+      "name": "proposals",
+      "description": "KI-Vorschläge: a model proposes, a deterministic judge checks, a person commits. Only with `NAMEPLATE_MODEL`; without one every proposal is 501 `model-unconfigured` and nameplate is complete. Nothing is recorded but the two confirmations, each one `corrected` fact with the source `ki:<kind>:<model>:<handle>`. Every answer is marked as generated."
     },
     {
       "name": "events",

@@ -37,7 +37,23 @@ Optional: `prior_extension_years`, `last_day`, `plan` (`A`, `A2`, `B`), `extensi
 ```json
 { "op": "losnummer", "value": "E19 00057 03-01" }
 { "op": "anlage7" }
+{ "op": "quellen" }
 ```
+
+`anlage7` listet die Zeilen der Anlage 7, die nameplate führt. `quellen` listet jede Vorschrift,
+die nameplate zitiert, mit ihrer Fundstelle und jedem Zitat im Wortlaut; der
+[Regelwächter](@/docs/ki.md#der-regelwachter) prüft damit jede Woche, ob die Zitate noch
+dort stehen:
+
+```json
+{ "contract": "nameplate.rule/1", "op": "quellen",
+  "quellen": [ { "id": "de-messev-14", "title": "Mess- und Eichverordnung, § 14",
+                 "url": "https://www.gesetze-im-internet.de/messev/__14.html", "sha256": null,
+                 "citations": [ { "rule": "MessEV § 14 Abs. 1 Nr. 2, Abs. 4 Nr. 2",
+                                  "quote": "den beiden letzten Ziffern der Jahreszahl …" } ] } ] }
+```
+
+Eine PDF-Quelle (die GM-VA SPV) trägt statt `null` die SHA-256 der Datei, die nameplate gelesen hat.
 
 ## Antworten
 
@@ -50,7 +66,7 @@ Jede Antwort trägt `"contract": "nameplate.rule/1"`, ihr `op`, das Ergebnis unt
   "steps": [ { "text": "…", "rule": "MessEV § 34 Abs. 2 Satz 1", "quote": "…",
                "source": "de-messev-34", "inputs": { "arithmetic_end": "2027-12-31" },
                "result": "31.12.2027", "date": "2027-12-31", "inference": false } ],
-  "rule_version": { "nameplate": "0.2.0", "metering": "0.33", "MessEG": "2024-10-23",
+  "rule_version": { "nameplate": "0.3.0", "metering": "0.34", "MessEG": "2024-10-23",
                   "MessEV": "2024-12-11", "GM-VA SPV": "2023-11-07" } }
 ```
 
@@ -71,7 +87,7 @@ Eingabe erscheinen maskiert und gekürzt.
 | `request-too-large` | über 64 KiB |
 | `request-malformed` | kein JSON, kein UTF-8, unbekannter Schlüssel, falscher Typ |
 | `date-invalid` | kein Datum `JJJJ-MM-TT` |
-| `unknown-op` | `op` ist keines der vier |
+| `unknown-op` | `op` ist keines der fünf |
 | `unknown-row` | keine Zeile der Anlage 7, die nameplate führt |
 | `row-or-period` | beides oder keines von `row` und `period` |
 | `marking-unreadable` | Kennzeichnung nicht lesbar |

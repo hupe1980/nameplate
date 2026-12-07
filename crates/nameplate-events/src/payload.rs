@@ -20,7 +20,7 @@ pub type FactRecorded = nameplate_core::register::Fact;
 /// let data = r#"{"device":"00000000-0000-7000-8000-0000000000a1","number":"Z-1","on":"2026-12-07",
 ///   "before":{"due":"2027-12-31","last_day":"2027-12-31","status":"expiring"},
 ///   "after":{"due":"2031-12-31","last_day":"2031-12-31","status":"valid"},
-///   "rule_version":{"nameplate":"0.2.0","metering":"0.33","MessEG":"2024-10-23","MessEV":"2024-12-11","GM-VA SPV":"2023-11-07"},
+///   "rule_version":{"nameplate":"0.3.0","metering":"0.34","MessEG":"2024-10-23","MessEV":"2024-12-11","GM-VA SPV":"2023-11-07"},
 ///   "cause":{"kind":"fact","fact":"00000000-0000-7000-8000-000000000007"}}"#;
 /// let changed: FristChanged = serde_json::from_str(data)?;
 /// assert!(changed.later());

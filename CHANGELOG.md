@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.3.0 (2026-12-07)
+
+Lots from the register, AI proposals with evals, and a watch on the law. **Breaking**: the
+schema changed (no migration; recreate the database).
+
+- **Lose**: the lots a Stichprobe could save (one Bauart, Frist year and prior extensions),
+  each with its latest safe test start under GM-VA SPV, the sample and what was checked for
+  homogeneity. The Losakte (CSV) for the test body; the Bescheid, entered once, records one
+  `lot-extended` fact per member. `/api/v1/lots`, `nameplated lots` and `lot`, MCP `list_lots`
+  and `get_lot`, the query key `los:`, the desk's **Lose**. At 1.1 million devices the lots
+  answer in 0.4 s.
+- **KI-Vorschläge**, optional: a model proposes, nameplate judges, a person commits. A question
+  becomes a query; an export gets a profile, judged over the whole file; a Bauart without a
+  basis gets an Anlage 7 row or an exemption (Steuerbox, CLS module), checked against its DIN
+  numbers; a plate photo is compared with the register field by field. Confirmed values are
+  corrections with the source `ki:<kind>:<model>:<handle>`. Marked under Art. 50 of the AI Act;
+  photos and whole rows only for a declared processor. `NAMEPLATE_MODEL` (`anthropic`,
+  `openai`, `gemini`, `chat`), `/api/v1/proposals`, `nameplated propose`, the desk's ✦ buttons.
+- **Evals**: `nameplated eval` scores a model on four generated sets (200 questions, 500
+  Bauarten, 5 export dialects, 300 plates) against the gates 90/95/99/95 %.
+- **Regelwächter**: `nameplate quellen` and the rule's `quellen` op list every quotation with
+  its source; a weekly workflow checks each against the published law and opens an issue when
+  one moved.
+- Fixed: the buttons inside the device query field acted as its clear button.
+- metering 0.34; Rust 1.94.1 at least.
+
 ## 0.2.0 (2026-12-07)
 
 What to do, and when: Befunde, a query language, the ERP import and plans. **Breaking**: the

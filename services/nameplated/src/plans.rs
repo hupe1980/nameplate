@@ -3,7 +3,7 @@
 //!
 //! The schedule is the pure core's ([`nameplate_core::plan::schedule`]); this module only
 //! fetches a scope's members and stores what a commit froze. A plan is nameplate's own work
-//! product, never a fact (ADR-10): drafts change freely, a committed plan never changes, and
+//! product, never a fact: drafts change freely, a committed plan never changes, and
 //! the schema's trigger refuses anything else (SR-002 of 005).
 
 use jiff::Timestamp;

@@ -92,6 +92,7 @@ pub fn decode(bytes: &[u8], encoding: Encoding) -> Result<Cow<'_, str>, Refusal>
 }
 
 /// The records of a decoded file: the header, then each data row with its line.
+#[derive(Debug, Clone)]
 pub struct Records {
     /// The header's cells, trimmed.
     pub header: Vec<String>,

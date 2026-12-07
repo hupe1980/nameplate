@@ -1,5 +1,6 @@
 //! The MCP server in process: the handshake, the tool list, and a call whose structured
 //! answer is the REST answer and satisfies the tool's declared output schema.
+//! No tool writes: a Bescheid is recorded only over the API from this machine. [006-lose/SR-001]
 
 mod common;
 
@@ -72,7 +73,18 @@ async fn the_handshake_and_the_tools_are_read_only_and_typed() {
     names.sort_unstable();
     assert_eq!(
         names,
-        ["device", "find_devices", "get_plan", "horizon", "list_findings", "list_plans", "place", "search"]
+        [
+            "device",
+            "find_devices",
+            "get_lot",
+            "get_plan",
+            "horizon",
+            "list_findings",
+            "list_lots",
+            "list_plans",
+            "place",
+            "search"
+        ]
     );
     for t in &tools {
         assert_eq!(t["annotations"]["readOnlyHint"], true, "{}", t["name"]);

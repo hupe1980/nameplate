@@ -1,6 +1,6 @@
 +++
 title = "MCP"
-description = "Das Register für KI-Assistenten: Befunde, Geräte per Abfrage, Plätze, Pläne und Horizont über das Model Context Protocol, nur lesend, mit derselben Herleitung wie der Schreibtisch."
+description = "Eichfristen für KI-Assistenten: Befunde, Geräte, Plätze, Pläne, Lose und Horizont per Model Context Protocol, nur lesend, mit Herleitung."
 weight = 90
 
 [extra]
@@ -49,6 +49,8 @@ das Ergebnis zusammenfasst. Was der Assistent sagt, lässt sich so an der Herlei
 | `search` | `q` | `GET /api/v1/search` |
 | `list_plans` | | `GET /api/v1/plans` |
 | `get_plan` | `id` (Id oder `P-3`) | `GET /api/v1/plans/{id}` |
+| `list_lots` | `land`, `capacity`, `on` | `GET /api/v1/lots` |
+| `get_lot` | `id`, `land`, `capacity`, `on`, `category` | `GET /api/v1/lots/{id}` |
 
 Eine Ablehnung (etwa ein unbekanntes Gerät) kommt als Werkzeugfehler mit `code: detail`,
 damit der Assistent sie lesen und anders fragen kann; bei einer [Abfrage](@/docs/abfragen.md)

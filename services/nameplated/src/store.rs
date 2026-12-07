@@ -657,16 +657,18 @@ pub(crate) async fn write_frist(c: &mut PgConnection, id: Uuid, f: &FristState) 
     let e = f.eichfrist.as_ref();
     sqlx::query(
         "INSERT INTO frist (device_id, last_day, ended_early_on, usable_through, due, rule_version, digest, gap, derivation, \
-                            bauart_id, on_books) \
+                            bauart_id, on_books, \
+                            start_year, extended, lots) \
          SELECT $1, $2::date, $3::date, $4::date, $5::date, $6, $7, $8, $9::jsonb, \
-                d.bauart_id, d.retired IS NULL AND d.disposed IS NULL FROM device d WHERE d.id = $1 \
+                d.bauart_id, d.retired IS NULL AND d.disposed IS NULL, $10, $11, $12::jsonb FROM device d WHERE d.id = $1 \
          ON CONFLICT (device_id) DO UPDATE SET last_day = EXCLUDED.last_day, \
          ended_early_on = EXCLUDED.ended_early_on, usable_through = EXCLUDED.usable_through, \
          due = EXCLUDED.due, \
          due_moved = CASE WHEN frist.due IS DISTINCT FROM EXCLUDED.due THEN clock_timestamp() ELSE frist.due_moved END, \
          rule_version = EXCLUDED.rule_version, digest = EXCLUDED.digest, \
          gap = EXCLUDED.gap, derivation = EXCLUDED.derivation, \
-         bauart_id = EXCLUDED.bauart_id, on_books = EXCLUDED.on_books",
+         bauart_id = EXCLUDED.bauart_id, on_books = EXCLUDED.on_books, \
+         start_year = EXCLUDED.start_year, extended = EXCLUDED.extended, lots = EXCLUDED.lots",
     )
     .bind(id)
     .bind(text(e.and_then(|e| e.last_day)))
@@ -677,9 +679,96 @@ pub(crate) async fn write_frist(c: &mut PgConnection, id: Uuid, f: &FristState) 
     .bind(&f.digest)
     .bind(f.gap.map(nameplate_core::register::frist::Gap::as_str))
     .bind(f.derivation.as_ref().map(|d| serde_json::to_string(d).unwrap_or_default()))
+    .bind(f.start_year)
+    .bind(i16::from(f.extended))
+    .bind(lots_json(&f.lots))
     .execute(&mut *c)
     .await?;
     Ok(())
+}
+
+/// Record new `lot-extended` facts for devices of one Bauart in one pass: the caller holds
+/// the clock lock, made the ids and checked that `recorded_at` moves forward. Such a fact
+/// moves only the Frist, so only the Frist is derived again; a Bescheid for thousands of
+/// devices stays one statement per device instead of ten.
+pub(crate) async fn record_extensions(
+    c: &mut PgConnection,
+    facts: &[Fact],
+    out: &mut Outbox,
+) -> Result<usize> {
+    let device = |f: &Fact| match &f.content {
+        Content::LotExtended { device, .. } => Some(*device),
+        _ => None,
+    };
+    let Some(at) = facts.last().map(|f| f.recorded_at.to_string()) else {
+        return Ok(0);
+    };
+    let ids: Vec<Uuid> = facts.iter().filter_map(device).collect();
+    if ids.len() != facts.len() {
+        return Err(Refusal::new("fact-malformed", "kind", "Nur Verlängerungen eines Loses.").into());
+    }
+    let mut data = String::new();
+    for f in facts {
+        crate::bulk::push_fact(&mut data, f, device(f), None, None);
+    }
+    crate::bulk::copy(
+        c,
+        "COPY fact (id, recorded_at, effective, source, kind, device_id, bauart_id, corrects, body) FROM STDIN",
+        data,
+    )
+    .await?;
+
+    let mut of: BTreeMap<Uuid, Vec<Fact>> = BTreeMap::new();
+    let rows: Vec<(Uuid, String)> = sqlx::query_as(
+        "SELECT device_id, body::text FROM fact WHERE device_id = ANY($1) ORDER BY recorded_at, id",
+    )
+    .bind(&ids)
+    .fetch_all(&mut *c)
+    .await?;
+    for (d, body) in rows {
+        if let Ok(f) = serde_json::from_str(&body) {
+            of.entry(d).or_default().push(f);
+        }
+    }
+    let mut before = BTreeMap::new();
+    for r in sqlx::query(
+        "SELECT device_id, last_day::text, ended_early_on::text, usable_through::text, due::text, digest, rule_version \
+         FROM frist WHERE device_id = ANY($1)",
+    )
+    .bind(&ids)
+    .fetch_all(&mut *c)
+    .await?
+    {
+        let cached = Cached {
+            last_day: day(r.get(1)),
+            ended_early_on: day(r.get(2)),
+            usable_through: day(r.get(3)),
+            due: day(r.get(4)),
+            digest: r.get(5),
+            rule_version: r.get(6),
+        };
+        before.insert(r.get::<Uuid, _>(0), cached);
+    }
+    let effective = effective_facts(of.get(&ids[0]).map_or(&[][..], Vec::as_slice));
+    let Some(bauart) = bauart_of(c, &effective, None).await? else {
+        return Err(Refusal::new("bauart-unknown", "bauart", "Die Bauart ist nicht erfasst.").into());
+    };
+    for f in facts {
+        let id = device(f).unwrap_or_default();
+        out.fact_recorded(f, Some(id), None);
+        let effective = effective_facts(of.get(&id).map_or(&[][..], Vec::as_slice));
+        let d = Device::replay(id, &effective, |b| (b == bauart.id).then_some(&bauart))?;
+        let frist = frist_of(&d, &bauart)?;
+        write_frist(c, id, &frist).await?;
+        out.frist_changed(id, &d.identity.number, before.get(&id), Some(&frist));
+    }
+    sqlx::query("UPDATE clock SET last_recorded = $1::timestamptz").bind(&at).execute(&mut *c).await?;
+    Ok(facts.len())
+}
+
+/// A Frist's Losnummern as the `lots` column holds them: a JSON array, NULL when none.
+pub(crate) fn lots_json(lots: &[String]) -> Option<String> {
+    (!lots.is_empty()).then(|| serde_json::to_string(lots).unwrap_or_default())
 }
 
 /// How a re-derivation changed one device's Frist.

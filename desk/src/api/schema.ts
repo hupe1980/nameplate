@@ -26,6 +26,18 @@ export interface paths {
   "/api/v1/imports/preview": {
     post: operations["previewImport"];
   };
+  "/api/v1/lots": {
+    get: operations["listLots"];
+  };
+  "/api/v1/lots/{id}": {
+    get: operations["getLot"];
+  };
+  "/api/v1/lots/{id}/bescheid": {
+    post: operations["recordBescheid"];
+  };
+  "/api/v1/lots/{id}/losakte.csv": {
+    get: operations["getLosakte"];
+  };
   "/api/v1/places/{key}": {
     get: operations["getPlace"];
   };
@@ -50,6 +62,27 @@ export interface paths {
   "/api/v1/profiles": {
     get: operations["listProfiles"];
   };
+  "/api/v1/proposals": {
+    get: operations["getProposals"];
+  };
+  "/api/v1/proposals/bauart": {
+    post: operations["proposeBauart"];
+  };
+  "/api/v1/proposals/bauart/confirm": {
+    post: operations["confirmBauart"];
+  };
+  "/api/v1/proposals/plate": {
+    post: operations["proposePlate"];
+  };
+  "/api/v1/proposals/plate/confirm": {
+    post: operations["confirmPlate"];
+  };
+  "/api/v1/proposals/profile": {
+    post: operations["proposeProfile"];
+  };
+  "/api/v1/proposals/query": {
+    post: operations["proposeQuery"];
+  };
   "/api/v1/search": {
     get: operations["search"];
   };
@@ -66,6 +99,22 @@ export interface components {
       /** The Kenntnisstand, when the answer is of the past. */
       known_at?: string | null | undefined;
     };
+    /** A confirmed row or exemption. */
+    BauartConfirm: {
+      /** The Bauart. */
+      bauart: string;
+      /** The row; or */
+      row?: string | null | undefined;
+      /** why it is no measuring instrument. */
+      exempt?: string | null | undefined;
+      /** Who confirms: a handle of 1–16 characters. */
+      by: string;
+    };
+    /** A Bauart to propose a row for. */
+    BauartInputBody: {
+      /** The Bauart's id. */
+      bauart: string;
+    };
     /** A Bauart the file names that is new or differs. */
     BauartLine: {
       /** The manufacturer. */
@@ -81,6 +130,31 @@ export interface components {
       /** The row the register has. */
       register_row?: string | null | undefined;
     };
+    /** A proposed Anlage 7 row, exemption or question for a Bauart. */
+    BauartProposal: {
+      /** The Bauart. */
+      bauart: string;
+      /** Its manufacturer and type. */
+      flag: string;
+      /** Its type designation. */
+      designation: string;
+      /** The proposed row. */
+      row?: string | null | undefined;
+      /** The row's name in Anlage 7. */
+      row_name?: string | null | undefined;
+      /** No measuring instrument, because … */
+      exempt?: string | null | undefined;
+      /** A question for the planner instead of a guess. */
+      question?: string | null | undefined;
+      /** Why, in German. */
+      reason: string;
+      /** `fits`, `contradicts`, `unknown` or `not-a-row`; null for a question. */
+      verdict?: string | null | undefined;
+      /** The judge's reason. */
+      verdict_text?: string | null | undefined;
+      /** The marking. */
+      generated: components["schemas"]["Generated"];
+    };
     /** A Bauart, briefly. */
     BauartRef: {
       /** Its id. */
@@ -90,6 +164,39 @@ export interface components {
       /** The type designation. */
       designation: string;
     };
+    /** A Bescheid as entered. */
+    BescheidInput: {
+      /** The day of the decision (`YYYY-MM-DD`); the facts take effect then. */
+      decided: string;
+      /** The year the tests began. */
+      tests_began: number;
+      /** The extension in years, 1–20. */
+      years: number;
+      /** The Losnummer, up to 64 characters. */
+      losnummer?: string | null | undefined;
+      /** How many members the page showed; another count now is refused (`lot-changed`). */
+      members: number;
+      /** The planner's sign, 1–16 characters. */
+      by: string;
+      /** The Stichtag the members were read on (default: today). */
+      on?: string | null | undefined;
+    };
+    /** What a Bescheid recorded. */
+    BescheidRecorded: {
+      /** `lot-extended` facts recorded, one per member. */
+      recorded: number;
+      /** The source every fact carries. */
+      source: string;
+    };
+    /** The best start window and what it extends to. */
+    BestStart: {
+      /** First day. */
+      from: string;
+      /** Last day: the latest safe start. */
+      to: string;
+      /** The extended last day when tests begin in that window. */
+      extended_to: string;
+    };
     /** Open visits at a month's end: as planned, and as the facts say. */
     BurndownPoint: {
       /** The month (`YYYY-MM`). */
@@ -98,6 +205,15 @@ export interface components {
       planned: number;
       /** Open by the facts recorded by the month's end; absent for months not begun. */
       open?: number | null | undefined;
+    };
+    /** What the configured model can do. */
+    Capabilities: {
+      /** `<provider>:<model>`; null without a model: the desk then shows no AI affordance. */
+      model?: string | null | undefined;
+      /** The operator declared the model a processor: it may see photos and whole rows. */
+      processor: boolean;
+      /** The kinds of proposal it makes: `query`, `profile`, `bauart`, and `plate` for a processor. */
+      kinds: (string)[];
     };
     /** One device that changes. */
     ChangeLine: {
@@ -148,6 +264,13 @@ export interface components {
       by: string;
       /** Facts recorded. */
       facts: number;
+    };
+    /** A confirmed correction. */
+    Confirmed: {
+      /** The `corrected` fact. */
+      fact: string;
+      /** Its source. */
+      source: string;
     };
     /** A correction. */
     CorrectionEntry: {
@@ -216,6 +339,8 @@ export interface components {
       findings: (components["schemas"]["DeviceFinding"])[];
       /** Its visits in committed plans, by plan number (only for now). */
       plans: (components["schemas"]["DevicePlanVisit"])[];
+      /** The candidate lot it is a member of on the Stichtag (`/api/v1/lots/{id}`). */
+      lot?: string | null | undefined;
       /** What happened, in record order, corrections beside what they correct. */
       history: (components["schemas"]["HistoryEntry"])[];
     };
@@ -283,6 +408,15 @@ export interface components {
       items: (components["schemas"]["CloudEvent"])[];
       /** Pass as `cursor` for the next page; on the last page, the cursor to poll with. */
       next_cursor: string;
+    };
+    /** One refusal group explained. */
+    Explanation: {
+      /** The file's column. */
+      column: string;
+      /** The refused value. */
+      value: string;
+      /** Why, in German. */
+      text: string;
     };
     /** `nameplate.fact/1`: one fact, or an array of at most 10,000. */
     FactBatch: Record<string, unknown> | (Record<string, unknown>)[];
@@ -436,6 +570,22 @@ export interface components {
       /** The differing rows (at most 500). */
       rows: (components["schemas"]["FristLine"])[];
     };
+    /** The Fristende the register gives, and the one the plate's marking would give. */
+    Fristenden: {
+      /** As recorded. */
+      register?: string | null | undefined;
+      /** With the marking read. */
+      plate?: string | null | undefined;
+    };
+    /** The marking every proposal carries (Art. 50 KI-Verordnung). */
+    Generated: {
+      /** The model that made it. */
+      model: string;
+      /** The disclosure, in German. */
+      disclosure: string;
+      /** The source a fact from it carries, before `:<handle>`. */
+      source: string;
+    };
     /** One fact in a device's history. */
     HistoryEntry: {
       /** The fact. */
@@ -451,6 +601,26 @@ export interface components {
       /** Its content as recorded (`nameplate.fact/1` without the envelope). */
       content: Record<string, unknown>;
       correction?: null | components["schemas"]["CorrectionEntry"] | undefined;
+    };
+    /** What nameplate checked for homogeneity, and what it cannot. */
+    Homogeneity: {
+      /** The checks made, each with its answer. */
+      checked: (components["schemas"]["HomogeneityCheck"])[];
+      /** What the register does not hold: the planner's check (GM-VA SPV 5). */
+      unchecked: (string)[];
+      /** Of its Bauart, year and prior extensions: devices in stock on the Stichtag, left out. */
+      in_stock: number;
+      /** Of its Bauart and year: devices whose Frist ended early, left out. */
+      ended_early: number;
+    };
+    /** One homogeneity check. */
+    HomogeneityCheck: {
+      /** What was checked. */
+      label: string;
+      /** Whether it holds. */
+      ok: boolean;
+      /** The answer in German. */
+      detail: string;
     };
     /** When each Bauart's Fristen end. */
     HorizonAnswer: {
@@ -545,6 +715,85 @@ export interface components {
       /** The codes of its Befunde, gravest first. */
       findings: (string)[];
       planned?: null | components["schemas"]["PlannedVisit"] | undefined;
+    };
+    /** One lot as a countdown. */
+    LotAnswer: {
+      /** As of. */
+      as_of: components["schemas"]["AsOf"];
+      /** Who decides. */
+      decision: string;
+      /** The Bundesland used. */
+      land: string;
+      /** Exchanges per working day used. */
+      capacity: number;
+      /** Its line. */
+      lot: components["schemas"]["LotLine"];
+      /** The Stichprobe's full answer (`stichprobe` of `nameplate.rule/1`); absent over 150,000. */
+      assessment?: Record<string, unknown> | null | undefined;
+      /** Its Herleitung. */
+      derivation?: Record<string, unknown> | null | undefined;
+      /** Homogeneity. */
+      homogeneity: components["schemas"]["Homogeneity"];
+      /** The Losnummern of its members' prior extensions. */
+      prior_lots: (string)[];
+    };
+    /** One candidate lot. */
+    LotLine: {
+      /** Its id, `<bauart>.<year>.<prior>`. */
+      id: string;
+      /** The Bauart. */
+      bauart: string;
+      /** The manufacturer. */
+      flag: string;
+      /** The type designation. */
+      designation: string;
+      /** The approval. */
+      approval?: string | null | undefined;
+      /** The Anlage 7 row. */
+      row: string;
+      /** The GM-VA device kind, in German. */
+      kind: string;
+      /** The members' last day. */
+      last_day: string;
+      /** Members on the Stichtag. */
+      size: number;
+      /** Their start years. */
+      years: (number)[];
+      /** Lot extensions already applied, in years. */
+      prior_years: number;
+      /** `4.1`, `4.2` or `4.3`. */
+      category: string;
+      /** Why, when nameplate assumed it. */
+      category_assumed?: string | null | undefined;
+      /** `savable`, `too-late`, `not-savable`, `not-sampleable`; absent over 150,000 members. */
+      verdict?: string | null | undefined;
+      /** The verdict in German. */
+      verdict_text: string;
+      /** The latest safe day to begin testing; absent when the lot cannot be sampled. */
+      safe_start?: string | null | undefined;
+      /** Days from the Stichtag to it; negative when past. */
+      days_left?: number | null | undefined;
+      best?: null | components["schemas"]["BestStart"] | undefined;
+      /** Devices in the first sample. */
+      sample?: number | null | undefined;
+      /** The query for its members. */
+      query: string;
+    };
+    /** Every candidate lot. */
+    LotList: {
+      /** As of. */
+      as_of: components["schemas"]["AsOf"];
+      /** Who decides. */
+      decision: string;
+      /** The Bundesland used. */
+      land: string;
+      /** Exchanges per working day used. */
+      capacity: number;
+      /** The lots: savable ones first by their latest safe start, then the rest likewise. */
+      lots: (components["schemas"]["LotLine"])[];
+      /** Installed devices with a running Frist that form no lot: their Anlage 7 row has no
+Stichprobe in nameplate, or their Bauart names none. */
+      without: number;
     };
     /** A month of a schedule. */
     MonthLoad: {
@@ -698,6 +947,42 @@ export interface components {
       /** A removal, Eichung, retirement or disposal was recorded since the commit. */
       done: boolean;
     };
+    /** A confirmed plate reading. */
+    PlateConfirm: {
+      /** The device. */
+      device: string;
+      /** The marking as read; or */
+      marking?: string | null | undefined;
+      /** the serial as read. */
+      serial?: string | null | undefined;
+      /** Who confirms: a handle of 1–16 characters. */
+      by: string;
+    };
+    /** One plate field against the register. */
+    PlateField: {
+      /** `flag`, `designation`, `serial`, `marking`, `approval`, `din`. */
+      field: string;
+      /** In German. */
+      label: string;
+      /** As read; null when the model was not sure. */
+      read?: string | null | undefined;
+      /** As recorded. */
+      recorded?: string | null | undefined;
+      /** `equal`, `differs`, `unread` or `inconsistent`. */
+      check: string;
+      /** Why inconsistent. */
+      note?: string | null | undefined;
+    };
+    /** A plate read and compared with the register. */
+    PlateProposal: {
+      /** The device. */
+      device: string;
+      /** Every field compared. */
+      fields: (components["schemas"]["PlateField"])[];
+      fristende?: null | components["schemas"]["Fristenden"] | undefined;
+      /** The marking. */
+      generated: components["schemas"]["Generated"];
+    };
     /** A commit of the same file before. */
     Previously: {
       /** The import. */
@@ -752,10 +1037,38 @@ export interface components {
       /** SHA-256 of its text. */
       digest: string;
     };
+    /** The judge's finding on a profile: the whole file read with both. */
+    ProfileJudgement: {
+      /** `better`, `same`, `worse` or `invalid`. */
+      verdict: string;
+      /** Data rows. */
+      rows: number;
+      /** Refused by the current profile. */
+      refused_before: number;
+      /** Refused by the proposal. */
+      refused_after: number;
+      /** Rows read worse, at most 20. */
+      worse: (components["schemas"]["WorseLine"])[];
+      /** Rows read worse in all. */
+      worse_count: number;
+      /** Why the proposal is invalid. */
+      invalid?: string | null | undefined;
+    };
     /** The import profiles this server offers. */
     ProfileList: {
       /** Built-ins first, then those of `NAMEPLATE_PROFILE_DIR`. */
       profiles: (components["schemas"]["ProfileInfo"])[];
+    };
+    /** A proposed profile. */
+    ProfileProposal: {
+      /** The profile (`nameplate.profile/1`) to review, save in the profile folder and use. */
+      toml: string;
+      /** The current refusals explained. */
+      explanations: (components["schemas"]["Explanation"])[];
+      /** The judge's finding. */
+      judgement: components["schemas"]["ProfileJudgement"];
+      /** The marking. */
+      generated: components["schemas"]["Generated"];
     };
     /** A profile by name and digest. */
     ProfileRef: {
@@ -782,6 +1095,22 @@ export interface components {
       burndown: (components["schemas"]["BurndownPoint"])[];
       /** The next open visits in schedule order, with their devices (at most 50). */
       next: (components["schemas"]["VisitAnswer"])[];
+    };
+    /** A question as a query. */
+    QueryProposal: {
+      /** The question. */
+      question: string;
+      /** The query, as the parser writes it. */
+      query: string;
+      /** Each term in German, as the device list shows it. */
+      terms: (string)[];
+      /** The marking. */
+      generated: components["schemas"]["Generated"];
+    };
+    /** A question. */
+    QuestionInput: {
+      /** 1–500 characters. */
+      question: string;
     };
     /** What a write did. */
     Recorded: {
@@ -944,6 +1273,13 @@ export interface components {
       by: string;
       /** Why: 1–500 characters. */
       why: string;
+    };
+    /** A row the proposal reads worse. */
+    WorseLine: {
+      /** The file's line. */
+      line: number;
+      /** What changed. */
+      what: string;
     };
   };
 }
@@ -1206,6 +1542,147 @@ export interface operations {
         content: { "application/problem+json": components["schemas"]["Problem"] };
       };
       422: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  listLots: {
+    parameters: {
+      query?: {
+        on?: string | undefined;
+        land?: string | undefined;
+        capacity?: number | undefined;
+        category?: string | undefined;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["LotList"] };
+      };
+      400: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  getLot: {
+    parameters: {
+      query?: {
+        on?: string | undefined;
+        land?: string | undefined;
+        capacity?: number | undefined;
+        category?: string | undefined;
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["LotAnswer"] };
+      };
+      400: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      404: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  recordBescheid: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["BescheidInput"] };
+    };
+    responses: {
+      201: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["BescheidRecorded"] };
+      };
+      400: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      403: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      404: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      409: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      415: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      422: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  getLosakte: {
+    parameters: {
+      query?: {
+        on?: string | undefined;
+        known_at?: string | undefined;
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "text/csv": unknown };
+      };
+      400: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      404: {
         headers: { [name: string]: unknown };
         content: { "application/problem+json": components["schemas"]["Problem"] };
       };
@@ -1519,6 +1996,259 @@ export interface operations {
       200: {
         headers: { [name: string]: unknown };
         content: { "application/json": components["schemas"]["ProfileList"] };
+      };
+    };
+  };
+  getProposals: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["Capabilities"] };
+      };
+    };
+  };
+  proposeBauart: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["BauartInputBody"] };
+    };
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["BauartProposal"] };
+      };
+      403: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      404: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      501: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      502: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  confirmBauart: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["BauartConfirm"] };
+    };
+    responses: {
+      201: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["Confirmed"] };
+      };
+      403: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      404: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      422: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      501: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  proposePlate: {
+    parameters: {
+      query: {
+        device: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: { "image/jpeg": (number)[] };
+    };
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["PlateProposal"] };
+      };
+      403: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      404: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      413: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      415: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      501: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      502: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  confirmPlate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["PlateConfirm"] };
+    };
+    responses: {
+      201: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["Confirmed"] };
+      };
+      403: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      404: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      422: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      501: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  proposeProfile: {
+    parameters: {
+      query?: {
+        profile?: string | undefined;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: { "text/csv": string };
+    };
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["ProfileProposal"] };
+      };
+      403: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      413: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      415: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      422: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      501: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      502: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      504: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  proposeQuery: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["QuestionInput"] };
+    };
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["QueryProposal"] };
+      };
+      403: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      415: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      422: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      501: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      502: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      504: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
       };
     };
   };

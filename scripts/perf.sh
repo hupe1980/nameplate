@@ -72,6 +72,14 @@ time_it "findings" 500 "$base/api/v1/findings" || ok=1
 time_it "horizon" 300 "$base/api/v1/horizon" || ok=1
 time_it "search" 100 "$base/api/v1/search?q=$device" || ok=1
 
+# Lose (006 SC-002): the list, the largest lot, its Losakte and its members.
+lots="land=NW&capacity=60"
+lot=$(curl -sSf "$base/api/v1/lots?$lots" | jq -r '[.lots[] | select(.verdict != null)] | max_by(.size) | .id')
+time_it "lots" 1000 "$base/api/v1/lots?$lots" || ok=1
+time_it "one lot" 500 "$base/api/v1/lots/$lot?$lots" || ok=1
+time_it "Losakte" 2000 "$base/api/v1/lots/$lot/losakte.csv" || ok=1
+time_it "devices, los:" 500 "$base/api/v1/devices?q=$(q "los:$lot")&limit=50" || ok=1
+
 # A plan of about 190,000 devices, a sixth of the register: previewed, committed, then read and queried.
 plan='{"title":"Perf","reason":"turnuswechsel","scope":"frist:2027 sparte:strom","start":"2027-01","capacity":20000,"compare":10000}'
 members=$(curl -sSf -H 'content-type: application/json' -d "$plan" "$base/api/v1/plans/preview" | jq '.figures.members')
@@ -84,6 +92,14 @@ time_it "devices, plan:P-1" 500 "$base/api/v1/devices?q=$(q plan:P-1)&limit=50" 
 time_it "devices, plan:nein gas" 500 "$base/api/v1/devices?q=$(q 'plan:nein sparte:gas')&limit=50" || ok=1
 time_it "findings, with a plan" 500 "$base/api/v1/findings" || ok=1
 time_it "horizon, with a plan" 300 "$base/api/v1/horizon" || ok=1
+
+# A Bescheid for the largest lot of at most 5,000 members (006 SC-003), once.
+small=$(curl -sSf "$base/api/v1/lots?$lots" | jq -c '[.lots[] | select(.size <= 5000)] | max_by(.size) | {id, size, year: (.last_day[0:4] | tonumber)}')
+bescheid=$(jq -nc --argjson l "$small" '{decided:"2026-10-15", tests_began:([$l.year, 2026] | min), years:5, members:$l.size, by:"perf"}')
+took=$(curl -sSf -o /dev/null -w '%{time_total}' -H 'content-type: application/json' -d "$bescheid" \
+  "$base/api/v1/lots/$(jq -r .id <<<"$small")/bescheid")
+printf '%-28s %6.1f s    budget %5s s   (%s devices)\n' "Bescheid" "$took" 10 "$(jq .size <<<"$small")"
+(( $(echo "$took < 10" | bc) )) || ok=1
 
 start=$(date +%s)
 NAMEPLATE_DATABASE_URL=$app $bin rederive
