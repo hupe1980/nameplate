@@ -204,10 +204,18 @@ kbd {
 .react-aria-DateInput {
   display: inline-flex;
 }
+/* Each editable segment is a 24 × 24 px target (WCAG 2.2, 2.5.8) whatever the font. */
 .react-aria-DateSegment {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
   padding: 0 1px;
   border-radius: 3px;
   font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.react-aria-DateSegment:not([data-type="literal"]) {
+  min-width: 24px;
 }
 .react-aria-DateSegment[data-placeholder] {
   color: var(--ink-faint);

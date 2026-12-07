@@ -28,8 +28,9 @@ light_theme = "ayu-light"
 dark_theme = "ayu-dark"
 
 [link_checker]
-# The repository may be private, and the site itself exists only once it is deployed.
-skip_prefixes = ["https://github.com/hupe1980/nameplate", "https://hupe1980.github.io/nameplate/"]
+# The repository may be private, the site exists only once deployed, and local addresses
+# are examples for your own machine.
+skip_prefixes = ["https://github.com/hupe1980/nameplate", "https://hupe1980.github.io/nameplate/", "http://127.0.0.1", "http://localhost"]
 
 [extra]
 tagline = "jede Eichfrist, mit Herleitung"
