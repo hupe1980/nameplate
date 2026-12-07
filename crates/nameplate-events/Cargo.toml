@@ -6,14 +6,35 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "The CloudEvents catalogue of the nameplate asset register: its event types and payloads; no_std, no I/O"
+homepage.workspace = true
+description = "The CloudEvents catalogue of the nameplate asset register: its event types, payloads and envelope; no_std by default, no I/O"
 documentation = "https://docs.rs/nameplate-events"
 readme = "../../README.md"
 keywords = ["cloudevents", "events", "asset-management", "utility", "no-std"]
 categories = ["encoding", "no-std"]
 include = ["/src", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
 
+# Default features: no dependencies and no `std`.
+[features]
+default = []
+## The payload types: `FactRecorded` (a `nameplate.fact/1` fact) and `FristChanged`.
+serde = ["dep:serde", "dep:nameplate-core", "dep:jiff", "dep:uuid"]
+## The envelope: CloudEvents 1.0 built and opened with `cloudevents-kit`.
+envelope = ["serde", "dep:cloudevents-kit", "dep:serde_json"]
+
 [dependencies]
+nameplate-core = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+jiff = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+cloudevents-kit = { version = "0.1", default-features = false, features = ["json"], optional = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
 
 [lints]
 workspace = true

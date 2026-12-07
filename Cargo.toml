@@ -1,15 +1,51 @@
 [workspace]
 resolver = "3"
-members = ["crates/nameplate", "crates/nameplate-events", "crates/nameplate-service"]
+members = ["crates/nameplate", "crates/nameplate-core", "crates/nameplate-events", "crates/nameplate-service", "services/nameplated", "tools/nameplate-wasm"]
 
 [workspace.package]
-version = "0.0.1"
+version = "0.1.0"
 authors = ["hupe1980"]
 edition = "2024"
-rust-version = "1.85"
+# sqlx 0.9 (the register and the service shell) needs 1.94; `metering` 0.32 needs 1.88.
+rust-version = "1.94"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/hupe1980/nameplate"
+homepage = "https://hupe1980.github.io/nameplate"
+
+[workspace.dependencies]
+nameplate-core = { path = "crates/nameplate-core", version = "0.1.0" }
+nameplate-service = { path = "crates/nameplate-service", version = "0.1.0" }
+nameplate-events = { path = "crates/nameplate-events", version = "0.1.0" }
+# The Eichfrist rule (MessEV § 34, Anlage 7), the Berlin calendar and the holidays.
+metering = { version = "0.32", features = ["serde"] }
+jiff = { version = "1.0.3", default-features = false, features = ["std", "serde"] }
+serde = { version = "1.0.221", features = ["derive"] }
+serde_json = "1.0.100"
+clap = { version = "4.5", features = ["derive"] }
+proptest = "1.6"
+# Fact and device ids (UUIDv7 from the caller; the domain crate makes none).
+uuid = { version = "1.18", default-features = false, features = ["serde", "std"] }
+# The Frist cache digest.
+sha2 = "0.11"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+doc_markdown = "allow"
+# `c` the connection, `d` the device, `b` its Bauart: the store's vocabulary.
+many_single_char_names = "allow"
+
+# The browser module: small before fast.
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,43 +1,51 @@
 //! The service shell of the nameplate asset register.
 //!
-//! A daemon built on this crate reads its configuration, serves its probes and reports
-//! telemetry exactly as the register's own daemon does, so it can sit beside it. This
-//! first release holds the configuration naming rule: every setting is an environment
-//! variable `NAMEPLATE_<KEY>`, and a secret may come from a file named in
-//! `NAMEPLATE_<KEY>_FILE`.
+//! A daemon built on this crate reads its settings, serves its probes, logs, refuses
+//! and hardens its responses exactly as `nameplated` does, so it can sit beside the
+//! register and an operator runs both the same way. None of it knows what a meter is:
+//! every rule lives in `nameplate-core`, under test there.
+//!
+//! | Module | What it holds |
+//! |---|---|
+//! | [`config`] | `NAMEPLATE_<KEY>` settings, `NAMEPLATE_<KEY>_FILE` secrets, [`config::Secret`] |
+//! | [`health`] | named readiness probes; liveness that is only liveness |
+//! | [`shutdown`] | `SIGTERM` and `Ctrl-C`, then a drain window |
+//! | [`telemetry`] | structured logs to stderr, filtered by `NAMEPLATE_LOG` |
+//! | [`problem`] | RFC 9457 `application/problem+json` with a stable code and a German sentence |
+//! | [`headers`] | the response hardening and the content security policy, with a style nonce |
+//! | [`desk`] | a built single-page desk, its `index.html` given a fresh nonce per response |
+//! | [`serve`] | the public and the operations listener (`/livez`, `/readyz`), loopback unless told |
+//! | [`database`] | the PostgreSQL pool, its readiness probe and the schema apply |
+//! | [`webhook`] | Standard Webhooks: sign a delivery, verify one, pure and replayable |
+//!
+//! ```no_run
+//! use nameplate_service::{health::Readiness, serve::Server, shutdown::Shutdown};
+//!
+//! # async fn run() -> Result<(), Box<dyn std::error::Error>> {
+//! let me = nameplate_service::identity!();
+//! nameplate_service::telemetry::init(me);
+//! let readiness = Readiness::new().expecting("postgres");
+//! let routes = axum::Router::new();
+//! let public = nameplate_service::serve::public_address("127.0.0.1:8080")?;
+//! Server::new(me, readiness, Shutdown::new()).with(routes).run(public).await?;
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! Idempotency and sign-in arrive with the hand-over milestone (M6); until then a
+//! daemon on this shell binds loopback only.
 #![forbid(unsafe_code)]
 
-/// The prefix of every environment variable the shell reads.
-pub const ENV_PREFIX: &str = "NAMEPLATE_";
+pub mod config;
+pub mod database;
+pub mod desk;
+pub mod headers;
+pub mod health;
+pub mod problem;
+pub mod serve;
+pub mod shutdown;
+pub mod telemetry;
+pub mod webhook;
 
-/// The environment variable that holds `key`: `NAMEPLATE_` and the key in upper case,
-/// with `-` and `.` written as `_`.
-pub fn env_var(key: &str) -> String {
-    let mut name = String::with_capacity(ENV_PREFIX.len() + key.len());
-    name.push_str(ENV_PREFIX);
-    name.extend(key.chars().map(|c| match c {
-        '-' | '.' => '_',
-        c => c.to_ascii_uppercase(),
-    }));
-    name
-}
-
-/// The environment variable that names a file holding `key`'s value: [`env_var`] with
-/// `_FILE` appended.
-pub fn file_var(key: &str) -> String {
-    let mut name = env_var(key);
-    name.push_str("_FILE");
-    name
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn names() {
-        assert_eq!(env_var("database-url"), "NAMEPLATE_DATABASE_URL");
-        assert_eq!(env_var("ops.port"), "NAMEPLATE_OPS_PORT");
-        assert_eq!(file_var("database-url"), "NAMEPLATE_DATABASE_URL_FILE");
-    }
-}
+pub use config::{ENV_PREFIX, env_var, file_var};
+pub use problem::Problem;

@@ -6,14 +6,39 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "The service shell of the nameplate asset register: configuration, probes and telemetry for a daemon of your own"
+homepage.workspace = true
+description = "The service shell of the nameplate asset register: configuration, probes, telemetry, problem+json and the desk's headers for a daemon of your own"
 documentation = "https://docs.rs/nameplate-service"
 readme = "../../README.md"
 keywords = ["service", "asset-management", "utility", "configuration"]
 categories = ["config", "web-programming"]
 include = ["/src", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
 
+[features]
+## `Problem` as an OpenAPI schema component.
+openapi = ["dep:utoipa"]
+
 [dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json"] }
+tower-http = { version = "0.6", default-features = false, features = ["fs"] }
+tokio = { version = "1.45", features = ["rt", "macros", "net", "signal", "time"] }
+tokio-util = { version = "0.7", default-features = false }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { version = "0.9", default-features = false, features = ["postgres", "runtime-tokio"] }
+tracing = { version = "0.1", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["std", "fmt", "ansi", "env-filter", "json"] }
+# The desk's per-response style nonce.
+getrandom = "0.4"
+base64 = { version = "0.22", default-features = false, features = ["std"] }
+# Standard Webhooks signatures (HMAC-SHA256); both already in the graph through sqlx.
+hmac = "0.13"
+sha2 = { workspace = true }
+utoipa = { version = "5.5", default-features = false, features = ["macros"], optional = true }
+
+[dev-dependencies]
+tokio = { version = "1.45", features = ["rt-multi-thread", "macros"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }
 
 [lints]
 workspace = true

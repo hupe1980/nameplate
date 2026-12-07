@@ -1,0 +1,1148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hupe1980.github.io/nameplate/schemas/events/v1/de.nameplate.fact.recorded.json",
+  "title": "de.nameplate.fact.recorded",
+  "description": "The data of a de.nameplate.fact.recorded event: the fact as recorded, in nameplate.fact/1. Tagged by `kind`; unknown keys are refused.",
+  "oneOf": [
+    {
+      "title": "bauart-recorded",
+      "type": "object",
+      "description": "A Bauart and the period its devices get.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The fact's id: a UUIDv7 from whoever recorded it."
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the register learnt it: the Kenntnisstand axis."
+        },
+        "effective": {
+          "type": "string",
+          "format": "date",
+          "description": "The day it took effect: the Stichtag axis."
+        },
+        "source": {
+          "type": "string",
+          "description": "Who or what said so: a handle, a command, a system; never a name or an address.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "kind": {
+          "const": "bauart-recorded"
+        },
+        "bauart": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Its id."
+        },
+        "flag": {
+          "type": "string",
+          "description": "The manufacturer's FLAG code: three letters.",
+          "pattern": "^[A-Za-z]{3}$"
+        },
+        "designation": {
+          "type": "string",
+          "description": "The type designation.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "approval": {
+          "type": "string",
+          "description": "The approval or certificate.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "row": {
+          "type": "string",
+          "description": "The Anlage 7 row (\"6.3\")."
+        },
+        "period": {
+          "type": "object",
+          "description": "A period set by an approval up to 2014, instead of a row.",
+          "properties": {
+            "years": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 255
+            },
+            "months": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 255
+            },
+            "basis": {
+              "type": "string",
+              "description": "The approval it comes from.",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "basis"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "recorded_at",
+        "effective",
+        "source",
+        "kind",
+        "bauart",
+        "flag",
+        "designation"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "device-received",
+      "type": "object",
+      "description": "A device is received; `effective` is the day of receipt.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The fact's id: a UUIDv7 from whoever recorded it."
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the register learnt it: the Kenntnisstand axis."
+        },
+        "effective": {
+          "type": "string",
+          "format": "date",
+          "description": "The day it took effect: the Stichtag axis."
+        },
+        "source": {
+          "type": "string",
+          "description": "Who or what said so: a handle, a command, a system; never a name or an address.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "kind": {
+          "const": "device-received"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Its id."
+        },
+        "bauart": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Its Bauart."
+        },
+        "serial": {
+          "type": "string",
+          "description": "The manufacturer's serial number.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "number": {
+          "type": "string",
+          "description": "The operator's device number.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "din": {
+          "type": "string",
+          "description": "The DIN 43863-5 identification number."
+        },
+        "marking": {
+          "type": "string",
+          "description": "The marking on the plate (\"M19\")."
+        },
+        "verified": {
+          "type": "string",
+          "format": "date",
+          "description": "The day of its Eichung before receipt."
+        },
+        "placed_on_market": {
+          "type": "string",
+          "format": "date",
+          "description": "The proven day of placing on the market."
+        },
+        "external_ids": {
+          "type": "array",
+          "description": "Ids other systems give it.",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "properties": {
+              "owner": {
+                "type": "string",
+                "description": "The system that issued it.",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "kind": {
+                "type": "string",
+                "description": "What kind of id it is.",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "id": {
+                "type": "string",
+                "description": "The id.",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "owner",
+              "kind",
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "id",
+        "recorded_at",
+        "effective",
+        "source",
+        "kind",
+        "device",
+        "bauart",
+        "serial",
+        "number"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "installed",
+      "type": "object",
+      "description": "Installed at a place in a role, from `effective` on.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The fact's id: a UUIDv7 from whoever recorded it."
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the register learnt it: the Kenntnisstand axis."
+        },
+        "effective": {
+          "type": "string",
+          "format": "date",
+          "description": "The day it took effect: the Stichtag axis."
+        },
+        "source": {
+          "type": "string",
+          "description": "Who or what said so: a handle, a command, a system; never a name or an address.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "kind": {
+          "const": "installed"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The device."
+        },
+        "place": {
+          "description": "The place: a MeLo-ID or a site key of the operator's.",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "melo": {
+                  "type": "string",
+                  "description": "A MeLo-ID."
+                }
+              },
+              "required": [
+                "melo"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "site": {
+                  "type": "string",
+                  "description": "A site key.",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "site"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "meter",
+            "gateway",
+            "transformer",
+            "auxiliary",
+            "control"
+          ],
+          "description": "The role."
+        }
+      },
+      "required": [
+        "id",
+        "recorded_at",
+        "effective",
+        "source",
+        "kind",
+        "device",
+        "place",
+        "role"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "removed",
+      "type": "object",
+      "description": "Removed; `effective` is the first day no longer installed.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The fact's id: a UUIDv7 from whoever recorded it."
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the register learnt it: the Kenntnisstand axis."
+        },
+        "effective": {
+          "type": "string",
+          "format": "date",
+          "description": "The day it took effect: the Stichtag axis."
+        },
+        "source": {
+          "type": "string",
+          "description": "Who or what said so: a handle, a command, a system; never a name or an address.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "kind": {
+          "const": "removed"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The device."
+        }
+      },
+      "required": [
+        "id",
+        "recorded_at",
+        "effective",
+        "source",
+        "kind",
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "eichung",
+      "type": "object",
+      "description": "Verified again after receipt (a Nacheichung).",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The fact's id: a UUIDv7 from whoever recorded it."
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the register learnt it: the Kenntnisstand axis."
+        },
+        "effective": {
+          "type": "string",
+          "format": "date",
+          "description": "The day it took effect: the Stichtag axis."
+        },
+        "source": {
+          "type": "string",
+          "description": "Who or what said so: a handle, a command, a system; never a name or an address.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "kind": {
+          "const": "eichung"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The device."
+        },
+        "unused_over_a_year": {
+          "type": "boolean",
+          "const": true,
+          "description": "Proven unused for more than a year after the previous end (MessEG § 37 Abs. 1 S. 3); absent when not."
+        }
+      },
+      "required": [
+        "id",
+        "recorded_at",
+        "effective",
+        "source",
+        "kind",
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "eichung-applied",
+      "type": "object",
+      "description": "An Eichung applied for (MessEG § 38); `effective` is the day of the application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The fact's id: a UUIDv7 from whoever recorded it."
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the register learnt it: the Kenntnisstand axis."
+        },
+        "effective": {
+          "type": "string",
+          "format": "date",
+          "description": "The day it took effect: the Stichtag axis."
+        },
+        "source": {
+          "type": "string",
+          "description": "Who or what said so: a handle, a command, a system; never a name or an address.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "kind": {
+          "const": "eichung-applied"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The device."
+        },
+        "checked": {
+          "type": "string",
+          "format": "date",
+          "description": "The day of the authority's check, once known."
+        }
+      },
+      "required": [
+        "id",
+        "recorded_at",
+        "effective",
+        "source",
+        "kind",
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "early-end",
+      "type": "object",
+      "description": "The Eichfrist ended early (MessEG § 37 Abs. 2 S. 1 Nr. 1–5).",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The fact's id: a UUIDv7 from whoever recorded it."
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the register learnt it: the Kenntnisstand axis."
+        },
+        "effective": {
+          "type": "string",
+          "format": "date",
+          "description": "The day it took effect: the Stichtag axis."
+        },
+        "source": {
+          "type": "string",
+          "description": "Who or what said so: a handle, a command, a system; never a name or an address.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "kind": {
+          "const": "early-end"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The device."
+        },
+        "ground": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "The ground, 1–5."
+        }
+      },
+      "required": [
+        "id",
+        "recorded_at",
+        "effective",
+        "source",
+        "kind",
+        "device",
+        "ground"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "lot-extended",
+      "type": "object",
+      "description": "A lot the device belongs to passed sampling (GM-VA SPV).",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The fact's id: a UUIDv7 from whoever recorded it."
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the register learnt it: the Kenntnisstand axis."
+        },
+        "effective": {
+          "type": "string",
+          "format": "date",
+          "description": "The day it took effect: the Stichtag axis."
+        },
+        "source": {
+          "type": "string",
+          "description": "Who or what said so: a handle, a command, a system; never a name or an address.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "kind": {
+          "const": "lot-extended"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The device."
+        },
+        "tests_began": {
+          "type": "integer",
+          "minimum": 1900,
+          "maximum": 2200,
+          "description": "The year the tests began."
+        },
+        "years": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "The extension in years."
+        },
+        "decided": {
+          "type": "string",
+          "format": "date",
+          "description": "The day of the Bescheid."
+        },
+        "lot": {
+          "type": "string",
+          "description": "The Losnummer."
+        }
+      },
+      "required": [
+        "id",
+        "recorded_at",
+        "effective",
+        "source",
+        "kind",
+        "device",
+        "tests_began",
+        "years"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "retired",
+      "type": "object",
+      "description": "Taken out of service for good.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The fact's id: a UUIDv7 from whoever recorded it."
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the register learnt it: the Kenntnisstand axis."
+        },
+        "effective": {
+          "type": "string",
+          "format": "date",
+          "description": "The day it took effect: the Stichtag axis."
+        },
+        "source": {
+          "type": "string",
+          "description": "Who or what said so: a handle, a command, a system; never a name or an address.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "kind": {
+          "const": "retired"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The device."
+        }
+      },
+      "required": [
+        "id",
+        "recorded_at",
+        "effective",
+        "source",
+        "kind",
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "disposed",
+      "type": "object",
+      "description": "Disposed of; its device number is free again.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The fact's id: a UUIDv7 from whoever recorded it."
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the register learnt it: the Kenntnisstand axis."
+        },
+        "effective": {
+          "type": "string",
+          "format": "date",
+          "description": "The day it took effect: the Stichtag axis."
+        },
+        "source": {
+          "type": "string",
+          "description": "Who or what said so: a handle, a command, a system; never a name or an address.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "kind": {
+          "const": "disposed"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The device."
+        }
+      },
+      "required": [
+        "id",
+        "recorded_at",
+        "effective",
+        "source",
+        "kind",
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "title": "corrected",
+      "type": "object",
+      "description": "A recorded fact was wrong: its content replaced, or retracted (`replacement: null`). The event's subject is the corrected fact's.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The fact's id: a UUIDv7 from whoever recorded it."
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the register learnt it: the Kenntnisstand axis."
+        },
+        "effective": {
+          "type": "string",
+          "format": "date",
+          "description": "The day it took effect: the Stichtag axis."
+        },
+        "source": {
+          "type": "string",
+          "description": "Who or what said so: a handle, a command, a system; never a name or an address.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "kind": {
+          "const": "corrected"
+        },
+        "corrects": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The original fact (never a correction)."
+        },
+        "replacement": {
+          "description": "The content it should have had, of the same kind; null retracts it.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/bauart-recorded"
+            },
+            {
+              "$ref": "#/$defs/device-received"
+            },
+            {
+              "$ref": "#/$defs/installed"
+            },
+            {
+              "$ref": "#/$defs/removed"
+            },
+            {
+              "$ref": "#/$defs/eichung"
+            },
+            {
+              "$ref": "#/$defs/eichung-applied"
+            },
+            {
+              "$ref": "#/$defs/early-end"
+            },
+            {
+              "$ref": "#/$defs/lot-extended"
+            },
+            {
+              "$ref": "#/$defs/retired"
+            },
+            {
+              "$ref": "#/$defs/disposed"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "recorded_at",
+        "effective",
+        "source",
+        "kind",
+        "corrects",
+        "replacement"
+      ],
+      "additionalProperties": false
+    }
+  ],
+  "$defs": {
+    "bauart-recorded": {
+      "type": "object",
+      "description": "A Bauart and the period its devices get.",
+      "properties": {
+        "kind": {
+          "const": "bauart-recorded"
+        },
+        "bauart": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Its id."
+        },
+        "flag": {
+          "type": "string",
+          "description": "The manufacturer's FLAG code: three letters.",
+          "pattern": "^[A-Za-z]{3}$"
+        },
+        "designation": {
+          "type": "string",
+          "description": "The type designation.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "approval": {
+          "type": "string",
+          "description": "The approval or certificate.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "row": {
+          "type": "string",
+          "description": "The Anlage 7 row (\"6.3\")."
+        },
+        "period": {
+          "type": "object",
+          "description": "A period set by an approval up to 2014, instead of a row.",
+          "properties": {
+            "years": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 255
+            },
+            "months": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 255
+            },
+            "basis": {
+              "type": "string",
+              "description": "The approval it comes from.",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "basis"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "bauart",
+        "flag",
+        "designation"
+      ],
+      "additionalProperties": false
+    },
+    "device-received": {
+      "type": "object",
+      "description": "A device is received; `effective` is the day of receipt.",
+      "properties": {
+        "kind": {
+          "const": "device-received"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Its id."
+        },
+        "bauart": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Its Bauart."
+        },
+        "serial": {
+          "type": "string",
+          "description": "The manufacturer's serial number.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "number": {
+          "type": "string",
+          "description": "The operator's device number.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "din": {
+          "type": "string",
+          "description": "The DIN 43863-5 identification number."
+        },
+        "marking": {
+          "type": "string",
+          "description": "The marking on the plate (\"M19\")."
+        },
+        "verified": {
+          "type": "string",
+          "format": "date",
+          "description": "The day of its Eichung before receipt."
+        },
+        "placed_on_market": {
+          "type": "string",
+          "format": "date",
+          "description": "The proven day of placing on the market."
+        },
+        "external_ids": {
+          "type": "array",
+          "description": "Ids other systems give it.",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "properties": {
+              "owner": {
+                "type": "string",
+                "description": "The system that issued it.",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "kind": {
+                "type": "string",
+                "description": "What kind of id it is.",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "id": {
+                "type": "string",
+                "description": "The id.",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "owner",
+              "kind",
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "device",
+        "bauart",
+        "serial",
+        "number"
+      ],
+      "additionalProperties": false
+    },
+    "installed": {
+      "type": "object",
+      "description": "Installed at a place in a role, from `effective` on.",
+      "properties": {
+        "kind": {
+          "const": "installed"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The device."
+        },
+        "place": {
+          "description": "The place: a MeLo-ID or a site key of the operator's.",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "melo": {
+                  "type": "string",
+                  "description": "A MeLo-ID."
+                }
+              },
+              "required": [
+                "melo"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "site": {
+                  "type": "string",
+                  "description": "A site key.",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "site"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "meter",
+            "gateway",
+            "transformer",
+            "auxiliary",
+            "control"
+          ],
+          "description": "The role."
+        }
+      },
+      "required": [
+        "kind",
+        "device",
+        "place",
+        "role"
+      ],
+      "additionalProperties": false
+    },
+    "removed": {
+      "type": "object",
+      "description": "Removed; `effective` is the first day no longer installed.",
+      "properties": {
+        "kind": {
+          "const": "removed"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The device."
+        }
+      },
+      "required": [
+        "kind",
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    "eichung": {
+      "type": "object",
+      "description": "Verified again after receipt (a Nacheichung).",
+      "properties": {
+        "kind": {
+          "const": "eichung"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The device."
+        },
+        "unused_over_a_year": {
+          "type": "boolean",
+          "const": true,
+          "description": "Proven unused for more than a year after the previous end (MessEG § 37 Abs. 1 S. 3); absent when not."
+        }
+      },
+      "required": [
+        "kind",
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    "eichung-applied": {
+      "type": "object",
+      "description": "An Eichung applied for (MessEG § 38); `effective` is the day of the application.",
+      "properties": {
+        "kind": {
+          "const": "eichung-applied"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The device."
+        },
+        "checked": {
+          "type": "string",
+          "format": "date",
+          "description": "The day of the authority's check, once known."
+        }
+      },
+      "required": [
+        "kind",
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    "early-end": {
+      "type": "object",
+      "description": "The Eichfrist ended early (MessEG § 37 Abs. 2 S. 1 Nr. 1–5).",
+      "properties": {
+        "kind": {
+          "const": "early-end"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The device."
+        },
+        "ground": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "The ground, 1–5."
+        }
+      },
+      "required": [
+        "kind",
+        "device",
+        "ground"
+      ],
+      "additionalProperties": false
+    },
+    "lot-extended": {
+      "type": "object",
+      "description": "A lot the device belongs to passed sampling (GM-VA SPV).",
+      "properties": {
+        "kind": {
+          "const": "lot-extended"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The device."
+        },
+        "tests_began": {
+          "type": "integer",
+          "minimum": 1900,
+          "maximum": 2200,
+          "description": "The year the tests began."
+        },
+        "years": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "The extension in years."
+        },
+        "decided": {
+          "type": "string",
+          "format": "date",
+          "description": "The day of the Bescheid."
+        },
+        "lot": {
+          "type": "string",
+          "description": "The Losnummer."
+        }
+      },
+      "required": [
+        "kind",
+        "device",
+        "tests_began",
+        "years"
+      ],
+      "additionalProperties": false
+    },
+    "retired": {
+      "type": "object",
+      "description": "Taken out of service for good.",
+      "properties": {
+        "kind": {
+          "const": "retired"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The device."
+        }
+      },
+      "required": [
+        "kind",
+        "device"
+      ],
+      "additionalProperties": false
+    },
+    "disposed": {
+      "type": "object",
+      "description": "Disposed of; its device number is free again.",
+      "properties": {
+        "kind": {
+          "const": "disposed"
+        },
+        "device": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The device."
+        }
+      },
+      "required": [
+        "kind",
+        "device"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

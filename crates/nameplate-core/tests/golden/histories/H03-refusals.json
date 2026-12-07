@@ -1,0 +1,474 @@
+{
+ "id": "H03-refusals",
+ "about": "Jede Ablehnung einmal; danach ist das Register unverändert",
+ "steps": [
+  {
+   "id": "00000000-0000-7000-8000-0f0000000001",
+   "recorded_at": "2020-01-01T08:00:00Z",
+   "effective": "2020-01-01",
+   "source": "golden",
+   "kind": "bauart-recorded",
+   "bauart": "00000000-0000-7000-8000-0b0000000001",
+   "flag": "EMH",
+   "designation": "eHZ",
+   "row": "6.3"
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000002",
+   "recorded_at": "2020-01-01T08:01:00Z",
+   "effective": "2020-01-01",
+   "source": "golden",
+   "kind": "bauart-recorded",
+   "bauart": "00000000-0000-7000-8000-0b0000000002",
+   "flag": "ITR",
+   "designation": "Q3 ohne Frist"
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000003",
+   "recorded_at": "2024-01-10T08:00:00Z",
+   "effective": "2024-01-10",
+   "source": "golden",
+   "kind": "device-received",
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "bauart": "00000000-0000-7000-8000-0b0000000001",
+   "serial": "10000001",
+   "number": "Z-1",
+   "marking": "M23",
+   "din": "1EMH0010000001",
+   "external_ids": [
+    {
+     "owner": "sap",
+     "kind": "equipment",
+     "id": "4711"
+    }
+   ]
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000004",
+   "recorded_at": "2024-01-10T08:01:00Z",
+   "effective": "2024-01-10",
+   "source": "golden",
+   "kind": "device-received",
+   "device": "00000000-0000-7000-8000-0d0000000002",
+   "bauart": "00000000-0000-7000-8000-0b0000000001",
+   "serial": "10000002",
+   "number": "Z-2",
+   "marking": "M23"
+  },
+  {
+   "refused": "bauart-known",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f0000000005",
+    "recorded_at": "2024-01-10T08:02:00Z",
+    "effective": "2024-01-10",
+    "source": "golden",
+    "kind": "bauart-recorded",
+    "bauart": "00000000-0000-7000-8000-0b0000000003",
+    "flag": "EMH",
+    "designation": "eHZ",
+    "row": "6.3"
+   }
+  },
+  {
+   "refused": "bauart-unknown",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f0000000006",
+    "recorded_at": "2024-01-10T08:03:00Z",
+    "effective": "2024-01-10",
+    "source": "golden",
+    "kind": "device-received",
+    "device": "00000000-0000-7000-8000-0d0000000009",
+    "bauart": "00000000-0000-7000-8000-0b0000000009",
+    "serial": "9",
+    "number": "Z-9"
+   }
+  },
+  {
+   "refused": "device-known",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f0000000007",
+    "recorded_at": "2024-01-10T08:04:00Z",
+    "effective": "2024-01-10",
+    "source": "golden",
+    "kind": "device-received",
+    "device": "00000000-0000-7000-8000-0d0000000001",
+    "bauart": "00000000-0000-7000-8000-0b0000000001",
+    "serial": "19",
+    "number": "Z-19"
+   }
+  },
+  {
+   "refused": "device-known",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f0000000008",
+    "recorded_at": "2024-01-10T08:05:00Z",
+    "effective": "2024-01-10",
+    "source": "golden",
+    "kind": "device-received",
+    "device": "00000000-0000-7000-8000-0d0000000009",
+    "bauart": "00000000-0000-7000-8000-0b0000000001",
+    "serial": "10000001",
+    "number": "Z-9"
+   }
+  },
+  {
+   "refused": "number-taken",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f0000000009",
+    "recorded_at": "2024-01-10T08:06:00Z",
+    "effective": "2024-01-10",
+    "source": "golden",
+    "kind": "device-received",
+    "device": "00000000-0000-7000-8000-0d0000000009",
+    "bauart": "00000000-0000-7000-8000-0b0000000001",
+    "serial": "9",
+    "number": "Z-1"
+   }
+  },
+  {
+   "refused": "identification-taken",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f000000000a",
+    "recorded_at": "2024-01-10T08:07:00Z",
+    "effective": "2024-01-10",
+    "source": "golden",
+    "kind": "device-received",
+    "device": "00000000-0000-7000-8000-0d0000000009",
+    "bauart": "00000000-0000-7000-8000-0b0000000001",
+    "serial": "ABC",
+    "number": "Z-9",
+    "din": "1EMH0010000001"
+   }
+  },
+  {
+   "refused": "identification-mismatch",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f000000000b",
+    "recorded_at": "2024-01-10T08:08:00Z",
+    "effective": "2024-01-10",
+    "source": "golden",
+    "kind": "device-received",
+    "device": "00000000-0000-7000-8000-0d0000000009",
+    "bauart": "00000000-0000-7000-8000-0b0000000001",
+    "serial": "10000009",
+    "number": "Z-9",
+    "din": "1ITR0010000009"
+   }
+  },
+  {
+   "refused": "external-id-taken",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f000000000c",
+    "recorded_at": "2024-01-10T08:09:00Z",
+    "effective": "2024-01-10",
+    "source": "golden",
+    "kind": "device-received",
+    "device": "00000000-0000-7000-8000-0d0000000009",
+    "bauart": "00000000-0000-7000-8000-0b0000000001",
+    "serial": "9",
+    "number": "Z-9",
+    "external_ids": [
+     {
+      "owner": "sap",
+      "kind": "equipment",
+      "id": "4711"
+     }
+    ]
+   }
+  },
+  {
+   "refused": "before-receipt",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f000000000d",
+    "recorded_at": "2024-01-10T08:10:00Z",
+    "effective": "2024-01-05",
+    "source": "golden",
+    "kind": "installed",
+    "device": "00000000-0000-7000-8000-0d0000000001",
+    "place": {
+     "melo": "DE00056266802AO6G56M11SN51G21M24S"
+    },
+    "role": "meter"
+   }
+  },
+  {
+   "refused": "device-unknown",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f000000000e",
+    "recorded_at": "2024-02-01T08:00:00Z",
+    "effective": "2024-02-01",
+    "source": "golden",
+    "kind": "installed",
+    "device": "00000000-0000-7000-8000-0d0000000009",
+    "place": {
+     "melo": "DE00056266802AO6G56M11SN51G21M24S"
+    },
+    "role": "meter"
+   }
+  },
+  {
+   "refused": "not-installed",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f000000000f",
+    "recorded_at": "2024-02-01T08:01:00Z",
+    "effective": "2024-02-01",
+    "source": "golden",
+    "kind": "removed",
+    "device": "00000000-0000-7000-8000-0d0000000001"
+   }
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000010",
+   "recorded_at": "2024-02-01T08:02:00Z",
+   "effective": "2024-02-01",
+   "source": "golden",
+   "kind": "installed",
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "place": {
+    "melo": "DE00056266802AO6G56M11SN51G21M24S"
+   },
+   "role": "meter"
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000011",
+   "recorded_at": "2024-02-01T08:03:00Z",
+   "effective": "2024-02-01",
+   "source": "golden",
+   "kind": "installed",
+   "device": "00000000-0000-7000-8000-0d0000000002",
+   "place": {
+    "melo": "DE00056266802AO6G56M11SN51G21M24S"
+   },
+   "role": "gateway"
+  },
+  {
+   "refused": "device-in-two-places",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f0000000012",
+    "recorded_at": "2024-03-01T08:00:00Z",
+    "effective": "2024-03-01",
+    "source": "golden",
+    "kind": "installed",
+    "device": "00000000-0000-7000-8000-0d0000000001",
+    "place": {
+     "melo": "DE00056266802AO6G56M11SN51G21M25T"
+    },
+    "role": "meter"
+   }
+  },
+  {
+   "refused": "removal-before-installation",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f0000000013",
+    "recorded_at": "2024-03-01T08:01:00Z",
+    "effective": "2024-01-20",
+    "source": "golden",
+    "kind": "removed",
+    "device": "00000000-0000-7000-8000-0d0000000001"
+   }
+  },
+  {
+   "refused": "still-installed",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f0000000014",
+    "recorded_at": "2024-03-01T08:02:00Z",
+    "effective": "2024-03-01",
+    "source": "golden",
+    "kind": "retired",
+    "device": "00000000-0000-7000-8000-0d0000000001"
+   }
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000015",
+   "recorded_at": "2024-04-01T08:00:00Z",
+   "effective": "2024-04-01",
+   "source": "golden",
+   "kind": "removed",
+   "device": "00000000-0000-7000-8000-0d0000000002"
+  },
+  {
+   "refused": "slot-taken",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f0000000016",
+    "recorded_at": "2024-04-10T08:00:00Z",
+    "effective": "2024-04-10",
+    "source": "golden",
+    "kind": "installed",
+    "device": "00000000-0000-7000-8000-0d0000000002",
+    "place": {
+     "melo": "DE00056266802AO6G56M11SN51G21M24S"
+    },
+    "role": "meter"
+   }
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000017",
+   "recorded_at": "2024-04-10T08:01:00Z",
+   "effective": "2024-04-02",
+   "source": "golden",
+   "kind": "retired",
+   "device": "00000000-0000-7000-8000-0d0000000002"
+  },
+  {
+   "refused": "device-retired",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f0000000018",
+    "recorded_at": "2024-05-01T08:00:00Z",
+    "effective": "2024-05-01",
+    "source": "golden",
+    "kind": "installed",
+    "device": "00000000-0000-7000-8000-0d0000000002",
+    "place": {
+     "melo": "DE00056266802AO6G56M11SN51G21M25T"
+    },
+    "role": "meter"
+   }
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000019",
+   "recorded_at": "2024-06-01T08:00:00Z",
+   "effective": "2024-06-01",
+   "source": "golden",
+   "kind": "disposed",
+   "device": "00000000-0000-7000-8000-0d0000000002"
+  },
+  {
+   "refused": "device-disposed",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f000000001a",
+    "recorded_at": "2024-07-01T08:00:00Z",
+    "effective": "2024-07-01",
+    "source": "golden",
+    "kind": "eichung",
+    "device": "00000000-0000-7000-8000-0d0000000002"
+   }
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f000000001b",
+   "recorded_at": "2024-07-01T08:01:00Z",
+   "effective": "2024-07-01",
+   "source": "golden",
+   "kind": "device-received",
+   "device": "00000000-0000-7000-8000-0d0000000003",
+   "bauart": "00000000-0000-7000-8000-0b0000000002",
+   "serial": "30000003",
+   "number": "Z-2"
+  },
+  {
+   "refused": "recorded-backwards",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f000000001c",
+    "recorded_at": "2024-01-01T00:00:00Z",
+    "effective": "2023-12-31",
+    "source": "golden",
+    "kind": "removed",
+    "device": "00000000-0000-7000-8000-0d0000000001"
+   }
+  },
+  {
+   "refused": "fact-known",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f000000001b",
+    "recorded_at": "2024-07-02T08:00:00Z",
+    "effective": "2024-07-01",
+    "source": "golden",
+    "kind": "device-received",
+    "device": "00000000-0000-7000-8000-0d0000000003",
+    "bauart": "00000000-0000-7000-8000-0b0000000002",
+    "serial": "30000003",
+    "number": "Z-2"
+   }
+  },
+  {
+   "refused": "correction-unknown",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f000000001d",
+    "recorded_at": "2024-07-02T09:00:00Z",
+    "effective": "2024-07-02",
+    "source": "golden",
+    "kind": "corrected",
+    "corrects": "00000000-0000-7000-8000-0f00000003e7",
+    "replacement": null
+   }
+  },
+  {
+   "refused": "correction-kind",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f000000001e",
+    "recorded_at": "2024-07-02T09:01:00Z",
+    "effective": "2024-07-02",
+    "source": "golden",
+    "kind": "corrected",
+    "corrects": "00000000-0000-7000-8000-0f0000000003",
+    "replacement": {
+     "kind": "removed",
+     "device": "00000000-0000-7000-8000-0d0000000001"
+    }
+   }
+  },
+  {
+   "refused": "slot-taken",
+   "fact": {
+    "id": "00000000-0000-7000-8000-0f000000001f",
+    "recorded_at": "2024-07-02T09:02:00Z",
+    "effective": "2024-01-20",
+    "source": "golden",
+    "kind": "corrected",
+    "corrects": "00000000-0000-7000-8000-0f0000000011",
+    "replacement": {
+     "kind": "installed",
+     "device": "00000000-0000-7000-8000-0d0000000002",
+     "place": {
+      "melo": "DE00056266802AO6G56M11SN51G21M24S"
+     },
+     "role": "meter"
+    }
+   }
+  }
+ ],
+ "expect": [
+  {
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "on": "2024-07-02",
+   "lifecycle": "installed",
+   "place": "DE00056266802AO6G56M11SN51G21M24S",
+   "role": "meter"
+  },
+  {
+   "device": "00000000-0000-7000-8000-0d0000000002",
+   "on": "2024-07-02",
+   "lifecycle": "disposed"
+  },
+  {
+   "device": "00000000-0000-7000-8000-0d0000000003",
+   "on": "2024-07-02",
+   "lifecycle": "in-stock",
+   "status": "no-frist",
+   "due": null
+  },
+  {
+   "find": "Z-2",
+   "device": "00000000-0000-7000-8000-0d0000000003"
+  },
+  {
+   "find": "EMH:10000002",
+   "device": "00000000-0000-7000-8000-0d0000000002"
+  },
+  {
+   "find": "1 EMH 00 10000001",
+   "device": "00000000-0000-7000-8000-0d0000000001"
+  },
+  {
+   "find": "sap/equipment/4711",
+   "device": "00000000-0000-7000-8000-0d0000000001"
+  },
+  {
+   "place": "DE00056266802AO6G56M11SN51G21M24S",
+   "on": "2024-03-01",
+   "installed": {
+    "meter": "00000000-0000-7000-8000-0d0000000001",
+    "gateway": "00000000-0000-7000-8000-0d0000000002"
+   }
+  }
+ ]
+}

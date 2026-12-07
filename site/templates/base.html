@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{%- if page -%}
+  {%- set t = page.title ~ " · " ~ config.title -%}{%- set d = page.description | default(value=config.description) -%}{%- set c = page.permalink -%}
+{%- elif section and section.path != "/" -%}
+  {%- set t = section.title ~ " · " ~ config.title -%}{%- set d = section.description | default(value=config.description) -%}{%- set c = section.permalink -%}
+{%- else -%}
+  {%- set t = config.title ~ ": " ~ config.extra.tagline -%}{%- set d = section?.description or config.description -%}{%- set c = config.base_url ~ "/" -%}
+{%- endif %}
+{%- set og = get_url(path=config.extra.og_image) %}
+<title>{{ t }}</title>
+<meta name="description" content="{{ d }}">
+<meta name="author" content="{{ config.extra.author }}">
+<link rel="canonical" href="{{ c | safe }}">
+<link rel="alternate" hreflang="de" href="{{ c | safe }}">
+<meta property="og:type" content="{% if page %}article{% else %}website{% endif %}">
+<meta property="og:site_name" content="{{ config.title }}">
+<meta property="og:locale" content="de_DE">
+<meta property="og:url" content="{{ c | safe }}">
+<meta property="og:title" content="{{ t }}">
+<meta property="og:description" content="{{ d }}">
+<meta property="og:image" content="{{ og | safe }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Der Fristenhorizont: wann die Eichfristen eines Bestands enden, je Bauart und Jahr">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="{{ config.extra.theme_light }}">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="{{ config.extra.theme_dark }}">
+<link rel="icon" href="{{ get_url(path='favicon.svg') | safe }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ get_url(path='style.css', cachebust=true) | safe }}">
+{%- block structured %}{% endblock %}
+{%- if page and current_path is starting_with(pat="/docs") %}
+{%- set home = config.base_url ~ "/" %}
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "TechArticle", "headline": {{ page.title | json_encode() | safe }},
+      "description": {{ d | json_encode() | safe }}, "inLanguage": "de",
+      "url": {{ c | json_encode() | safe }}, "image": {{ og | json_encode() | safe }},
+      "author": { "@type": "Person", "name": {{ config.extra.author | json_encode() | safe }} },
+      "isPartOf": { "@type": "WebSite", "name": {{ config.title | json_encode() | safe }}, "url": {{ config.base_url | json_encode() | safe }} } },
+    { "@type": "BreadcrumbList", "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "Start", "item": {{ home | json_encode() | safe }} },
+      { "@type": "ListItem", "position": 2, "name": "Dokumentation", "item": {{ get_url(path='@/docs/_index.md') | json_encode() | safe }} },
+      { "@type": "ListItem", "position": 3, "name": {{ page.title | json_encode() | safe }}, "item": {{ c | json_encode() | safe }} } ] }
+  ]
+}</script>
+{%- endif %}
+{% block scripts %}{% endblock %}
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt</a>
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="{{ get_url(path='@/_index.md') | safe }}">
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="5.5" cy="8" r="1"/><circle cx="18.5" cy="8" r="1"/><circle cx="5.5" cy="16" r="1"/><circle cx="18.5" cy="16" r="1"/></svg>
+      <span>{{ config.title }}</span>
+    </a>
+    {%- set here = current_path | default(value="") %}
+    <nav aria-label="Hauptnavigation">
+      <a href="{{ get_url(path='@/rechner.md') | safe }}"{% if here is starting_with(pat="/rechner") %} aria-current="page"{% endif %}>Rechner</a>
+      <a href="{{ get_url(path='@/docs/register.md') | safe }}"{% if here is starting_with(pat="/docs/register") %} aria-current="page"{% endif %}>Register</a>
+      <a href="{{ get_url(path='@/docs/api.md') | safe }}"{% if here is starting_with(pat="/docs/api") %} aria-current="page"{% endif %}>API</a>
+      <a href="{{ get_url(path='@/docs/_index.md') | safe }}"{% if here is starting_with(pat="/docs") and not here is starting_with(pat="/docs/register") and not here is starting_with(pat="/docs/api") %} aria-current="page"{% endif %}>Dokumentation</a>
+      <a href="{{ config.extra.repository }}">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main">{% block content %}{% endblock %}</main>
+<footer class="site-foot">
+  <div class="wrap foot-grid">
+    <p><strong>{{ config.title }}</strong> · {{ config.extra.tagline }}<br>{{ config.extra.license }} · Rechnet nach MessEG, MessEV und GM-VA SPV. <strong>Die Entscheidung trifft die Eichbehörde.</strong></p>
+    <nav aria-label="Fußzeile">
+      <a href="{{ get_url(path='@/docs/einstieg.md') | safe }}">Einstieg</a>
+      <a href="{{ get_url(path='@/docs/herleitung.md') | safe }}">Herleitung</a>
+      <a href="{{ get_url(path='@/docs/betrieb.md') | safe }}">Betrieb</a>
+      <a href="{{ get_url(path='llms.txt') | safe }}">llms.txt</a>
+      <a href="{{ config.extra.repository }}">Quelltext</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,57 @@
+name: Site
+
+# https://hupe1980.github.io/nameplate/: the landing page, the calculator, the documentation
+# and the event schemas at the URL their `dataschema` names.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "crates/nameplate-core/**"
+      - "tools/nameplate-wasm/**"
+      - "scripts/site-check.mjs"
+      - ".github/workflows/site.yml"
+  workflow_dispatch:
+
+# Only the deploy job can write to Pages; the build gets a read token.
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The calculator runs the rule as WebAssembly in the browser.
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo build --locked -p nameplate-wasm --profile wasm --target wasm32-unknown-unknown
+      - run: mkdir -p site/static/rechner && cp target/wasm32-unknown-unknown/wasm/nameplate_wasm.wasm site/static/rechner/nameplate.wasm
+      - run: |
+          curl -sSfL https://github.com/getzola/zola/releases/download/v0.23.6/zola-v0.23.6-x86_64-unknown-linux-gnu.tar.gz | tar xz -C /usr/local/bin zola
+          (cd site && zola check && zola build)
+      - run: node scripts/site-check.mjs site/public
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/public
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

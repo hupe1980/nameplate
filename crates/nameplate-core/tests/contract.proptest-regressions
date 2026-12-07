@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 72e75dad3f10de240a931dae9958cd1391cc058942ca5fa026d305279f57af39 # shrinks to row = Kaltwasserzaehler, year = 1900, m = 1, d = 1, g = 0, t = 1900, n = 0

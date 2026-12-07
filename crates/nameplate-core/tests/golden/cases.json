@@ -1,0 +1,1242 @@
+[
+ {
+  "id": "W1",
+  "source": "worked 1",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.3",
+   "start": {
+    "marking": "M19"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2027-12-31",
+   "/derivation/value": "2027-12-31"
+  }
+ },
+ {
+  "id": "W2a",
+  "source": "worked 2",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.1",
+   "start": {
+    "verified": "2010-03-15"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2026-12-31"
+  }
+ },
+ {
+  "id": "W2b",
+  "source": "worked 2",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.2",
+   "start": {
+    "verified": "2010-03-15"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2022-12-31"
+  }
+ },
+ {
+  "id": "W3",
+  "source": "worked 3",
+  "request": {
+   "op": "eichfrist",
+   "row": "5.5.1",
+   "start": {
+    "reverified": {
+     "on": "2024-05-10",
+     "previous_last_day": "2023-12-31"
+    }
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2029-12-31"
+  }
+ },
+ {
+  "id": "W3-base",
+  "source": "worked 3",
+  "request": {
+   "op": "eichfrist",
+   "row": "5.5.1",
+   "start": {
+    "marking": "M17"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2023-12-31"
+  }
+ },
+ {
+  "id": "W4a",
+  "source": "worked 4",
+  "request": {
+   "op": "eichfrist",
+   "row": "5.6.2",
+   "start": {
+    "reverified": {
+     "on": "2022-06-20",
+     "previous_last_day": "2020-12-31",
+     "unused_over_a_year": true
+    }
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2030-12-31"
+  }
+ },
+ {
+  "id": "W4b",
+  "source": "worked 4",
+  "request": {
+   "op": "eichfrist",
+   "row": "5.6.2",
+   "start": {
+    "reverified": {
+     "on": "2022-06-20",
+     "previous_last_day": "2020-12-31"
+    }
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2028-12-31"
+  }
+ },
+ {
+  "id": "W5",
+  "source": "worked 5",
+  "request": {
+   "op": "eichfrist",
+   "row": "5.5.1",
+   "start": {
+    "marking": "M20"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2026-12-31"
+  }
+ },
+ {
+  "id": "W6",
+  "source": "worked 6 (extension)",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.3",
+   "start": {
+    "marking": "M18"
+   },
+   "extension": {
+    "tests_began": 2026,
+    "years": 2
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2028-12-31",
+   "/derivation/value": "2028-12-31"
+  }
+ },
+ {
+  "id": "W7",
+  "source": "worked 7 (early end)",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.3",
+   "start": {
+    "marking": "M19"
+   },
+   "early_end": {
+    "on": "2025-03-03",
+    "ground": 4
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2027-12-31",
+   "/eichfrist/ended_early_on": "2025-03-03",
+   "/eichfrist/usable_through": "2025-03-02",
+   "/derivation/value": "2025-03-03"
+  }
+ },
+ {
+  "id": "US1-8a",
+  "source": "acceptance 1.8",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.8",
+   "start": {
+    "marking": "M22"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": null,
+   "/eichfrist/period": "nicht befristet",
+   "/derivation/value": null
+  }
+ },
+ {
+  "id": "US1-8b",
+  "source": "acceptance 1.8",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.6",
+   "start": {
+    "verified": "2001-01-01"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": null
+  }
+ },
+ {
+  "id": "MARK-DE",
+  "source": "marking forms",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.3",
+   "start": {
+    "marking": "DE-M18"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2026-12-31"
+  }
+ },
+ {
+  "id": "MARK-2",
+  "source": "marking forms",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.1",
+   "start": {
+    "marking": "93"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2009-12-31",
+   "/derivation/steps/1/inference": true
+  }
+ },
+ {
+  "id": "MARK-4",
+  "source": "marking forms",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.3",
+   "start": {
+    "marking": "2018"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2026-12-31"
+  }
+ },
+ {
+  "id": "APP-OPEN",
+  "source": "§ 38 open",
+  "request": {
+   "op": "eichfrist",
+   "row": "7.1",
+   "start": {
+    "marking": "M20"
+   },
+   "application": {
+    "applied": "2026-10-22"
+   }
+  },
+  "expect": {
+   "/eichfrist/timely_application": true,
+   "/eichfrist/usable_through": null
+  }
+ },
+ {
+  "id": "APP-CHECK",
+  "source": "§ 38 checked",
+  "request": {
+   "op": "eichfrist",
+   "row": "7.1",
+   "start": {
+    "marking": "M20"
+   },
+   "application": {
+    "applied": "2026-10-22",
+    "checked": "2027-02-15"
+   }
+  },
+  "expect": {
+   "/eichfrist/usable_through": "2027-02-14"
+  }
+ },
+ {
+  "id": "IND-01",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "5.5.1",
+   "start": {
+    "marking": "2020"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2026-12-31"
+  }
+ },
+ {
+  "id": "IND-02",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "5.5.2",
+   "start": {
+    "verified": "2019-12-31"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2025-12-31"
+  }
+ },
+ {
+  "id": "IND-03",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "5.6.1",
+   "start": {
+    "placed_on_market": "2021-01-01"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2026-12-31",
+   "/derivation/steps/0/inference": true
+  }
+ },
+ {
+  "id": "IND-04",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "5.6.2",
+   "start": {
+    "marking": "2017"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2025-12-31"
+  }
+ },
+ {
+  "id": "IND-05",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "5.6.3",
+   "start": {
+    "verified": "2014-06-15"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2026-12-31"
+  }
+ },
+ {
+  "id": "IND-06",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "5.6.4",
+   "start": {
+    "placed_on_market": "2010-03-03"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2026-12-31"
+  }
+ },
+ {
+  "id": "IND-07",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "5.6.9",
+   "start": {
+    "verified": "2024-02-29"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2029-12-31"
+  }
+ },
+ {
+  "id": "IND-08",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.1",
+   "start": {
+    "marking": "2010"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2026-12-31"
+  }
+ },
+ {
+  "id": "IND-09",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.2",
+   "start": {
+    "reverified": {
+     "on": "2026-11-05",
+     "previous_last_day": "2026-12-31"
+    }
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2038-12-31"
+  }
+ },
+ {
+  "id": "IND-10",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.3",
+   "start": {
+    "reverified": {
+     "on": "2025-03-15",
+     "previous_last_day": "2024-12-31"
+    }
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2032-12-31"
+  }
+ },
+ {
+  "id": "IND-11",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.7",
+   "start": {
+    "reverified": {
+     "on": "2025-04-10",
+     "previous_last_day": "2022-12-31",
+     "unused_over_a_year": true
+    }
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2033-12-31"
+  }
+ },
+ {
+  "id": "IND-11b",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.7",
+   "start": {
+    "reverified": {
+     "on": "2025-04-10",
+     "previous_last_day": "2022-12-31"
+    }
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2030-12-31"
+  }
+ },
+ {
+  "id": "IND-12",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "7.1",
+   "start": {
+    "marking": "2021"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2027-12-31"
+  }
+ },
+ {
+  "id": "IND-13",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "10.1",
+   "start": {
+    "verified": "2025-02-15"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2026-12-31"
+  }
+ },
+ {
+  "id": "IND-14",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.8",
+   "start": {
+    "marking": "2022"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": null
+  }
+ },
+ {
+  "id": "IND-15",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "period": {
+    "months": 6,
+    "basis": "PTB-Bauartzulassung (Beispiel)"
+   },
+   "start": {
+    "verified": "2025-02-15"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2025-08-31"
+  }
+ },
+ {
+  "id": "IND-16",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "period": {
+    "months": 12,
+    "basis": "PTB-Bauartzulassung (Beispiel)"
+   },
+   "start": {
+    "verified": "2025-02-15"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2026-12-31"
+  }
+ },
+ {
+  "id": "IND-17",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "period": {
+    "months": 6,
+    "basis": "PTB-Bauartzulassung (Beispiel)"
+   },
+   "start": {
+    "marking": "2025"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2026-06-30"
+  }
+ },
+ {
+  "id": "IND-18",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "5.5.1",
+   "start": {
+    "verified": "2022-05-10"
+   },
+   "early_end": {
+    "on": "2026-07-14",
+    "ground": 2
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2028-12-31",
+   "/eichfrist/ended_early_on": "2026-07-14",
+   "/derivation/value": "2026-07-14"
+  }
+ },
+ {
+  "id": "IND-19",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "7.1",
+   "start": {
+    "marking": "2020"
+   },
+   "application": {
+    "applied": "2026-10-22"
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2026-12-31",
+   "/eichfrist/timely_application": true
+  }
+ },
+ {
+  "id": "IND-20",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "7.1",
+   "start": {
+    "marking": "2020"
+   },
+   "application": {
+    "applied": "2026-10-23"
+   }
+  },
+  "expect": {
+   "/eichfrist/timely_application": false,
+   "/eichfrist/usable_through": "2026-12-31"
+  }
+ },
+ {
+  "id": "IND-37",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.3",
+   "start": {
+    "marking": "2018"
+   },
+   "extension": {
+    "tests_began": 2026,
+    "years": 2
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2028-12-31"
+  }
+ },
+ {
+  "id": "IND-38",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "5.6.2",
+   "start": {
+    "marking": "2016"
+   },
+   "extension": {
+    "tests_began": 2024,
+    "years": 4
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2028-12-31"
+  }
+ },
+ {
+  "id": "IND-39",
+  "source": "independent",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.1",
+   "start": {
+    "marking": "2010"
+   },
+   "extension": {
+    "tests_began": 2025,
+    "years": 5
+   }
+  },
+  "expect": {
+   "/eichfrist/last_day": "2030-12-31"
+  }
+ },
+ {
+  "id": "IND-21",
+  "source": "independent (plan A)",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.1",
+   "years": [
+    2016
+   ],
+   "period_years": 8,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 25
+  },
+  "expect": {
+   "/stichprobe/plan": null,
+   "/stichprobe/verdict": "not-sampleable"
+  }
+ },
+ {
+  "id": "IND-22",
+  "source": "independent (plan A)",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.1",
+   "years": [
+    2016
+   ],
+   "period_years": 8,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 90
+  },
+  "expect": {
+   "/stichprobe/plan/row": 1,
+   "/stichprobe/plan/stages/0/n": 24,
+   "/stichprobe/plan/stages/0/ac": 0,
+   "/stichprobe/plan/stages/0/re": 1,
+   "/stichprobe/plan/replacements": 5,
+   "/stichprobe/plan/replacements_a_f": 3
+  }
+ },
+ {
+  "id": "IND-23",
+  "source": "independent (plan A)",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.1",
+   "years": [
+    2016
+   ],
+   "period_years": 8,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 91
+  },
+  "expect": {
+   "/stichprobe/plan/row": 2,
+   "/stichprobe/plan/stages/0/n": 26,
+   "/stichprobe/plan/stages/0/ac": 0,
+   "/stichprobe/plan/stages/0/re": 1,
+   "/stichprobe/plan/replacements": 6,
+   "/stichprobe/plan/replacements_a_f": 3
+  }
+ },
+ {
+  "id": "IND-24",
+  "source": "independent (plan A)",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.1",
+   "years": [
+    2016
+   ],
+   "period_years": 8,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 1200
+  },
+  "expect": {
+   "/stichprobe/plan/row": 5,
+   "/stichprobe/plan/stages/0/n": 50,
+   "/stichprobe/plan/stages/0/ac": 1,
+   "/stichprobe/plan/stages/0/re": 2,
+   "/stichprobe/plan/replacements": 10,
+   "/stichprobe/plan/replacements_a_f": 3
+  }
+ },
+ {
+  "id": "IND-25",
+  "source": "independent (plan A)",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.1",
+   "years": [
+    2016
+   ],
+   "period_years": 8,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 1201
+  },
+  "expect": {
+   "/stichprobe/plan/row": 6,
+   "/stichprobe/plan/stages/0/n": 80,
+   "/stichprobe/plan/stages/0/ac": 3,
+   "/stichprobe/plan/stages/0/re": 4,
+   "/stichprobe/plan/replacements": 16,
+   "/stichprobe/plan/replacements_a_f": 5
+  }
+ },
+ {
+  "id": "IND-26",
+  "source": "independent (plan A)",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.1",
+   "years": [
+    2016
+   ],
+   "period_years": 8,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 150000
+  },
+  "expect": {
+   "/stichprobe/plan/row": 9,
+   "/stichprobe/plan/stages/0/n": 315,
+   "/stichprobe/plan/stages/0/ac": 18,
+   "/stichprobe/plan/stages/0/re": 19,
+   "/stichprobe/plan/replacements": 63,
+   "/stichprobe/plan/replacements_a_f": 19
+  }
+ },
+ {
+  "id": "IND-27",
+  "source": "independent (plan A2)",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.1",
+   "years": [
+    2016
+   ],
+   "period_years": 8,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 2445,
+   "plan": "A2"
+  },
+  "expect": {
+   "/stichprobe/plan/row": 2,
+   "/stichprobe/plan/stages/0/n": 50,
+   "/stichprobe/plan/stages/0/ac": 1,
+   "/stichprobe/plan/stages/0/re": 4,
+   "/stichprobe/plan/stages/1/cumulative": 100,
+   "/stichprobe/plan/stages/1/ac": 4,
+   "/stichprobe/plan/stages/1/re": 5,
+   "/stichprobe/plan/second_stage_if": "2–3",
+   "/stichprobe/plan/replacements": 10
+  }
+ },
+ {
+  "id": "IND-28",
+  "source": "independent (plan A2)",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.1",
+   "years": [
+    2016
+   ],
+   "period_years": 8,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 500,
+   "plan": "A2"
+  },
+  "expect": {
+   "/stichprobe/plan/row": 1,
+   "/stichprobe/plan/stages/0/n": 32,
+   "/stichprobe/plan/stages/1/cumulative": 64,
+   "/stichprobe/plan/stages/1/ac": 1,
+   "/stichprobe/plan/replacements": 6,
+   "/stichprobe/plan/replacements_a_f": 2
+  }
+ },
+ {
+  "id": "GMVA-a",
+  "source": "GM-VA SPV Anhang 3 example a",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.2",
+   "years": [
+    2020
+   ],
+   "period_years": 8,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 2445,
+   "prior_extension_years": 4,
+   "plan": "B",
+   "last_day": "2030-12-31"
+  },
+  "expect": {
+   "/stichprobe/plan/lq": "3.64",
+   "/stichprobe/plan/stages/0/n": 125,
+   "/stichprobe/plan/stages/0/ac": 1,
+   "/stichprobe/plan/replacements": 25,
+   "/stichprobe/plan/replacements_a_f": 8,
+   "/stichprobe/plan/p_percent": "3.93"
+  }
+ },
+ {
+  "id": "GMVA-b",
+  "source": "GM-VA SPV Anhang 3 example b",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.3",
+   "years": [
+    2020
+   ],
+   "period_years": 8,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 2445,
+   "prior_extension_years": 0,
+   "plan": "B",
+   "extension": "half"
+  },
+  "expect": {
+   "/stichprobe/plan/lq": "2.7",
+   "/stichprobe/plan/stages/0/n": 141,
+   "/stichprobe/plan/stages/0/ac": 1,
+   "/stichprobe/plan/replacements": 29,
+   "/stichprobe/plan/replacements_a_f": 9,
+   "/stichprobe/plan/p_percent": "2.92"
+  }
+ },
+ {
+  "id": "IND-29",
+  "source": "independent (plan B)",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.2",
+   "years": [
+    2020
+   ],
+   "period_years": 8,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 2445,
+   "prior_extension_years": 0,
+   "plan": "B"
+  },
+  "expect": {
+   "/stichprobe/plan/lq": "3.15",
+   "/stichprobe/plan/stages/0/n": 125,
+   "/stichprobe/plan/stages/0/ac": 1,
+   "/stichprobe/plan/replacements": 25,
+   "/stichprobe/plan/replacements_a_f": 8,
+   "/stichprobe/plan/p_percent": "3.50"
+  }
+ },
+ {
+  "id": "IND-30",
+  "source": "independent (plan B)",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.2",
+   "years": [
+    2020
+   ],
+   "period_years": 6,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 800,
+   "prior_extension_years": 0,
+   "plan": "B"
+  },
+  "expect": {
+   "/stichprobe/plan/lq": "2.7",
+   "/stichprobe/plan/stages/0/n": 95,
+   "/stichprobe/plan/stages/0/ac": 0,
+   "/stichprobe/plan/replacements": 19,
+   "/stichprobe/plan/replacements_a_f": 6,
+   "/stichprobe/plan/p_percent": "3.13"
+  }
+ },
+ {
+  "id": "IND-32",
+  "source": "independent (plan B)",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.2",
+   "years": [
+    2020
+   ],
+   "period_years": 5,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 60,
+   "prior_extension_years": 0,
+   "plan": "B"
+  },
+  "expect": {
+   "/stichprobe/plan/lq": "2.7",
+   "/stichprobe/plan/stages/0/n": 47,
+   "/stichprobe/plan/stages/0/ac": 0,
+   "/stichprobe/plan/replacements": 10,
+   "/stichprobe/plan/replacements_a_f": 3
+  }
+ },
+ {
+  "id": "IND-34",
+  "source": "independent (plan B)",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.2",
+   "years": [
+    2020
+   ],
+   "period_years": 8,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 150000,
+   "prior_extension_years": 2,
+   "plan": "B",
+   "last_day": "2030-12-31"
+  },
+  "expect": {
+   "/stichprobe/plan/lq": "3.64",
+   "/stichprobe/plan/stages/0/n": 500,
+   "/stichprobe/plan/stages/0/ac": 13,
+   "/stichprobe/plan/replacements": 100,
+   "/stichprobe/plan/replacements_a_f": 30,
+   "/stichprobe/plan/p_percent": "3.75"
+  }
+ },
+ {
+  "id": "IND-33",
+  "source": "independent (plan B)",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.3",
+   "years": [
+    2020
+   ],
+   "period_years": 8,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 3201,
+   "prior_extension_years": 0,
+   "plan": "B",
+   "extension": "full"
+  },
+  "expect": {
+   "/stichprobe/plan/lq": "2",
+   "/stichprobe/plan/stages/0/n": 200,
+   "/stichprobe/plan/stages/0/ac": 1,
+   "/stichprobe/plan/replacements": 40,
+   "/stichprobe/plan/replacements_a_f": 12,
+   "/stichprobe/plan/p_percent": "2.19"
+  }
+ },
+ {
+  "id": "IND-35",
+  "source": "independent (plan B none)",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.2",
+   "years": [
+    2020
+   ],
+   "period_years": 2,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 1000,
+   "plan": "B"
+  },
+  "expect": {
+   "/stichprobe/plan": null,
+   "/stichprobe/verdict": "not-sampleable"
+  }
+ },
+ {
+  "id": "IND-36",
+  "source": "independent",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.1",
+   "years": [
+    2016
+   ],
+   "period_years": 8,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 50
+  },
+  "expect": {
+   "/stichprobe/plan": null,
+   "/stichprobe/verdict": "not-sampleable"
+  }
+ },
+ {
+  "id": "US3-2",
+  "source": "acceptance 3.2",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.1",
+   "years": [
+    2016
+   ],
+   "period_years": 8,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 1000
+  },
+  "expect": {
+   "/stichprobe/plan/row": 5,
+   "/stichprobe/plan/stages/0/n": 50,
+   "/stichprobe/plan/stages/0/ac": 1,
+   "/stichprobe/plan/stages/0/re": 2
+  }
+ },
+ {
+  "id": "US3-4",
+  "source": "acceptance 3.4",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-electronic",
+   "category": "4.2",
+   "years": [
+    2019,
+    2020
+   ],
+   "period_years": 8,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "size": 2000
+  },
+  "expect": {
+   "/stichprobe/spread/ok": false,
+   "/stichprobe/spread/outside": [
+    2020
+   ],
+   "/stichprobe/verdict": "not-sampleable"
+  }
+ },
+ {
+  "id": "US3-5",
+  "source": "acceptance 3.5 (EXPERIENCE §3.3)",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-induction",
+   "category": "4.1",
+   "size": 4812,
+   "years": [
+    2011
+   ],
+   "period_years": 16,
+   "capacity_per_day": 60,
+   "state": "NW"
+  },
+  "expect": {
+   "/stichprobe/last_day": "2027-12-31",
+   "/stichprobe/replacement_days": 81,
+   "/stichprobe/window_opens": "2026-01-01",
+   "/stichprobe/verdict": "savable",
+   "/stichprobe/best_window/from": "2027-01-01",
+   "/stichprobe/by_start_year/0/extended_to": "2031-12-31",
+   "/stichprobe/by_start_year/1/extended_to": "2032-12-31"
+  }
+ },
+ {
+  "id": "US3-6",
+  "source": "acceptance 3.6",
+  "request": {
+   "op": "stichprobe",
+   "device": "electricity-induction",
+   "category": "4.1",
+   "size": 4812,
+   "years": [
+    2011
+   ],
+   "period_years": 16,
+   "capacity_per_day": 60,
+   "state": "NW",
+   "as_of": "2027-06-01"
+  },
+  "expect": {
+   "/stichprobe/verdict": "too-late"
+  }
+ },
+ {
+  "id": "US3-6b",
+  "source": "acceptance 3.6",
+  "request": {
+   "op": "stichprobe",
+   "device": "gas",
+   "category": "4.1",
+   "size": 20000,
+   "years": [
+    2016
+   ],
+   "period_years": 8,
+   "capacity_per_day": 10,
+   "state": "BY"
+  },
+  "expect": {
+   "/stichprobe/verdict": "not-savable"
+  }
+ },
+ {
+  "id": "IND-40",
+  "source": "independent",
+  "request": {
+   "op": "losnummer",
+   "value": "G24 00123 18-01"
+  },
+  "expect": {
+   "/losnummer/device": "G",
+   "/losnummer/first_year": 2024,
+   "/losnummer/merged": false,
+   "/losnummer/number": 123,
+   "/losnummer/year": 2018,
+   "/losnummer/round": 1
+  }
+ },
+ {
+  "id": "IND-41",
+  "source": "independent",
+  "request": {
+   "op": "losnummer",
+   "value": "W25 Z0042 19-02"
+  },
+  "expect": {
+   "/losnummer/merged": true,
+   "/losnummer/number": 42,
+   "/losnummer/year": 2019,
+   "/losnummer/round": 2
+  }
+ },
+ {
+  "id": "ANH7",
+  "source": "GM-VA SPV Anhang 7",
+  "request": {
+   "op": "losnummer",
+   "value": "E19 00057 03-01"
+  },
+  "expect": {
+   "/losnummer/first_year": 2019,
+   "/losnummer/year": 2003,
+   "/losnummer/number": 57
+  }
+ },
+ {
+  "id": "ANL7",
+  "source": "anlage7",
+  "request": {
+   "op": "anlage7"
+  },
+  "expect": {
+   "/anlage7/20/row": "6.3",
+   "/anlage7/20/period": "8 Jahre"
+  }
+ }
+]

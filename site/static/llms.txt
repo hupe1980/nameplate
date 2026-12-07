@@ -1,0 +1,28 @@
+# nameplate
+
+> nameplate computes the Eichfrist (legal verification period) of utility meters in Germany (electricity, gas, water, heat) under MessEV § 34 and Anlage 7, and the sampling plan of a lot under GM-VA SPV. Every date names the provision that produces it and quotes it verbatim. It runs as a calculator in the browser (WebAssembly), a command line, a Rust library, and a self-hosted register (`nameplated`, PostgreSQL 18) with a web desk, a REST API, CloudEvents/Standard Webhooks and a read-only MCP server. Open source, MIT OR Apache-2.0. The site is in German; code and wire format are English. nameplate computes; the Eichbehörde decides.
+
+Key facts:
+
+- Electronic electricity meter: 8 years (Anlage 7 Nr. 6.3); Ferraris meter: 16 years (Nr. 6.1); cold and warm water meters: 6 years (Nr. 5.5.1, 5.5.2); heat meters: 6 years (Nr. 7.1); smart meter gateways: no period (Nr. 6.8).
+- Periods of a year or more end at the end of the calendar year in which they end arithmetically (MessEV § 34 Abs. 2 S. 1). A meter marked "M19" is presumed placed on the market in 2019 (§ 34 Abs. 2 S. 2), so an 8-year meter marked M19 may be used until 31.12.2027.
+- The register keeps facts on two time axes: the Stichtag (when it was true) and the Kenntnisstand (when the register learnt it). Facts are never changed; corrections cite the fact they correct.
+
+## Docs
+
+- [Einstieg](https://hupe1980.github.io/nameplate/docs/einstieg/): run the register with 48,000 synthetic meters in five minutes
+- [Register](https://hupe1980.github.io/nameplate/docs/register/): facts, identity, two time axes, corrections, the Frist of a device
+- [Herleitung](https://hupe1980.github.io/nameplate/docs/herleitung/): how an Eichfrist is derived, step by step, and where nameplate interprets
+- [Stichprobe](https://hupe1980.github.io/nameplate/docs/stichprobe/): the GM-VA SPV sampling procedure, plan and latest safe test start
+- [API](https://hupe1980.github.io/nameplate/docs/api/): REST API, OpenAPI 3.1, RFC 9457 problems, writing facts
+- [Ereignisse und Webhooks](https://hupe1980.github.io/nameplate/docs/ereignisse/): CloudEvents feed and Standard Webhooks
+- [MCP](https://hupe1980.github.io/nameplate/docs/mcp/): read-only tools for AI assistants
+- [Vertrag nameplate.rule/1](https://hupe1980.github.io/nameplate/docs/vertrag/): the JSON contract shared by browser, CLI and Rust
+- [Betrieb](https://hupe1980.github.io/nameplate/docs/betrieb/): settings, PostgreSQL roles, probes, logs, security
+
+## Optional
+
+- [Rechner](https://hupe1980.github.io/nameplate/rechner/): the calculator in the browser
+- [Kommandozeile](https://hupe1980.github.io/nameplate/docs/kommandozeile/): every command of `nameplate` and `nameplated`
+- [Grenzen](https://hupe1980.github.io/nameplate/docs/grenzen/): what nameplate deliberately does not do
+- [Source](https://github.com/hupe1980/nameplate)

@@ -6,14 +6,17 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "The installed base of a utility: which device is installed where, its Eichfrist and due dates, lots, replacement plans and work requests"
-documentation = "https://docs.rs/nameplate"
+homepage.workspace = true
+description = "The Eichfrist with its Herleitung and the Stichprobe plan for a lot, on the command line"
 readme = "../../README.md"
-keywords = ["utility", "metering", "asset-management", "energy", "maintenance"]
-categories = ["science", "data-structures", "no-std"]
+keywords = ["eichfrist", "metering", "asset-management", "utility", "cli"]
+categories = ["command-line-utilities"]
 include = ["/src", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
 
 [dependencies]
+nameplate-core = { workspace = true }
+clap = { workspace = true }
+serde_json = { workspace = true }
 
 [lints]
 workspace = true

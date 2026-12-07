@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hupe1980.github.io/nameplate/schemas/events/v1/de.nameplate.frist.changed.json",
+  "title": "de.nameplate.frist.changed",
+  "description": "The data of a de.nameplate.frist.changed event: a device's due day, last day or status changed, after a fact or an applied re-derivation.",
+  "type": "object",
+  "properties": {
+    "device": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The device."
+    },
+    "number": {
+      "type": "string",
+      "description": "Its device number (the operator's)."
+    },
+    "on": {
+      "type": "string",
+      "format": "date",
+      "description": "The day both statuses are as of: the day of the change in Europe/Berlin."
+    },
+    "before": {
+      "description": "The Frist before; null when the device had none derived yet.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/frist"
+        }
+      ]
+    },
+    "after": {
+      "description": "The Frist after; null when the device left the books (its receipt was retracted).",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/frist"
+        }
+      ]
+    },
+    "rule_version": {
+      "type": "object",
+      "description": "The rule version `after` was derived under.",
+      "properties": {
+        "nameplate": {
+          "type": "string",
+          "description": "The nameplate release."
+        },
+        "metering": {
+          "type": "string",
+          "description": "The metering release."
+        },
+        "MessEG": {
+          "type": "string",
+          "description": "MessEG as last amended."
+        },
+        "MessEV": {
+          "type": "string",
+          "description": "MessEV as last amended."
+        },
+        "GM-VA SPV": {
+          "type": "string",
+          "description": "GM-VA SPV as of."
+        }
+      },
+      "required": [
+        "nameplate",
+        "metering",
+        "MessEG",
+        "MessEV",
+        "GM-VA SPV"
+      ],
+      "additionalProperties": false
+    },
+    "cause": {
+      "description": "What changed it.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "fact"
+            },
+            "fact": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The fact; its own fact.recorded event comes first."
+            }
+          },
+          "required": [
+            "kind",
+            "fact"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "rederive"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "required": [
+    "device",
+    "number",
+    "on",
+    "before",
+    "after",
+    "rule_version",
+    "cause"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "frist": {
+      "type": "object",
+      "description": "A device's Frist as a planner reads it.",
+      "properties": {
+        "due": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "The day the device is due: the early end, else the last usable day, else the last day; null without a Frist."
+        },
+        "last_day": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "The last day of the Eichfrist; null without one."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "valid",
+            "expiring",
+            "expired",
+            "ended-early",
+            "no-frist"
+          ],
+          "description": "The state on the event's `on`."
+        }
+      },
+      "required": [
+        "due",
+        "last_day",
+        "status"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

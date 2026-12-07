@@ -50,8 +50,8 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: |
           version=${GITHUB_REF_NAME#v}
-          # The catalogue and the shell first, then the domain crate.
-          for crate in nameplate-events nameplate-service nameplate; do
+          # Dependencies first: the domain, the catalogue (which can use it), the shell, the command.
+          for crate in nameplate-core nameplate-events nameplate-service nameplate; do
             path=$(printf '%s' "$crate" | cut -c1-2)/$(printf '%s' "$crate" | cut -c3-4)/$crate
             published=$(curl -fsSL --retry 3 "https://index.crates.io/$path" |
               jq -sr --arg v "$version" '

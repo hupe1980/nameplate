@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+
+{% block structured %}
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "SoftwareApplication",
+      "name": {{ config.title | json_encode() | safe }},
+      "description": {{ section.description | json_encode() | safe }},
+      "url": {{ config.base_url | json_encode() | safe }},
+      "image": {{ get_url(path=config.extra.og_image) | json_encode() | safe }},
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Linux, macOS, Windows, Browser",
+      "inLanguage": "de",
+      "license": "https://spdx.org/licenses/MIT.html",
+      "softwareVersion": {{ config.extra.version | json_encode() | safe }},
+      "downloadUrl": "https://crates.io/crates/nameplate",
+      "author": { "@type": "Person", "name": {{ config.extra.author | json_encode() | safe }} },
+      "sameAs": [{{ config.extra.repository | json_encode() | safe }}, "https://crates.io/crates/nameplate"],
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+      "featureList": [
+        "Eichfrist nach MessEV § 34 und Anlage 7, mit Wortlaut jeder Vorschrift",
+        "Stichprobenplan nach GM-VA SPV mit spätestem sicheren Prüfbeginn",
+        "Register des Gerätebestands mit Stichtag und Kenntnisstand",
+        "REST-API, MCP-Server, Webhooks und CloudEvents"
+      ] },
+    { "@type": "FAQPage",
+      "mainEntity": [
+      {%- for f in section.extra.faq %}
+        { "@type": "Question", "name": {{ f.q | json_encode() | safe }},
+          "acceptedAnswer": { "@type": "Answer", "text": {{ f.a | json_encode() | safe }} } }{% if not loop.last %},{% endif %}
+      {%- endfor %}
+      ] }
+  ]
+}</script>
+{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow">Eichrecht, nachrechenbar</p>
+      <h1>Jede Eichfrist deines Bestands.<br>Mit Herleitung.</h1>
+      <p class="lede">nameplate rechnet die Eichfrist jedes Strom-, Gas-, Wasser- und Wärmezählers nach MessEV&nbsp;§&nbsp;34 und Anlage&nbsp;7. Jedes Datum nennt die Vorschrift, die es ergibt, und zitiert sie wörtlich: im Browser, im Register deines ganzen Bestands und über eine API für deine Systeme.</p>
+      <p class="actions">
+        <a class="button primary" href="{{ get_url(path='@/rechner.md') | safe }}">Eichfrist berechnen</a>
+        <a class="button" href="{{ get_url(path='@/docs/einstieg.md') | safe }}">Register starten</a>
+      </p>
+      <p class="hint">Open Source, MIT oder Apache-2.0. Der Rechner sendet nichts; das Register betreibst du selbst.</p>
+    </div>
+    <figure class="plate" aria-label="Beispiel: Typenschild eines elektronischen Zählers">
+      <span class="screw" aria-hidden="true"></span><span class="screw" aria-hidden="true"></span><span class="screw" aria-hidden="true"></span><span class="screw" aria-hidden="true"></span>
+      <p class="plate-kicker">Anlage 7 Nr. 6.3 · 8 Jahre</p>
+      <p class="plate-label">Elektronischer Elektrizitätszähler</p>
+      <p class="plate-mark">M19</p>
+      <p class="plate-key">Eichfrist bis</p>
+      <p class="plate-date">31.12.2027</p>
+      <figcaption>MessEV § 34 Abs. 2 S. 1: „… endet diese bei Eichfristen, die mindestens ein Jahr betragen, erst mit dem Ende des Jahres, in dem die Frist rechnerisch endet."</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="desk">
+  <div class="wrap">
+    <p class="eyebrow">Der Schreibtisch</p>
+    <h2 id="desk">Wann welche Zähler fällig werden, auf einen Blick</h2>
+    <p class="lede">Der Fristenhorizont zeigt die Wellen deines Bestands, je Bauart und Jahr. Ein Klick führt zur Liste, ein zweiter zum Gerät und seiner Herleitung.</p>
+    {{<shot name="horizon" alt="Fristenhorizont von Stadtwerke Musterstadt: 1.988 Geräte überfällig, die größte Welle 2027" eager={true} />}}
+  </div>
+</section>
+
+<section class="wrap features" aria-labelledby="features">
+  <h2 id="features" class="sr">Was nameplate kann</h2>
+  <div class="feature">
+    <div class="feature-text">
+      <p class="eyebrow">Herleitung</p>
+      <h3>Eine Frist, die niemand prüfen kann, ist eine Behauptung</h3>
+      <p>Zu jedem Gerät stehen die Schritte: die Zeile der Anlage 7, die Kennzeichnung auf dem Typenschild, der Fristbeginn, das Jahresende. Jeder Schritt nennt seinen Paragraphen und zitiert ihn wörtlich. Wo nameplate auslegt statt liest, steht <strong>Auslegung</strong> dabei.</p>
+      <p><a href="{{ get_url(path='@/docs/herleitung.md') | safe }}">Wie nameplate rechnet →</a></p>
+    </div>
+    {{<shot name="device" alt="Gerät E-0005308: Eichfrist abgelaufen am 31.12.2025, mit Typenschild, Einbauort und Herleitung" />}}
+  </div>
+  <div class="feature flip">
+    <div class="feature-text">
+      <p class="eyebrow">Zwei Zeitachsen</p>
+      <h3>Was galt, und was das Register damals wusste</h3>
+      <p>Jeder Fakt hat zwei Daten: wann er galt (<em>Stichtag</em>) und wann das Register ihn erfuhr (<em>Kenntnisstand</em>). Nichts wird überschrieben; eine Korrektur nennt den Fakt, den sie berichtigt, und das Original bleibt sichtbar. Zieh den Regler, und die Seite zeigt den Stand von damals.</p>
+      <p><a href="{{ get_url(path='@/docs/register.md') | safe }}">Das Register →</a></p>
+    </div>
+    {{<shot name="device-life" alt="Lebenslauf eines Geräts: eine Kennzeichnung M16, korrigiert zu M17, das Original durchgestrichen" />}}
+  </div>
+  <div class="feature">
+    <div class="feature-text">
+      <p class="eyebrow">Fälligkeitsliste</p>
+      <h3>Überfällig, dieses Jahr, nächstes Jahr</h3>
+      <p>Filter nach Jahr, Bauart und Zustand, sortiert nach dem letzten Tag der Eichfrist. Die Liste blättert bis zum letzten Gerät, und jede Zeile trägt ihren Grund.</p>
+      <p><a href="{{ get_url(path='@/docs/schreibtisch.md') | safe }}">Der Schreibtisch →</a></p>
+    </div>
+    {{<shot name="due" alt="Fälligkeitsliste, gefiltert auf überfällige Geräte" />}}
+  </div>
+  <div class="feature flip">
+    <div class="feature-text">
+      <p class="eyebrow">Suche</p>
+      <h3>⌘K findet jedes Gerät und jeden Platz</h3>
+      <p>Gerätenummer, Seriennummer, DIN-43863-5-Nummer, MeLo-ID oder die Kennung aus deinem ERP: ein Feld für alles. Der Schreibtisch lässt sich ganz mit der Tastatur bedienen und erfüllt WCAG 2.2 AA, hell wie dunkel.</p>
+    </div>
+    {{<shot name="palette" alt="Befehlspalette mit der Suche nach DE9999" />}}
+  </div>
+</section>
+
+<section class="band" aria-labelledby="api">
+  <div class="wrap api-grid">
+    <div>
+      <p class="eyebrow">Die Schnittstelle ist das Produkt</p>
+      <h2 id="api">Für deine Systeme und deine Assistenten</h2>
+      <ul class="ticks">
+        <li><strong>REST-API</strong> mit OpenAPI 3.1: Geräte, Plätze, Fälligkeit, Horizont, und Fakten schreiben. <a href="{{ get_url(path='@/docs/api.md') | safe }}">API</a></li>
+        <li><strong>Ereignisse</strong> als CloudEvents, abholbar als Feed oder zugestellt als Standard Webhooks mit Signatur. <a href="{{ get_url(path='@/docs/ereignisse.md') | safe }}">Ereignisse</a></li>
+        <li><strong>MCP</strong> für KI-Assistenten: lesen, mit derselben Herleitung, nie schreiben. <a href="{{ get_url(path='@/docs/mcp.md') | safe }}">MCP</a></li>
+        <li><strong>Ein Vertrag</strong> für die Regel: dieselben Bytes im Browser, auf der Kommandozeile und in Rust. <a href="{{ get_url(path='@/docs/vertrag.md') | safe }}">Vertrag</a></li>
+      </ul>
+    </div>
+<pre class="terminal" aria-label="Beispiel: ein Gerät über die API abfragen"><code><span class="prompt">$</span> curl -s localhost:8080/api/v1/devices/E-0005308 | jq .frist
+{
+  "status": "expired",
+  "last_day": "2025-12-31",
+  "period": "8 Jahre",
+  "row": "6.3",
+  "steps": [
+    { "text": "Elektronischer Elektrizitätszähler …",
+      "rule": "MessEV Anlage 7 Nr. 6.3",
+      "result": "8 Jahre" },
+    …
+  ]
+}</code></pre>
+  </div>
+</section>
+
+<section class="wrap ways" aria-labelledby="ways">
+  <h2 id="ways">Drei Wege, dieselbe Antwort</h2>
+  <ol class="cards three">
+    <li><a href="{{ get_url(path='@/rechner.md') | safe }}"><strong>Im Browser</strong><span>Eine Frist, ein Los, eine Losnummer. Das Rechenmodul läuft als WebAssembly auf deinem Gerät; nichts wird gesendet.</span></a></li>
+    <li><a href="{{ get_url(path='@/docs/einstieg.md') | safe }}"><strong>Im Register</strong><span>Dein ganzer Bestand als Fakten, in PostgreSQL. Der Schreibtisch, die API und MCP lesen dieselbe Herleitung.</span></a></li>
+    <li><a href="{{ get_url(path='@/docs/kommandozeile.md') | safe }}"><strong>Auf der Kommandozeile</strong><span><code>nameplate eichfrist 6.3 M19</code>, für Skripte und Stichproben, auch als Rust-Bibliothek.</span></a></li>
+  </ol>
+</section>
+
+<section class="wrap faq" aria-labelledby="faq">
+  <h2 id="faq">Häufige Fragen</h2>
+  {%- for f in section.extra.faq %}
+  <details>
+    <summary><h3>{{ f.q }}</h3></summary>
+    <p>{{ f.a }}</p>
+  </details>
+  {%- endfor %}
+</section>
+
+<section class="wrap closing">
+  <h2>Probier es mit Stadtwerke Musterstadt</h2>
+  <p class="lede">48.000 erfundene Zähler, mit Korrekturen, Tausch und Losen, in drei Befehlen.</p>
+<pre class="terminal"><code><span class="prompt">$</span> docker compose up -d
+<span class="prompt">$</span> nameplated schema &amp;&amp; nameplated seed
+<span class="prompt">$</span> nameplated serve        <span class="comment"># http://127.0.0.1:8080</span></code></pre>
+  <p class="actions"><a class="button primary" href="{{ get_url(path='@/docs/einstieg.md') | safe }}">Einstieg</a></p>
+</section>
+{% endblock %}

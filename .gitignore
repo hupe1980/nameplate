@@ -13,3 +13,7 @@
 
 # Bug reports and feature requests for upstream tools, collected while working: local only.
 /FEEDBACK_*.md
+
+# Built site and the module it serves (just wasm copies it in).
+/site/public/
+/site/static/rechner/

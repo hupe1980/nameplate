@@ -10,8 +10,20 @@ ignore = []
 
 [licenses]
 # Exactly what the graph needs; a new licence is added deliberately, never by wildcard.
-allow = ["MIT", "Apache-2.0"]
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Unicode-3.0",   # unicode-ident, under every derive macro
+    "BSD-3-Clause",  # matchit (MIT AND BSD-3-Clause), axum's router
+    "Zlib",          # foldhash, hashbrown's default hasher under sqlx and indexmap
+    "ISC",           # rustls-webpki, untrusted, aws-lc-rs/-sys: the webhook's TLS (reqwest, rustls only)
+]
 confidence-threshold = 0.93
+
+# The Mozilla root certificates the webhook's TLS trusts; scoped to the one crate.
+[[licenses.exceptions]]
+crate = "webpki-root-certs"
+allow = ["CDLA-Permissive-2.0"]
 
 [bans]
 multiple-versions = "warn"

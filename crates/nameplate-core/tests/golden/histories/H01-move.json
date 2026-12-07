@@ -1,0 +1,113 @@
+{
+ "id": "H01-move",
+ "about": "Einbau, Ausbau, Umzug an einem Tag; was war wann bekannt",
+ "steps": [
+  {
+   "id": "00000000-0000-7000-8000-0f0000000001",
+   "recorded_at": "2020-01-01T08:00:00Z",
+   "effective": "2020-01-01",
+   "source": "golden",
+   "kind": "bauart-recorded",
+   "bauart": "00000000-0000-7000-8000-0b0000000001",
+   "flag": "EMH",
+   "designation": "eHZ",
+   "row": "6.3"
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000002",
+   "recorded_at": "2024-01-10T08:00:00Z",
+   "effective": "2024-01-10",
+   "source": "golden",
+   "kind": "device-received",
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "bauart": "00000000-0000-7000-8000-0b0000000001",
+   "serial": "10000001",
+   "number": "Z-1",
+   "marking": "M23"
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000003",
+   "recorded_at": "2024-02-01T08:00:00Z",
+   "effective": "2024-02-01",
+   "source": "golden",
+   "kind": "installed",
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "place": {
+    "melo": "DE00056266802AO6G56M11SN51G21M24S"
+   },
+   "role": "meter"
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000004",
+   "recorded_at": "2024-06-01T08:00:00Z",
+   "effective": "2024-06-01",
+   "source": "golden",
+   "kind": "removed",
+   "device": "00000000-0000-7000-8000-0d0000000001"
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000005",
+   "recorded_at": "2024-06-01T08:01:00Z",
+   "effective": "2024-06-01",
+   "source": "golden",
+   "kind": "installed",
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "place": {
+    "site": "WS-7"
+   },
+   "role": "meter"
+  }
+ ],
+ "expect": [
+  {
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "on": "2024-01-31",
+   "lifecycle": "in-stock",
+   "place": null
+  },
+  {
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "on": "2024-03-01",
+   "lifecycle": "installed",
+   "place": "DE00056266802AO6G56M11SN51G21M24S",
+   "role": "meter"
+  },
+  {
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "on": "2024-06-01",
+   "lifecycle": "installed",
+   "place": "WS-7"
+  },
+  {
+   "place": "DE00056266802AO6G56M11SN51G21M24S",
+   "on": "2024-05-31",
+   "installed": {
+    "meter": "00000000-0000-7000-8000-0d0000000001"
+   }
+  },
+  {
+   "place": "DE00056266802AO6G56M11SN51G21M24S",
+   "on": "2024-06-01",
+   "installed": {}
+  },
+  {
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "on": "2024-07-01",
+   "known_at": "2024-03-01T00:00:00Z",
+   "place": "DE00056266802AO6G56M11SN51G21M24S"
+  },
+  {
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "on": "2024-01-15",
+   "known_at": "2024-01-09T00:00:00Z",
+   "lifecycle": null
+  },
+  {
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "on": "2024-07-01",
+   "last_day": "2031-12-31",
+   "due": "2031-12-31",
+   "status": "valid"
+  }
+ ]
+}

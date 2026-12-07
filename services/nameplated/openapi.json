@@ -1,0 +1,1586 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "nameplate register API",
+    "description": "The asset register for meters: devices, places and their Eichfrist, derived from recorded facts. Every read is for a Stichtag (`on`, default today in Berlin) and, if given, a Kenntnisstand (`known_at`, what the register knew then). Days are `YYYY-MM-DD`, instants RFC 3339. A refusal is RFC 9457 `application/problem+json` with a stable `code` and a German `detail`.\n\nWithout sign-in the server listens on loopback only. The same reads are MCP tools at `/mcp`.",
+    "license": {
+      "name": "MIT OR Apache-2.0",
+      "identifier": "MIT OR Apache-2.0"
+    },
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8080",
+      "description": "The default loopback address"
+    }
+  ],
+  "paths": {
+    "/api/v1/devices/{key}": {
+      "get": {
+        "tags": [
+          "register"
+        ],
+        "summary": "One device on the Stichtag as known at the Kenntnisstand: identity, Bauart, where it\nis installed, its Eichfrist with the Herleitung, and its history.",
+        "operationId": "getDevice",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Any identity of the device: its id, device number, `FLAG:serial`, DIN 43863-5\nnumber, or `owner/kind/id`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Z-1"
+          },
+          {
+            "name": "on",
+            "in": "query",
+            "description": "The Stichtag, the day the answer is for (`YYYY-MM-DD`; default: today in Berlin).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-11-02"
+          },
+          {
+            "name": "known_at",
+            "in": "query",
+            "description": "The Kenntnisstand, what the register knew then: RFC 3339, a Berlin wall-clock\ntime (`2025-06-30T12:00`), or a day (its end in Berlin). Default: now.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2025-06-30T12:00:00+02:00"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A date is malformed (`date-invalid`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No device has this key (`device-unknown`), or none was recorded yet at the Kenntnisstand (`device-unknown-then`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/due": {
+      "get": {
+        "tags": [
+          "register"
+        ],
+        "summary": "The devices that fall due, by due day, a page at a time.",
+        "description": "The twelve months from the Stichtag, a year, or what is overdue; installed devices\nunless `stock`. Page with `cursor` = the previous page's `next_cursor`.",
+        "operationId": "listDue",
+        "parameters": [
+          {
+            "name": "on",
+            "in": "query",
+            "description": "The Stichtag (`YYYY-MM-DD`; default: today in Berlin).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-11-02"
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "description": "Due in this year (from the Stichtag on). Without `year` and `overdue`: the twelve\nmonths from the Stichtag.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "example": 2027
+          },
+          {
+            "name": "overdue",
+            "in": "query",
+            "description": "Only what is overdue on the Stichtag (`year` is then ignored).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": false
+          },
+          {
+            "name": "bauart",
+            "in": "query",
+            "description": "Only devices of this Bauart.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "00000000-0000-7000-8000-00000000000b"
+          },
+          {
+            "name": "stock",
+            "in": "query",
+            "description": "Also devices in stock, not only installed ones.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "example": false
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next_cursor` of the previous page; absent for the first.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "At most this many lines (1–200, default 50).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 200,
+              "minimum": 1
+            },
+            "example": 50
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the due list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A date or the cursor is malformed (`date-invalid`, `cursor-invalid`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "operationId": "listEvents",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next_cursor` of the previous page; absent from the first event on.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "At most this many (1–500, default 100).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The events after the cursor, as CloudEvents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The cursor is malformed (`cursor-invalid`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/facts": {
+      "post": {
+        "tags": [
+          "facts"
+        ],
+        "summary": "Record facts, all or none.",
+        "description": "The body is `nameplate.fact/1`: one fact or an array of at most 10,000 (16 MiB).\nEither every fact is recorded or none is; a refusal names the index of the first\nrefused fact and its field.\n\n**Safe to retry.** A fact whose `id` is already recorded with the same content is\nleft as it is and counted in `already_recorded`, so a batch sent again after a lost\nanswer changes nothing (200 when nothing was new). The same `id` with other content\nis refused (`fact-known`).\n\nLoopback only, without sign-in: the request's `Host` must name this machine, and the\n`application/json` content type keeps a browser on another origin from posting\nwithout a preflight the server never grants.",
+        "operationId": "recordFacts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactBatch"
+              },
+              "examples": {
+                "batch": {
+                  "summary": "A Bauart and a device of it, all or none",
+                  "value": [
+                    {
+                      "bauart": "0190a0f0-0000-7000-8000-00000000000b",
+                      "designation": "eHZ",
+                      "effective": "2026-11-02",
+                      "flag": "EMH",
+                      "id": "0190a0f0-0000-7000-8000-000000000001",
+                      "kind": "bauart-recorded",
+                      "recorded_at": "2026-11-02T08:00:00Z",
+                      "row": "6.3",
+                      "source": "erp"
+                    },
+                    {
+                      "bauart": "0190a0f0-0000-7000-8000-00000000000b",
+                      "device": "0190a0f0-0000-7000-8000-0000000000a1",
+                      "effective": "2026-11-02",
+                      "id": "0190a0f0-0000-7000-8000-000000000002",
+                      "kind": "device-received",
+                      "marking": "M26",
+                      "number": "Z-1",
+                      "recorded_at": "2026-11-02T08:01:00Z",
+                      "serial": "12345678",
+                      "source": "erp"
+                    }
+                  ]
+                },
+                "fact": {
+                  "summary": "One fact: a Bauart",
+                  "value": {
+                    "bauart": "0190a0f0-0000-7000-8000-00000000000b",
+                    "designation": "eHZ",
+                    "effective": "2026-11-02",
+                    "flag": "EMH",
+                    "id": "0190a0f0-0000-7000-8000-000000000001",
+                    "kind": "bauart-recorded",
+                    "recorded_at": "2026-11-02T08:00:00Z",
+                    "row": "6.3",
+                    "source": "erp"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Nothing was new: every fact was already recorded with the same content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recorded"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Recorded; facts already recorded with the same content are counted, not recorded again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recorded"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not UTF-8 JSON (`body-malformed`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The `Host` does not name this machine (`host-refused`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "More than 16 MiB or 10,000 facts (`request-too-large`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `application/json` (`media-type-unsupported`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A fact is malformed or the register refuses it; nothing was recorded",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`); nothing was recorded, send again",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/horizon": {
+      "get": {
+        "tags": [
+          "register"
+        ],
+        "summary": "How many devices fall due per Bauart and year.",
+        "description": "One row per Bauart with devices on the books: how many are overdue on the Stichtag,\nhow many have no Frist, and how many fall due in each of the Stichtag's year and the\neight years after it. The totals name the peak year.",
+        "operationId": "getHorizon",
+        "parameters": [
+          {
+            "name": "on",
+            "in": "query",
+            "description": "The Stichtag, the day the answer is for (`YYYY-MM-DD`; default: today in Berlin).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-11-02"
+          },
+          {
+            "name": "known_at",
+            "in": "query",
+            "description": "The Kenntnisstand, what the register knew then: RFC 3339, a Berlin wall-clock\ntime (`2025-06-30T12:00`), or a day (its end in Berlin). Default: now.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2025-06-30T12:00:00+02:00"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The horizon on the Stichtag",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HorizonAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A date is malformed (`date-invalid`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/places/{key}": {
+      "get": {
+        "tags": [
+          "register"
+        ],
+        "summary": "One place — a Messlokation or a site — on the Stichtag as known at the\nKenntnisstand: what is installed there and everything that ever was.",
+        "description": "A well-formed key with nothing ever installed answers with empty lists, not 404.",
+        "operationId": "getPlace",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "A MeLo-ID (33 characters) or a site key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "DE0001234567890123456789012345678"
+          },
+          {
+            "name": "on",
+            "in": "query",
+            "description": "The Stichtag, the day the answer is for (`YYYY-MM-DD`; default: today in Berlin).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-11-02"
+          },
+          {
+            "name": "known_at",
+            "in": "query",
+            "description": "The Kenntnisstand, what the register knew then: RFC 3339, a Berlin wall-clock\ntime (`2025-06-30T12:00`), or a day (its end in Berlin). Default: now.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2025-06-30T12:00:00+02:00"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The place",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The key or a date is malformed (`place-malformed`, `date-invalid`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "tags": [
+          "register"
+        ],
+        "summary": "What a key names: a device, a place, or nothing.",
+        "description": "Exact, not fuzzy: the key is looked up as each kind of identity. A device wins over\na place; a place counts only when something was ever installed there.",
+        "operationId": "search",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Any identity of a device (id, device number, `FLAG:serial`, DIN 43863-5 number,\n`owner/kind/id`), or a place's key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Z-1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the key names; both absent when nothing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchAnswer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AsOf": {
+        "type": "object",
+        "description": "The two dates every answer is as of.",
+        "required": [
+          "today",
+          "on"
+        ],
+        "properties": {
+          "today": {
+            "type": "string",
+            "description": "Today in Berlin (or the server's fixed day).",
+            "example": "2026-11-02"
+          },
+          "on": {
+            "type": "string",
+            "description": "The Stichtag the answer is for.",
+            "example": "2026-11-02"
+          },
+          "known_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Kenntnisstand, when the answer is of the past.",
+            "example": "2025-06-30T10:00:00Z"
+          }
+        }
+      },
+      "BauartRef": {
+        "type": "object",
+        "description": "A Bauart, briefly.",
+        "required": [
+          "id",
+          "flag",
+          "designation"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Its id."
+          },
+          "flag": {
+            "type": "string",
+            "description": "The manufacturer."
+          },
+          "designation": {
+            "type": "string",
+            "description": "The type designation."
+          }
+        }
+      },
+      "CloudEvent": {
+        "type": "object",
+        "description": "A CloudEvent 1.0 in structured JSON, as `nameplate-events` defines it.",
+        "required": [
+          "specversion",
+          "id",
+          "source",
+          "type",
+          "subject",
+          "time",
+          "datacontenttype",
+          "dataschema",
+          "data"
+        ],
+        "properties": {
+          "specversion": {
+            "type": "string",
+            "description": "Always `1.0`.",
+            "example": "1.0"
+          },
+          "id": {
+            "type": "string",
+            "description": "A UUIDv7, unique per event: the consumer's deduplication key (and the webhook's `webhook-id`).",
+            "example": "019af5c2-6a40-7d2e-9a3c-2b1f0e6d4c11"
+          },
+          "source": {
+            "type": "string",
+            "description": "Always `urn:nameplate:register`.",
+            "example": "urn:nameplate:register"
+          },
+          "type": {
+            "type": "string",
+            "description": "`de.nameplate.fact.recorded` or `de.nameplate.frist.changed`.",
+            "example": "de.nameplate.frist.changed"
+          },
+          "subject": {
+            "type": "string",
+            "description": "`device/<uuid>` or `bauart/<uuid>`.",
+            "example": "device/0190a0f0-0000-7000-8000-0000000000a1"
+          },
+          "time": {
+            "type": "string",
+            "description": "When it happened: a fact's `recorded_at`, or when a re-derivation was applied.",
+            "example": "2026-11-02T08:00:00Z"
+          },
+          "datacontenttype": {
+            "type": "string",
+            "description": "Always `application/json`.",
+            "example": "application/json"
+          },
+          "dataschema": {
+            "type": "string",
+            "description": "The JSON Schema `data` follows, versioned by its path.",
+            "example": "https://hupe1980.github.io/nameplate/schemas/events/v1/de.nameplate.frist.changed.json"
+          },
+          "data": {
+            "type": "object",
+            "description": "The payload: a `nameplate.fact/1` fact, or a Frist change."
+          }
+        }
+      },
+      "CorrectionEntry": {
+        "type": "object",
+        "description": "A correction.",
+        "required": [
+          "fact",
+          "recorded_at",
+          "source"
+        ],
+        "properties": {
+          "fact": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The correcting fact."
+          },
+          "recorded_at": {
+            "type": "string",
+            "description": "When it was recorded."
+          },
+          "source": {
+            "type": "string",
+            "description": "Who or what said so."
+          },
+          "replacement": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The content that replaces the original; absent when retracted."
+          }
+        }
+      },
+      "DeviceAnswer": {
+        "type": "object",
+        "description": "One device on a Stichtag as known at a Kenntnisstand.",
+        "required": [
+          "as_of",
+          "id",
+          "number",
+          "serial",
+          "external_ids",
+          "bauart",
+          "received",
+          "frist",
+          "history"
+        ],
+        "properties": {
+          "as_of": {
+            "$ref": "#/components/schemas/AsOf",
+            "description": "As of."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Its id."
+          },
+          "number": {
+            "type": "string",
+            "description": "The operator's device number."
+          },
+          "serial": {
+            "type": "string",
+            "description": "The serial number."
+          },
+          "din": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The DIN 43863-5 identification number."
+          },
+          "marking": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The marking on the plate."
+          },
+          "external_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ids in other systems, `owner/kind/id`."
+          },
+          "bauart": {
+            "$ref": "#/components/schemas/BauartRef",
+            "description": "Its Bauart."
+          },
+          "lifecycle": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where it is in its life on the Stichtag; absent before receipt."
+          },
+          "installed": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Installed",
+                "description": "Where it is installed on the Stichtag."
+              }
+            ]
+          },
+          "received": {
+            "type": "string",
+            "description": "The day of receipt."
+          },
+          "retired": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The day it was retired."
+          },
+          "disposed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The day it was disposed of."
+          },
+          "frist": {
+            "$ref": "#/components/schemas/FristAnswer",
+            "description": "Its Eichfrist and why."
+          },
+          "cache_matches": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the stored Frist equals this derivation (only for now)."
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoryEntry"
+            },
+            "description": "What happened, in record order, corrections beside what they correct."
+          }
+        }
+      },
+      "DeviceStatus": {
+        "type": "string",
+        "description": "A device's state on a day.",
+        "enum": [
+          "valid",
+          "expiring",
+          "expired",
+          "ended-early",
+          "no-frist"
+        ]
+      },
+      "DueItem": {
+        "type": "object",
+        "description": "One device on the due list.",
+        "required": [
+          "device",
+          "number",
+          "bauart",
+          "due",
+          "status"
+        ],
+        "properties": {
+          "device": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The device."
+          },
+          "number": {
+            "type": "string",
+            "description": "Its device number."
+          },
+          "bauart": {
+            "type": "string",
+            "description": "Its Bauart."
+          },
+          "due": {
+            "type": "string",
+            "description": "The day it is due."
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeviceStatus",
+            "description": "Its state on the Stichtag."
+          },
+          "place": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where it is installed on the Stichtag."
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "In which role."
+          }
+        }
+      },
+      "DuePage": {
+        "type": "object",
+        "description": "A page of the due list.",
+        "required": [
+          "as_of",
+          "until",
+          "items"
+        ],
+        "properties": {
+          "as_of": {
+            "$ref": "#/components/schemas/AsOf",
+            "description": "As of."
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Due from this day."
+          },
+          "until": {
+            "type": "string",
+            "description": "Due through this day."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DueItem"
+            },
+            "description": "The lines, by due day."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `cursor` for the next page; absent on the last."
+          }
+        }
+      },
+      "EventPage": {
+        "type": "object",
+        "description": "A page of the event feed.",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CloudEvent"
+            },
+            "description": "The events after the cursor, oldest first."
+          },
+          "next_cursor": {
+            "type": "string",
+            "description": "Pass as `cursor` for the next page; on the last page, the cursor to poll with.",
+            "example": "1042"
+          }
+        }
+      },
+      "FactBatch": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "One fact: `id` (a UUIDv7 the caller makes), `recorded_at` (RFC 3339), `effective` (YYYY-MM-DD), `source`, `kind`, and the fields of its kind.",
+            "required": [
+              "id",
+              "recorded_at",
+              "effective",
+              "source",
+              "kind"
+            ]
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One fact: `id` (a UUIDv7 the caller makes), `recorded_at` (RFC 3339), `effective` (YYYY-MM-DD), `source`, `kind`, and the fields of its kind.",
+              "required": [
+                "id",
+                "recorded_at",
+                "effective",
+                "source",
+                "kind"
+              ]
+            },
+            "maxItems": 10000
+          }
+        ],
+        "description": "`nameplate.fact/1`: one fact, or an array of at most 10,000."
+      },
+      "FactProblem": {
+        "type": "object",
+        "description": "A refused fact: a problem that names which fact of the batch, and which field.",
+        "required": [
+          "status",
+          "code",
+          "detail",
+          "index",
+          "field"
+        ],
+        "properties": {
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The HTTP status (422).",
+            "example": 422,
+            "minimum": 0
+          },
+          "code": {
+            "type": "string",
+            "description": "The stable reason code.",
+            "example": "device-known"
+          },
+          "detail": {
+            "type": "string",
+            "description": "What is wrong, in German.",
+            "example": "Ein Gerät dieses Herstellers mit dieser Seriennummer ist schon erfasst."
+          },
+          "index": {
+            "type": "integer",
+            "description": "The index of the refused fact in the batch (0 for a single fact).",
+            "example": 1,
+            "minimum": 0
+          },
+          "field": {
+            "type": "string",
+            "description": "The field, dotted; empty when the fact as a whole.",
+            "example": "serial"
+          }
+        }
+      },
+      "FristAnswer": {
+        "type": "object",
+        "description": "The Eichfrist, and the steps that give it.",
+        "required": [
+          "status",
+          "steps",
+          "digest"
+        ],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/DeviceStatus",
+            "description": "The state on the Stichtag."
+          },
+          "due": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The day it is due."
+          },
+          "last_day": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The last day of the Eichfrist."
+          },
+          "usable_through": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The last usable day, when an application keeps it in use."
+          },
+          "ended_early_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The early end."
+          },
+          "period": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The period („8 Jahre\")."
+          },
+          "row": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Anlage 7 row."
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The result in one German sentence."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why there is none, in German."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StepAnswer"
+            },
+            "description": "The steps, in order."
+          },
+          "digest": {
+            "type": "string",
+            "description": "SHA-256 of the inputs and the rule version."
+          }
+        }
+      },
+      "HistoryEntry": {
+        "type": "object",
+        "description": "One fact in a device's history.",
+        "required": [
+          "fact",
+          "kind",
+          "effective",
+          "recorded_at",
+          "source",
+          "content"
+        ],
+        "properties": {
+          "fact": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The fact."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Its kind."
+          },
+          "effective": {
+            "type": "string",
+            "description": "The day it took effect."
+          },
+          "recorded_at": {
+            "type": "string",
+            "description": "When it was recorded."
+          },
+          "source": {
+            "type": "string",
+            "description": "Who or what said so."
+          },
+          "content": {
+            "type": "object",
+            "description": "Its content as recorded (`nameplate.fact/1` without the envelope)."
+          },
+          "correction": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CorrectionEntry",
+                "description": "The last correction of it, if any."
+              }
+            ]
+          }
+        }
+      },
+      "HorizonAnswer": {
+        "type": "object",
+        "description": "When each Bauart's Fristen end.",
+        "required": [
+          "as_of",
+          "years",
+          "rows",
+          "totals"
+        ],
+        "properties": {
+          "as_of": {
+            "$ref": "#/components/schemas/AsOf",
+            "description": "As of."
+          },
+          "years": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "The years shown, from the Stichtag's on."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HorizonRow"
+            },
+            "description": "One row per Bauart with devices on the books."
+          },
+          "totals": {
+            "$ref": "#/components/schemas/HorizonTotals",
+            "description": "The column sums."
+          }
+        }
+      },
+      "HorizonRow": {
+        "type": "object",
+        "description": "One Bauart's wave.",
+        "required": [
+          "bauart",
+          "flag",
+          "designation",
+          "devices",
+          "overdue",
+          "without",
+          "due"
+        ],
+        "properties": {
+          "bauart": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Bauart."
+          },
+          "flag": {
+            "type": "string",
+            "description": "The manufacturer."
+          },
+          "designation": {
+            "type": "string",
+            "description": "The type designation."
+          },
+          "row": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Anlage 7 row."
+          },
+          "devices": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Devices on the books.",
+            "minimum": 0
+          },
+          "overdue": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Overdue on the Stichtag.",
+            "minimum": 0
+          },
+          "without": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Without a Frist.",
+            "minimum": 0
+          },
+          "due": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Devices due per year, aligned with `years`."
+          }
+        }
+      },
+      "HorizonTotals": {
+        "type": "object",
+        "description": "The column sums and the largest wave.",
+        "required": [
+          "devices",
+          "overdue",
+          "without",
+          "due"
+        ],
+        "properties": {
+          "devices": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Devices on the books.",
+            "minimum": 0
+          },
+          "overdue": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Overdue on the Stichtag.",
+            "minimum": 0
+          },
+          "without": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Without a Frist.",
+            "minimum": 0
+          },
+          "due": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Devices due per year, aligned with `years`."
+          },
+          "peak": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Peak",
+                "description": "The year with the most devices due, and how many."
+              }
+            ]
+          }
+        }
+      },
+      "Installed": {
+        "type": "object",
+        "description": "An installation on the Stichtag.",
+        "required": [
+          "place",
+          "kind",
+          "role",
+          "since"
+        ],
+        "properties": {
+          "place": {
+            "type": "string",
+            "description": "The place's key."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`melo` or `site`."
+          },
+          "role": {
+            "type": "string",
+            "description": "The role."
+          },
+          "since": {
+            "type": "string",
+            "description": "Installed since."
+          }
+        }
+      },
+      "Peak": {
+        "type": "object",
+        "description": "A year and its count.",
+        "required": [
+          "year",
+          "devices"
+        ],
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The year."
+          },
+          "devices": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Devices due then.",
+            "minimum": 0
+          }
+        }
+      },
+      "PlaceAnswer": {
+        "type": "object",
+        "description": "A place on a Stichtag as known at a Kenntnisstand.",
+        "required": [
+          "as_of",
+          "place",
+          "kind",
+          "now",
+          "history"
+        ],
+        "properties": {
+          "as_of": {
+            "$ref": "#/components/schemas/AsOf",
+            "description": "As of."
+          },
+          "place": {
+            "type": "string",
+            "description": "The key."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`melo` or `site`."
+          },
+          "now": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Slot"
+            },
+            "description": "What is installed on the Stichtag."
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Slot"
+            },
+            "description": "Everything that was installed here, newest first."
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "description": "A refusal: a stable code and a German sentence.",
+        "required": [
+          "status",
+          "code",
+          "detail"
+        ],
+        "properties": {
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The HTTP status.",
+            "example": 404,
+            "minimum": 0
+          },
+          "code": {
+            "type": "string",
+            "description": "The stable reason code.",
+            "example": "device-unknown"
+          },
+          "detail": {
+            "type": "string",
+            "description": "What is wrong, in German.",
+            "example": "Ein Gerät mit diesem Schlüssel kenne ich nicht."
+          }
+        }
+      },
+      "Recorded": {
+        "type": "object",
+        "description": "What a write did.",
+        "required": [
+          "recorded",
+          "already_recorded"
+        ],
+        "properties": {
+          "recorded": {
+            "type": "integer",
+            "description": "Facts recorded now.",
+            "example": 2,
+            "minimum": 0
+          },
+          "already_recorded": {
+            "type": "integer",
+            "description": "Facts that were already recorded with the same content: left as they were.",
+            "example": 0,
+            "minimum": 0
+          }
+        }
+      },
+      "SearchAnswer": {
+        "type": "object",
+        "description": "What a key names.",
+        "properties": {
+          "device": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A device with this identity."
+          },
+          "place": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A place with this key that has had something installed."
+          }
+        }
+      },
+      "Slot": {
+        "type": "object",
+        "description": "A device in a role over a span of days.",
+        "required": [
+          "role",
+          "device",
+          "number",
+          "from"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "description": "The role."
+          },
+          "device": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The device."
+          },
+          "number": {
+            "type": "string",
+            "description": "Its device number."
+          },
+          "from": {
+            "type": "string",
+            "description": "The first day installed."
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first day no longer installed; absent while installed."
+          }
+        }
+      },
+      "StepAnswer": {
+        "type": "object",
+        "description": "One step of the Herleitung.",
+        "required": [
+          "text",
+          "result",
+          "rule",
+          "quote",
+          "inference"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "What the step did."
+          },
+          "result": {
+            "type": "string",
+            "description": "Its result („8 Jahre\", „31.12.2027\")."
+          },
+          "rule": {
+            "type": "string",
+            "description": "The paragraph."
+          },
+          "quote": {
+            "type": "string",
+            "description": "Its wording."
+          },
+          "inference": {
+            "type": "boolean",
+            "description": "The step rests on an inference, not on the wording alone."
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "register",
+      "description": "The register on a Stichtag as known at a Kenntnisstand: read-only"
+    },
+    {
+      "name": "facts",
+      "description": "Recording facts, all or none, safe to retry"
+    },
+    {
+      "name": "events",
+      "description": "What the register emits, as CloudEvents 1.0: `de.nameplate.fact.recorded` for every recorded fact, `de.nameplate.frist.changed` when a device's due day, last day or status moved. Read here as a feed, or pushed as Standard Webhooks when `NAMEPLATE_WEBHOOK_URL` is set."
+    }
+  ]
+}

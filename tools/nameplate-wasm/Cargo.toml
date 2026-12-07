@@ -1,0 +1,22 @@
+[package]
+name = "nameplate-wasm"
+description = "The nameplate rule as a WebAssembly module: JSON in, JSON out over a three-function C ABI."
+publish = false
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+nameplate-core = { workspace = true }
+
+# Not the workspace's lints: handing buffers across the boundary needs unsafe
+# functions, so `unsafe_code` is denied and allowed only where it stands.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"

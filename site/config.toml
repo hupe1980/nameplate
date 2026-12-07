@@ -1,0 +1,43 @@
+# Zola configuration: https://www.getzola.org/documentation/getting-started/configuration/
+#
+# The landing page, the calculator „Eichfrist berechnen" and the documentation of the
+# rule, the register, its desk and its interfaces. No page
+# carries an inline script or style, so the content security policy holds as written;
+# scripts/site-check.mjs proves it on every build.
+
+base_url = "https://hupe1980.github.io/nameplate"
+title = "nameplate"
+description = "Eichfristen für Strom-, Gas-, Wasser- und Wärmezähler nach MessEV § 34 und Anlage 7, mit Herleitung: jedes Datum nennt seine Vorschrift und zitiert sie wörtlich."
+
+default_language = "de"
+compile_sass = true
+minify_html = true
+generate_feeds = false
+build_search_index = false
+taxonomies = []
+
+[markdown]
+smart_punctuation = false
+render_emoji = false
+external_links_target_blank = true
+insert_anchor_links = "right"
+
+[markdown.highlighting]
+style = "class"
+light_theme = "ayu-light"
+dark_theme = "ayu-dark"
+
+[link_checker]
+# The repository may be private, and the site itself exists only once it is deployed.
+skip_prefixes = ["https://github.com/hupe1980/nameplate", "https://hupe1980.github.io/nameplate/"]
+
+[extra]
+tagline = "jede Eichfrist, mit Herleitung"
+og_image = "og.jpg"
+author = "hupe1980"
+# The released version, for structured data; bump with the workspace.
+version = "0.1.0"
+repository = "https://github.com/hupe1980/nameplate"
+license = "MIT OR Apache-2.0"
+theme_light = "#fbfaf7"
+theme_dark = "#141311"

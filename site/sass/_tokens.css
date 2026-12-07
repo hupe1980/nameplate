@@ -1,0 +1,74 @@
+/* The design tokens, in plain CSS: the site @uses this file and the desk imports it
+   (desk/src/design/tokens.css). Change a colour here, both follow. */
+
+:root {
+  color-scheme: light dark;
+
+  --bg: light-dark(oklch(0.985 0.004 85), oklch(0.18 0.006 85));
+  --surface: light-dark(oklch(0.965 0.006 85), oklch(0.215 0.008 85));
+  --raised: light-dark(oklch(0.995 0.002 85), oklch(0.24 0.009 85));
+  --sunk: light-dark(oklch(0.945 0.008 85), oklch(0.15 0.006 85));
+  --line: light-dark(oklch(0.89 0.01 85), oklch(0.32 0.01 85));
+  --edge: light-dark(oklch(0.62 0.014 85), oklch(0.55 0.014 85));
+  --ink: light-dark(oklch(0.22 0.012 85), oklch(0.94 0.006 85));
+  --ink-soft: light-dark(oklch(0.4 0.012 85), oklch(0.78 0.008 85));
+  --ink-faint: light-dark(oklch(0.5 0.012 85), oklch(0.66 0.008 85));
+
+  /* Brass, and the ink that sits on it. */
+  --accent: light-dark(oklch(0.55 0.11 75), oklch(0.76 0.11 80));
+  --accent-ink: light-dark(oklch(0.45 0.1 70), oklch(0.82 0.1 80));
+  --accent-soft: light-dark(oklch(0.95 0.035 85), oklch(0.28 0.04 80));
+  --on-accent: light-dark(oklch(0.99 0.004 85), oklch(0.18 0.02 80));
+  --brass-1: light-dark(oklch(0.86 0.09 88), oklch(0.8 0.09 85));
+  --brass-2: light-dark(oklch(0.74 0.11 78), oklch(0.7 0.1 78));
+  --brass-ink: oklch(0.25 0.04 70);
+  --brass-ink-soft: oklch(0.3 0.05 70);
+  --screw: oklch(0.42 0.04 70);
+
+  /* States, always paired with a word. */
+  --yes: light-dark(oklch(0.48 0.11 155), oklch(0.75 0.12 155));
+  --yes-soft: light-dark(oklch(0.955 0.035 155), oklch(0.27 0.04 155));
+  --no: light-dark(oklch(0.5 0.18 27), oklch(0.72 0.15 27));
+  --no-soft: light-dark(oklch(0.955 0.022 27), oklch(0.27 0.05 27));
+  --warn: light-dark(oklch(0.5 0.1 60), oklch(0.8 0.11 75));
+  --warn-soft: light-dark(oklch(0.955 0.04 85), oklch(0.28 0.04 75));
+
+  --shadow: 0 1px 2px oklch(0.2 0.02 70 / 0.08), 0 18px 40px oklch(0.2 0.02 70 / 0.14);
+
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --text-xs: 0.8125rem;
+  --text-s: 0.875rem;
+  --text-m: 1rem;
+  --text-l: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: clamp(1.4rem, 1.2rem + 0.9vw, 1.85rem);
+  --text-display: clamp(2.3rem, 1.3rem + 4vw, 3.9rem);
+  --text-date: clamp(2rem, 1.4rem + 2.6vw, 3rem);
+  --leading: 1.6;
+  --leading-tight: 1.15;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: clamp(3rem, 2rem + 4vw, 5.5rem);
+
+  --radius-s: 6px;
+  --radius: 10px;
+  --radius-l: 16px;
+  --radius-pill: 999px;
+  --ring: 2px;
+  --target: 2.75rem;
+  --wrap: 72rem;
+  --gutter: 1.25rem;
+  --measure: 68ch;
+  --head: 3.5rem;
+  --side: 13rem;
+  --plate: 26rem;
+  --screw-size: 0.6rem;
+}

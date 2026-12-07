@@ -1,0 +1,3 @@
+/* The site's tokens are the desk's: one file, site/sass/_tokens.css. Nowhere else in the
+   desk is a colour, a size or a radius written. */
+@import "../../../site/sass/_tokens.css";

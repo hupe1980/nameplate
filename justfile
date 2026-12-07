@@ -1,0 +1,154 @@
+# nameplate: task runner (https://just.systems)
+#
+# `just` with no arguments lists every recipe.
+
+set shell := ["bash", "-uc"]
+
+# MSRV: keep in sync with `rust-version` in Cargo.toml.
+msrv := "1.94"
+
+wasm_built := "target/wasm32-unknown-unknown/wasm/nameplate_wasm.wasm"
+
+# The compose database: the owner applies the schema, nameplated runs as the app role.
+pg := "postgres://{role}:{role}@127.0.0.1:55434/nameplate"
+owner_url := replace(pg, "{role}", "nameplate_owner")
+app_url := replace(pg, "{role}", "nameplate_app")
+wasm_site := "site/static/rechner/nameplate.wasm"
+
+# 📋 List all recipes
+default:
+    @just --list
+
+# 🩺 Name each missing tool with its fix
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    missing=0
+    need() { if command -v "$1" >/dev/null 2>&1; then echo "✓ $1"; else echo "✗ $1: $2"; missing=1; fi; }
+    need cargo "install Rust from https://rustup.rs"
+    need node "install Node.js 22 or later from https://nodejs.org"
+    need zola "install zola 0.23 (https://www.getzola.org), for the site only"
+    need cargo-deny "cargo install cargo-deny"
+    need docker "install Docker (or Podman with compose) for PostgreSQL 18"
+    need cwebp "brew install webp (or apt install webp), for screenshots only"
+    if command -v rustup >/dev/null 2>&1 && ! rustup target list --installed | grep -q wasm32-unknown-unknown; then
+        echo "✗ wasm32-unknown-unknown: rustup target add wasm32-unknown-unknown"; missing=1
+    fi
+    exit $missing
+
+# ✅ Everything CI runs, in CI order (start the database first: just db-up)
+ci: fmt-check lint test msrv doc parity site-check deny desk-check
+    @echo "✅ all checks passed"
+
+# 🎨 Format the workspace
+fmt:
+    cargo fmt --all
+
+# 🎨 Check formatting
+fmt-check:
+    cargo fmt --all -- --check
+
+# 📎 Clippy, pedantic, warnings are errors
+lint:
+    cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+# 🧪 Every test: the golden cases, the contract, the properties, and the store when the database runs
+test:
+    NAMEPLATE_TEST_DATABASE_URL="${NAMEPLATE_TEST_DATABASE_URL:-{{owner_url}}}" cargo test --workspace --all-features
+
+# 🧪 The tests on the oldest supported Rust
+msrv:
+    cargo +{{msrv}} test --workspace --all-features
+
+# 📚 API docs, warnings are errors
+doc:
+    RUSTDOCFLAGS=-Dwarnings cargo doc --workspace --no-deps --all-features
+
+# 🧊 The browser module, copied where the calculator loads it
+wasm:
+    cargo build -p nameplate-wasm --profile wasm --target wasm32-unknown-unknown
+    mkdir -p site/static/rechner
+    cp {{wasm_built}} {{wasm_site}}
+
+# ⚖️ The module and the command line answer every golden case with the same bytes
+parity: wasm
+    cargo build -p nameplate
+    node scripts/wasm-parity.mjs {{wasm_built}} target/debug/nameplate
+
+# 🌐 Build the site
+site: wasm
+    cd site && zola build
+
+# 🌐 Serve the site with live reload
+site-serve: wasm
+    cd site && zola serve
+
+# 🛡️ Build the site and prove the policy holds on every page
+site-check: site
+    node scripts/site-check.mjs site/public
+
+# 📦 Licences, advisories, sources
+deny:
+    cargo deny check
+
+# ── The register ─────────────────────────────────────────────────────────────
+
+# 🐘 Start PostgreSQL 18 on 127.0.0.1:55434
+db-up:
+    docker compose up -d --wait
+
+# 🐘 Stop it, keeping the data
+db-down:
+    docker compose down
+
+# 🐘 Drop everything and start empty
+db-reset:
+    docker compose down --volumes
+    docker compose up -d --wait
+
+# 🏗️ Apply the schema to the empty database
+schema:
+    NAMEPLATE_OWNER_URL={{owner_url}} cargo run -q -p nameplated -- schema
+
+# 🏙️ Stadtwerke Musterstadt: 48,000 meters per scale step, as of the day `serve` shows
+seed scale="1" on="2026-11-02":
+    NAMEPLATE_DATABASE_URL={{app_url}} cargo run -q --release -p nameplated -- seed --scale {{scale}} --on {{on}}
+
+# 🖥️ The desk and its API at http://127.0.0.1:8080, on a fixed day for stable pictures
+serve today="2026-11-02": desk-build
+    NAMEPLATE_DATABASE_URL={{app_url}} cargo run -q -p nameplated -- serve --today {{today}}
+
+# ── The desk ─────────────────────────────────────────────────────────────────
+
+# 📦 Install the desk's dependencies
+desk-install:
+    cd desk && npm ci
+
+# 🔁 Regenerate the desk's API types from openapi.json
+desk-gen:
+    cd desk && npm run gen
+
+# ✅ Types, lint, unit tests and build, as CI runs them
+desk-check:
+    cd desk && npm run check
+
+# 📦 Build the desk into desk/dist
+desk-build:
+    cd desk && npm run build
+
+# ⚡ The desk with hot reload, against a running nameplated
+desk-dev:
+    cd desk && npm run dev
+
+# 🎭 Browser tests against a running `just serve`
+desk-e2e:
+    cd desk && NAMEPLATE_DATABASE_URL={{app_url}} npm run e2e
+
+# 📸 The README's and the site's screenshots, as WebP, from a running `just serve` (seed 1)
+screenshots:
+    cd desk && npm run screenshots
+    cd site/static/screenshots && for f in *.png; do cwebp -quiet -q 82 -m 6 "$f" -o "${f%.png}.webp" && rm "$f"; done
+
+# ⏱️ The budgets at Musterstadt ×20 (about a million devices), in their own database
+perf scale="20":
+    scripts/perf.sh {{scale}}

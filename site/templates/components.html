@@ -1,0 +1,11 @@
+{#- A screenshot of the desk, light or dark as the reader's system is, linked to its full size. -#}
+{% component shot(name: string, alt: string, width: integer = 1360, height: integer = 900, eager: bool = false) %}
+{%- set light = get_url(path="screenshots/" ~ name ~ "-light.webp") -%}
+{%- set dark = get_url(path="screenshots/" ~ name ~ "-dark.webp") -%}
+<a class="shot" href="{{ light | safe }}" aria-label="{{ alt }}, in voller Größe">
+  <picture>
+    <source srcset="{{ dark | safe }}" media="(prefers-color-scheme: dark)" type="image/webp">
+    <img src="{{ light | safe }}" alt="{{ alt }}" width="{{ width }}" height="{{ height }}"{% if eager %} fetchpriority="high"{% else %} loading="lazy"{% endif %} decoding="async">
+  </picture>
+</a>
+{%- endcomponent shot %}

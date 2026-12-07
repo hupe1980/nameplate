@@ -1,0 +1,1206 @@
+/* nameplate desk. Status is a word, an icon and a tint, never colour alone. Tabular
+   numerals. Light and dark from the tokens; more contrast on request; 320 px reflow. */
+@import "./tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: var(--text-m) / var(--leading) var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+a {
+  color: var(--accent-ink);
+  text-underline-offset: 0.15em;
+}
+:focus-visible,
+[data-focus-visible] {
+  outline: var(--ring) solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-s);
+}
+@media (prefers-contrast: more) {
+  :root {
+    --ink-soft: var(--ink);
+    --ink-faint: var(--ink);
+    --line: var(--edge);
+  }
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip {
+  position: absolute;
+  left: -999px;
+}
+.skip:focus {
+  left: var(--space-2);
+  top: var(--space-2);
+  z-index: 20;
+  background: var(--raised);
+  padding: var(--space-2) var(--space-3);
+}
+.mono {
+  font-family: var(--mono);
+  font-size: 0.95em;
+}
+.wrap {
+  overflow-wrap: anywhere;
+}
+.meta {
+  color: var(--ink-faint);
+  font-size: var(--text-s);
+}
+.num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.icon {
+  display: inline-block;
+  min-width: 1.1em;
+  text-align: center;
+  font-weight: 700;
+  margin-inline-end: 0.25em;
+}
+p {
+  max-width: var(--measure);
+}
+
+/* ── Shell ── */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--gutter);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in oklch, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target);
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+  letter-spacing: -0.01em;
+}
+.brand-plate {
+  width: 1.6rem;
+  height: 1.05rem;
+  border-radius: 3px;
+  background: linear-gradient(160deg, var(--brass-1), var(--brass-2));
+  box-shadow: inset 0 0 0 1px oklch(0.3 0.05 70 / 0.35);
+}
+.nav {
+  display: flex;
+  gap: var(--space-1);
+}
+.nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  padding: 0 var(--space-3);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--radius-s);
+}
+.nav a:hover {
+  background: var(--surface);
+}
+.nav a[data-status="active"] {
+  color: var(--accent-ink);
+  box-shadow: inset 0 -3px var(--accent);
+  border-radius: 0;
+}
+.search-open {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target);
+  min-width: min(22rem, 100%);
+  padding: 0 var(--space-3);
+  font: inherit;
+  color: var(--ink-faint);
+  text-align: left;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.search-open span:first-child {
+  flex: 1;
+}
+.search-open:hover {
+  border-color: var(--edge);
+}
+kbd {
+  font: var(--text-xs) var(--mono);
+  color: var(--ink-faint);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 0.35rem;
+}
+
+.timebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--gutter);
+  background: var(--sunk);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-s);
+}
+.field {
+  display: grid;
+  gap: 2px;
+}
+.field > .react-aria-Label,
+.field-label {
+  color: var(--ink-soft);
+  font-weight: 600;
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.react-aria-Group,
+.react-aria-DateField,
+.date-group {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 var(--space-1) 0 var(--space-2);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+.react-aria-Group[data-focus-within] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.react-aria-DateInput {
+  display: inline-flex;
+}
+.react-aria-DateSegment {
+  padding: 0 1px;
+  border-radius: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.react-aria-DateSegment[data-placeholder] {
+  color: var(--ink-faint);
+}
+.react-aria-DateSegment[data-type="literal"] {
+  color: var(--ink-faint);
+}
+.react-aria-DateSegment[data-focused] {
+  background: var(--accent);
+  color: var(--on-accent);
+  outline: none;
+}
+.react-aria-Group .react-aria-Button {
+  margin-inline-start: var(--space-1);
+  min-width: 2rem;
+  min-height: 2rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  font: inherit;
+}
+.react-aria-Group .react-aria-Button:hover {
+  background: var(--surface);
+}
+.react-aria-Popover {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: var(--space-3);
+}
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 var(--space-3);
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 600;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.notice {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: var(--space-3) var(--gutter);
+  border-bottom: 1px solid var(--line);
+}
+.notice p {
+  margin: 0;
+}
+main {
+  max-width: var(--wrap);
+  margin: 0 auto;
+  padding: var(--space-6) var(--gutter) var(--space-8);
+}
+.foot {
+  max-width: var(--wrap);
+  margin: 0 auto;
+  padding: var(--space-5) var(--gutter);
+  color: var(--ink-faint);
+  font-size: var(--text-s);
+  border-top: 1px solid var(--line);
+}
+
+/* ── Type ── */
+h1 {
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+h2 {
+  font-size: var(--text-l);
+  margin: var(--space-6) 0 var(--space-3);
+}
+.head {
+  margin-bottom: var(--space-5);
+}
+.kicker {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+}
+.lead {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-soft);
+}
+
+/* ── Tones ── */
+.tone-good {
+  --tone: var(--yes);
+  --tone-soft: var(--yes-soft);
+}
+.tone-warn {
+  --tone: var(--warn);
+  --tone-soft: var(--warn-soft);
+}
+.tone-bad {
+  --tone: var(--no);
+  --tone-soft: var(--no-soft);
+}
+.tone-info {
+  --tone: var(--accent-ink);
+  --tone-soft: var(--accent-soft);
+}
+.tone-muted {
+  --tone: var(--ink-soft);
+  --tone-soft: var(--surface);
+}
+.notice,
+.badge,
+.cache,
+.verdict {
+  background: var(--tone-soft);
+  color: var(--ink);
+}
+.notice .icon,
+.badge .icon,
+.cache .icon,
+.verdict-icon {
+  color: var(--tone);
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-s);
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--tone) 35%, transparent);
+}
+
+/* Long keys and numbers break anywhere rather than widen the page. */
+.where-state a,
+.list a.mono {
+  overflow-wrap: anywhere;
+}
+
+/* ── Horizont ── */
+.tiles {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--space-5);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3);
+}
+.tile {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.tile > a,
+.tile > div {
+  display: block;
+  height: 100%;
+  padding: var(--space-4);
+  color: inherit;
+  text-decoration: none;
+  border-radius: inherit;
+}
+.tile > a:hover {
+  background: var(--surface);
+}
+.tile-n {
+  display: block;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.tile-l {
+  display: block;
+  color: var(--ink-soft);
+  font-size: var(--text-s);
+  margin-top: var(--space-1);
+}
+.tile.tone-bad,
+.tile.tone-warn {
+  border-color: color-mix(in oklch, var(--tone) 40%, var(--line));
+}
+.tile.tone-bad .tile-n,
+.tile.tone-warn .tile-n,
+.tile .icon {
+  color: var(--tone);
+}
+.insight {
+  margin: 0 0 var(--space-4);
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--accent);
+  color: var(--ink-soft);
+}
+
+.scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--text-s);
+}
+caption {
+  caption-side: bottom;
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+}
+th,
+td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+thead th {
+  background: var(--surface);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+tbody tr:last-child > * {
+  border-bottom: 0;
+}
+tfoot th,
+tfoot td {
+  border-top: 2px solid var(--line);
+  border-bottom: 0;
+  font-weight: 700;
+}
+
+.heat th[scope="row"] {
+  min-width: 11rem;
+}
+.heat .bauart {
+  display: block;
+  font-weight: 600;
+}
+.heat th .meta {
+  display: block;
+}
+.heat thead th:not(:first-child),
+.heat td {
+  text-align: center;
+}
+.heat td {
+  padding: 0;
+  min-width: 4.2rem;
+}
+.heat td a,
+.heat td span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target);
+  padding: 0 var(--space-2);
+  color: inherit;
+  text-decoration: none;
+  font-weight: 600;
+}
+.heat td a:hover {
+  text-decoration: underline;
+}
+.heat td a:focus-visible {
+  outline-offset: -3px;
+}
+.heat .h0 {
+  color: var(--ink-faint);
+}
+.h1 {
+  background: color-mix(in oklch, var(--accent) 10%, var(--raised));
+}
+.h2 {
+  background: color-mix(in oklch, var(--accent) 22%, var(--raised));
+}
+.h3 {
+  background: color-mix(in oklch, var(--accent) 36%, var(--raised));
+}
+.h4 {
+  background: color-mix(in oklch, var(--accent) 52%, var(--raised));
+}
+.h5 {
+  background: color-mix(in oklch, var(--accent) 70%, var(--raised));
+  /* Mid-tone in both schemes: dark ink reads on it in both. */
+  color: oklch(0.2 0.02 80);
+}
+.h6 {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.heat td.past:not(.h0) {
+  background: var(--no-soft);
+  color: var(--no);
+  box-shadow: inset 3px 0 var(--no);
+}
+.heat th.past {
+  color: var(--no);
+}
+.heat .total {
+  color: var(--ink-soft);
+  background: var(--surface);
+}
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+  margin: var(--space-2) 0 0;
+}
+.swatch {
+  width: 1.4rem;
+  height: 0.8rem;
+  border-radius: 2px;
+}
+
+/* ── Calendar (React Aria), after the element rules it refines ── */
+.react-aria-Calendar header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.react-aria-Calendar header h2 {
+  margin: 0;
+  font-size: var(--text-m);
+}
+.react-aria-Calendar .react-aria-Button {
+  min-width: 2rem;
+  min-height: 2rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  font: inherit;
+}
+.react-aria-CalendarGrid {
+  border-collapse: collapse;
+}
+.react-aria-CalendarGrid th {
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+  font-weight: 600;
+  padding: var(--space-1);
+}
+.react-aria-CalendarCell {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.react-aria-CalendarCell[data-outside-month] {
+  display: none;
+}
+.react-aria-CalendarCell[data-hovered] {
+  background: var(--surface);
+}
+.react-aria-CalendarCell[data-selected] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+.react-aria-CalendarCell[data-focus-visible] {
+  outline: var(--ring) solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ── Fällig ── */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+.react-aria-TagList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.react-aria-Tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.25rem;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: var(--text-s);
+  font-weight: 600;
+  border: 1px solid color-mix(in oklch, var(--accent) 35%, transparent);
+}
+.react-aria-Tag .react-aria-Button {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  font: inherit;
+}
+.react-aria-Tag .react-aria-Button:hover {
+  background: color-mix(in oklch, var(--accent) 25%, transparent);
+  color: var(--ink);
+}
+.react-aria-Switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target);
+  font-size: var(--text-s);
+  cursor: pointer;
+}
+.react-aria-Switch .indicator {
+  width: 2.25rem;
+  height: 1.3rem;
+  border-radius: var(--radius-pill);
+  background: var(--line);
+  position: relative;
+  transition: background 0.15s;
+}
+.react-aria-Switch .indicator::before {
+  content: "";
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--raised);
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.25);
+  transition: translate 0.15s;
+}
+.react-aria-Switch[data-selected] .indicator {
+  background: var(--accent);
+}
+.react-aria-Switch[data-selected] .indicator::before {
+  translate: 0.95rem 0;
+}
+.react-aria-Switch[data-focus-visible] .indicator {
+  outline: var(--ring) solid var(--accent);
+  outline-offset: 2px;
+}
+.list tbody tr:hover {
+  background: var(--surface);
+}
+.more {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 var(--space-4);
+  font: inherit;
+  font-weight: 600;
+  color: var(--on-accent);
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  text-decoration: none;
+}
+.button[data-disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
+.empty {
+  padding: var(--space-7) var(--space-4);
+  text-align: center;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+}
+.empty p {
+  margin-inline: auto;
+}
+.empty-title {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  margin: 0;
+}
+.skeleton {
+  height: 18rem;
+  border-radius: var(--radius);
+  background: linear-gradient(90deg, var(--surface), var(--sunk), var(--surface));
+  background-size: 200% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: shimmer 1.4s linear infinite;
+  }
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* ── Gerät ── */
+.verdict {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius);
+  margin: 0 0 var(--space-5);
+  box-shadow: inset 4px 0 var(--tone);
+}
+.verdict-icon {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.verdict p {
+  margin: 0;
+}
+.verdict-title {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.split {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+}
+@media (min-width: 52rem) {
+  .split {
+    grid-template-columns: minmax(0, var(--plate)) minmax(0, 1fr);
+  }
+}
+.card {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--space-4) var(--space-5);
+}
+.card > h2:first-child {
+  margin-top: 0;
+}
+.where-state {
+  font-size: var(--text-l);
+  margin: 0 0 var(--space-1);
+}
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-s);
+}
+.facts dt {
+  color: var(--ink-soft);
+}
+.facts dd {
+  margin: 0;
+}
+.cache {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-s);
+  font-size: var(--text-s);
+}
+
+/* The Typenschild: brass, four screws, the marking stamped. */
+.plate {
+  position: relative;
+  margin: 0;
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-s);
+  color: var(--brass-ink);
+  background: linear-gradient(160deg, var(--brass-1), var(--brass-2));
+  box-shadow:
+    var(--shadow),
+    inset 0 1px 0 oklch(1 0 0 / 0.35),
+    inset 0 0 0 1px oklch(0.3 0.05 70 / 0.25);
+}
+.plate .screw {
+  position: absolute;
+  width: var(--screw-size);
+  height: var(--screw-size);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, var(--brass-1), var(--screw));
+}
+.plate .tl {
+  top: 0.55rem;
+  left: 0.55rem;
+}
+.plate .tr {
+  top: 0.55rem;
+  right: 0.55rem;
+}
+.plate .bl {
+  bottom: 0.55rem;
+  left: 0.55rem;
+}
+.plate .br {
+  bottom: 0.55rem;
+  right: 0.55rem;
+}
+.plate-kicker {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--brass-ink-soft);
+}
+.plate dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+.plate dt {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--brass-ink-soft);
+  align-self: center;
+}
+.plate dd {
+  margin: 0;
+  font-weight: 600;
+}
+.stamp {
+  display: inline-block;
+  padding: 0 0.35rem;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.plate-ids {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-xs);
+  color: var(--brass-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.steps {
+  list-style: none;
+  counter-reset: step;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.steps > li {
+  counter-increment: step;
+  position: relative;
+  padding: var(--space-3) var(--space-4) var(--space-3) 3rem;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.steps > li::before {
+  content: counter(step);
+  position: absolute;
+  left: var(--space-3);
+  top: var(--space-3);
+  width: 1.6rem;
+  height: 1.6rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 700;
+  font-size: var(--text-s);
+}
+.step-head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.step-result {
+  font-weight: 700;
+}
+.steps p {
+  margin: var(--space-1) 0;
+  color: var(--ink-soft);
+}
+.react-aria-Disclosure .react-aria-Button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: var(--text-s);
+  cursor: pointer;
+}
+.react-aria-Disclosure .react-aria-Button::before {
+  content: "›";
+  transition: rotate 0.15s;
+}
+.react-aria-Disclosure[data-expanded] .react-aria-Button::before {
+  rotate: 90deg;
+}
+.steps blockquote {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--line);
+  color: var(--ink-soft);
+  font-size: var(--text-s);
+}
+
+.scrub {
+  margin: var(--space-6) 0 0;
+}
+.react-aria-Slider {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 44rem;
+}
+.react-aria-Slider .react-aria-SliderOutput {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.react-aria-SliderTrack {
+  position: relative;
+  height: 2.25rem;
+}
+.react-aria-SliderTrack::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 4px;
+  translate: 0 -50%;
+  border-radius: 2px;
+  background: var(--line);
+}
+.track-fill {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  height: 4px;
+  translate: 0 -50%;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.tick {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--raised);
+  border: 2px solid var(--edge);
+}
+.react-aria-SliderThumb {
+  top: 50%;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: linear-gradient(160deg, var(--brass-1), var(--brass-2));
+  box-shadow:
+    var(--shadow),
+    inset 0 0 0 1px oklch(0.3 0.05 70 / 0.35);
+}
+.react-aria-SliderThumb[data-focus-visible] {
+  outline: var(--ring) solid var(--accent);
+  outline-offset: 3px;
+}
+
+.timeline {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-3) 0 0;
+  border-inline-start: 2px solid var(--line);
+}
+.timeline li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: var(--space-3);
+  padding: var(--space-2) 0 var(--space-2) var(--space-4);
+}
+.timeline li::before {
+  content: "";
+  position: absolute;
+  left: -0.4rem;
+  top: 1rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--raised);
+  border: 2px solid var(--accent);
+}
+.timeline li.corrected::before {
+  border-color: var(--warn);
+}
+.timeline .when {
+  font-weight: 600;
+}
+.timeline .what {
+  display: grid;
+  gap: 2px;
+}
+.timeline del {
+  color: var(--ink-faint);
+  text-decoration-thickness: 1.5px;
+}
+.timeline ins {
+  text-decoration: none;
+}
+.timeline ins::before {
+  content: "→ ";
+  color: var(--warn);
+  font-weight: 700;
+}
+.timeline .meta a {
+  margin-inline-start: var(--space-2);
+}
+@media (max-width: 30rem) {
+  .timeline li {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+/* ── Platz ── */
+.roles {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.roles li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+}
+.role {
+  min-width: 7rem;
+  font-weight: 600;
+}
+
+/* ── ⌘K ── */
+.react-aria-ModalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  padding-top: 12vh;
+  background: oklch(0.2 0.01 70 / 0.35);
+  backdrop-filter: blur(2px);
+}
+.palette {
+  width: min(36rem, calc(100vw - 2rem));
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow);
+  outline: none;
+  overflow: hidden;
+}
+.palette .react-aria-SearchField {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.palette .react-aria-Input {
+  flex: 1;
+  min-height: 3.25rem;
+  padding: 0 var(--space-4);
+  font: inherit;
+  font-size: var(--text-l);
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+.palette .react-aria-SearchField .react-aria-Button {
+  margin-inline-end: var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+  font: inherit;
+  min-width: 2rem;
+  min-height: 2rem;
+}
+.palette .react-aria-Menu {
+  padding: var(--space-2);
+  outline: none;
+  max-height: 50vh;
+  overflow: auto;
+}
+.palette .react-aria-MenuSection header {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+}
+.palette .react-aria-MenuItem {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--target);
+  align-items: center;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  outline: none;
+}
+.palette .react-aria-MenuItem[data-focused] {
+  background: var(--accent-soft);
+}
+.palette-note {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line);
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+  max-width: none;
+}
+
+@media print {
+  .bar,
+  .timebar,
+  .foot {
+    display: none;
+  }
+}
+
+/* ── Fixes from the screenshot review ── */
+/* A mono heading keeps the heading's size; `.mono` alone would shrink it. */
+h1.mono {
+  font-size: var(--text-2xl);
+  letter-spacing: 0;
+}
+/* A closed step is one line; the heading wrapper adds no margin. */
+.steps .react-aria-Disclosure :is(h3, h4, [role="heading"]) {
+  margin: var(--space-1) 0 0;
+  font-size: inherit;
+}
+/* One column on a phone that never grows past the screen. */
+@media (max-width: 52rem) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.search-open span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

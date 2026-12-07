@@ -1,0 +1,21 @@
+# Development and test database. The owner role applies the schema; nameplated runs as
+# nameplate_app, which deploy/postgres/init.sql creates without any ownership.
+services:
+  postgres:
+    image: postgres:18
+    # Parallel queries share memory through /dev/shm; Docker's 64 MB default runs out at ×20.
+    shm_size: 512m
+    environment:
+      POSTGRES_USER: nameplate_owner
+      POSTGRES_PASSWORD: nameplate_owner
+      POSTGRES_DB: nameplate
+    ports:
+      - "127.0.0.1:${NAMEPLATE_POSTGRES_PORT:-55434}:5432"
+    volumes:
+      - ./deploy/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    command: ["postgres", "-c", "shared_buffers=512MB", "-c", "work_mem=32MB", "-c", "max_connections=200"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nameplate_owner -d nameplate"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

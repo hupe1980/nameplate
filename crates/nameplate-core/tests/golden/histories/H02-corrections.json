@@ -1,0 +1,100 @@
+{
+ "id": "H02-corrections",
+ "about": "Korrekturen: Einbautag verschieben, Ausbau zurücknehmen",
+ "steps": [
+  {
+   "id": "00000000-0000-7000-8000-0f0000000001",
+   "recorded_at": "2020-01-01T08:00:00Z",
+   "effective": "2020-01-01",
+   "source": "golden",
+   "kind": "bauart-recorded",
+   "bauart": "00000000-0000-7000-8000-0b0000000001",
+   "flag": "EMH",
+   "designation": "eHZ",
+   "row": "6.3"
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000002",
+   "recorded_at": "2024-01-10T08:00:00Z",
+   "effective": "2024-01-10",
+   "source": "golden",
+   "kind": "device-received",
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "bauart": "00000000-0000-7000-8000-0b0000000001",
+   "serial": "10000001",
+   "number": "Z-1",
+   "marking": "M23"
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000003",
+   "recorded_at": "2024-02-01T08:00:00Z",
+   "effective": "2024-02-01",
+   "source": "golden",
+   "kind": "installed",
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "place": {
+    "melo": "DE00056266802AO6G56M11SN51G21M24S"
+   },
+   "role": "meter"
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000004",
+   "recorded_at": "2024-03-01T10:00:00Z",
+   "effective": "2024-01-15",
+   "source": "golden",
+   "kind": "corrected",
+   "corrects": "00000000-0000-7000-8000-0f0000000003",
+   "replacement": {
+    "kind": "installed",
+    "device": "00000000-0000-7000-8000-0d0000000001",
+    "place": {
+     "melo": "DE00056266802AO6G56M11SN51G21M24S"
+    },
+    "role": "meter"
+   }
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000005",
+   "recorded_at": "2024-05-02T10:00:00Z",
+   "effective": "2024-05-01",
+   "source": "golden",
+   "kind": "removed",
+   "device": "00000000-0000-7000-8000-0d0000000001"
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000006",
+   "recorded_at": "2024-05-03T10:00:00Z",
+   "effective": "2024-05-01",
+   "source": "golden",
+   "kind": "corrected",
+   "corrects": "00000000-0000-7000-8000-0f0000000005",
+   "replacement": null
+  }
+ ],
+ "expect": [
+  {
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "on": "2024-01-20",
+   "lifecycle": "installed",
+   "place": "DE00056266802AO6G56M11SN51G21M24S"
+  },
+  {
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "on": "2024-01-20",
+   "known_at": "2024-02-15T00:00:00Z",
+   "lifecycle": "in-stock"
+  },
+  {
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "on": "2024-06-01",
+   "lifecycle": "installed",
+   "place": "DE00056266802AO6G56M11SN51G21M24S"
+  },
+  {
+   "device": "00000000-0000-7000-8000-0d0000000001",
+   "on": "2024-06-01",
+   "known_at": "2024-05-02T12:00:00Z",
+   "lifecycle": "in-stock"
+  }
+ ]
+}

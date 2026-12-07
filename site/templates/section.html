@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="wrap docs">
+  {% include "docs-nav.html" %}
+  <article class="prose">
+    <h1>{{ section.title }}</h1>
+    {{ section.content | safe }}
+    {%- for group in section.extra.groups %}
+    <h2>{{ group }}</h2>
+    <ul class="cards">
+    {%- for p in section.pages %}{% if p.extra.group == group %}
+      <li><a href="{{ p.permalink | safe }}"><strong>{{ p.title }}</strong><span>{{ p.description }}</span></a></li>{% endif %}
+    {%- endfor %}
+    </ul>
+    {%- endfor %}
+  </article>
+</div>
+{% endblock %}
