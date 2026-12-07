@@ -1,0 +1,115 @@
+[
+  {
+    "why": "a failure without a reason",
+    "set": {
+      "state": "failed"
+    }
+  },
+  {
+    "why": "a state TMF697 does not have",
+    "set": {
+      "state": "erledigt"
+    }
+  },
+  {
+    "why": "completed without lines",
+    "set": {
+      "state": "completed"
+    },
+    "drop": [
+      "lines"
+    ]
+  },
+  {
+    "why": "a completed line without the day it was done",
+    "set": {
+      "lines": [
+        {
+          "id": "1",
+          "state": "completed"
+        }
+      ]
+    }
+  },
+  {
+    "why": "a reading as a float",
+    "set": {
+      "lines": [
+        {
+          "id": "1",
+          "state": "completed",
+          "done_on": "2027-03-04",
+          "removed": {
+            "serial": "X1",
+            "readings": [
+              {
+                "obis": "1-0:1.8.0",
+                "value": 18342.7,
+                "unit": "kWh",
+                "at": "2027-03-04T08:41:00Z"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "why": "a person as the firm's worker inside a device",
+    "set": {
+      "lines": [
+        {
+          "id": "1",
+          "state": "completed",
+          "done_on": "2027-03-04",
+          "installed": {
+            "serial": "X2",
+            "fitter": "Max Muster"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "why": "a metrology concern as free text",
+    "set": {
+      "lines": [
+        {
+          "id": "1",
+          "state": "completed",
+          "done_on": "2027-03-04",
+          "metrology_concern": {
+            "code": "Plombe beschädigt"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "why": "evidence without a digest",
+    "set": {
+      "lines": [
+        {
+          "id": "1",
+          "state": "completed",
+          "done_on": "2027-03-04",
+          "evidence": [
+            {
+              "kind": "plate-photo",
+              "ref": "https://field.example/c/3"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "why": "an unknown reason code",
+    "set": {
+      "state": "failed",
+      "reason": {
+        "code": "kunde.nicht.da"
+      }
+    }
+  }
+]

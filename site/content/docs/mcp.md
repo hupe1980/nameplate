@@ -1,6 +1,6 @@
 +++
 title = "MCP"
-description = "Eichfristen für KI-Assistenten: Befunde, Geräte, Plätze, Pläne, Lose und Horizont per Model Context Protocol, nur lesend, mit Herleitung."
+description = "Eichfristen für KI-Assistenten: Befunde, Geräte, Plätze, Pläne, Aufträge, Lose und Horizont per Model Context Protocol, nur lesend, mit Herleitung."
 weight = 90
 
 [extra]
@@ -49,6 +49,8 @@ das Ergebnis zusammenfasst. Was der Assistent sagt, lässt sich so an der Herlei
 | `search` | `q` | `GET /api/v1/search` |
 | `list_plans` | | `GET /api/v1/plans` |
 | `get_plan` | `id` (Id oder `P-3`) | `GET /api/v1/plans/{id}` |
+| `plan_work` | `id`, `state`, `after` | `GET /api/v1/plans/{id}/work` |
+| `work_request` | `reference` | `GET /api/v1/work/{reference}` |
 | `list_lots` | `land`, `capacity`, `on` | `GET /api/v1/lots` |
 | `get_lot` | `id`, `land`, `capacity`, `on`, `category` | `GET /api/v1/lots/{id}` |
 
@@ -64,7 +66,7 @@ Alle Werkzeuge tragen `readOnlyHint: true`. Ein Assistent kann nichts erfassen, 
 berichtigen und keinen Plan anlegen oder festschreiben; Fakten kommen nur über `POST /api/v1/facts` oder `nameplated record`, also von
 einem System oder Menschen, der dafür einsteht.
 
-Der Server ist zustandslos (keine Sitzungen) und prüft den `Host`-Kopf: nur `localhost`,
-`127.0.0.1` und `::1` kommen durch, so dass eine fremde Webseite ihn nicht über DNS-Rebinding
-erreicht. Wie alles an `nameplated` bindet er nur an Loopback; siehe
-[Betrieb](@/docs/betrieb.md#was-du-davorstellen-musst).
+Der Server ist zustandslos (keine Sitzungen). Ohne Anmeldung bindet er nur an Loopback und
+lässt nur den `Host` `localhost`, `127.0.0.1` und `::1` durch, so dass eine fremde Webseite ihn
+nicht über DNS-Rebinding erreicht. Mit [Anmeldung](@/docs/anmeldung.md) braucht jede Anfrage
+ein Token; `nameplate:read` genügt, denn der Server liest nur.

@@ -1,7 +1,7 @@
 // Pläne: a draft is typed with the keyboard, its preview computed as you type, a scenario
 // taken, the draft saved and committed. A committed plan writes to the shared register, so
 // its scope is narrow and its capacity leaves no device late. The title is text: markup in it is shown literally and runs nothing.
-// [005-plaene/SR-006]
+// [005-plaene/SR-006] [008-auftraege/SR-009]
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
@@ -74,6 +74,21 @@ test("a draft is previewed, a scenario taken, saved and committed", async ({ pag
   expect(await page.evaluate(() => (window as { __pwned?: number }).__pwned)).toBeUndefined();
   await expect(page.getByRole("heading", { name: "Wellen" })).toBeVisible();
   await axe(page);
+
+  // Its Aufträge: built, shown, not sent (no NAMEPLATE_WORK_URL); one opens in a drawer.
+  const work = page.getByRole("region", { name: "Aufträge", exact: true });
+  await expect(work.getByText("Schattenbetrieb: nichts wird gesendet.")).toBeVisible();
+  await work.getByRole("radio", { name: /bereit/ }).click();
+  await expect(work.getByRole("radio", { name: /bereit/ })).toBeChecked();
+  await work.getByRole("button", { name: /^Auftrag nameplate:plan\/P-\d+\/0001/ }).click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.getByRole("heading", { name: /P-\d+\/0001/ })).toBeVisible();
+  await expect(drawer.getByText("Noch keine Rückmeldung aus dem Feld.")).toBeVisible();
+  await drawer.getByText("Auftrag als JSON").click();
+  await expect(drawer.locator("pre")).toContainText('"profile": "work-request@1"');
+  await axe(page);
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
 
   const number = (page.url().match(/P-\d+/) ?? [""])[0];
   await page

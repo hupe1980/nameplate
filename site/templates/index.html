@@ -24,11 +24,12 @@
         "Lose aus dem Register: Countdown zum Prüfbeginn, Losakte, Bescheid",
         "Register des Gerätebestands mit Stichtag und Kenntnisstand",
         "Pläne für den Zählerwechsel: Besuche je Monat, ein Besuch je Gebäude",
+        "Aufträge an den Außendienst (work-request@1), Rückmeldungen als Ausbau und Einbau im Register",
         "Abgleich mit dem ERP: CSV und SAP IS-U, Vorschau, Übernahme als Änderungssatz",
-        "Befunde: acht Prüfungen über dem Bestand, mit Vorschrift und erstem Schritt",
+        "Befunde: neun Prüfungen über dem Bestand, mit Vorschrift und erstem Schritt",
         "KI-Vorschläge, geprüft und gekennzeichnet: Frage als Abfrage, Typenschild vom Foto",
         "Regelwächter: jedes Zitat wöchentlich gegen den veröffentlichten Gesetzestext geprüft",
-        "REST-API, MCP-Server, Webhooks und CloudEvents"
+        "REST-API, MCP-Server, Webhooks und CloudEvents, Anmeldung über OAuth 2.0 (RFC 9068)"
       ] },
     { "@type": "FAQPage",
       "mainEntity": [
@@ -99,7 +100,7 @@
     <div class="feature-text">
       <p class="eyebrow">Befunde</p>
       <h3>Was du tun musst, das Dringendste zuerst</h3>
-      <p>Eingebaut nach Ablauf der Eichfrist, vorzeitig beendet, kein Fristbeginn bekannt, das ERP rechnet anders, abgelaufen im Lager: acht Prüfungen über dem ganzen Bestand, jede mit ihrer Vorschrift im Wortlaut und dem ersten Schritt. Nichts wird abgehakt; ein Befund endet, wenn sich die Fakten ändern.</p>
+      <p>Eingebaut nach Ablauf der Eichfrist, vorzeitig beendet, kein Fristbeginn bekannt, das ERP rechnet anders, abgelaufen im Lager: neun Prüfungen über dem ganzen Bestand, jede mit ihrer Vorschrift im Wortlaut und dem ersten Schritt. Nichts wird abgehakt; ein Befund endet, wenn sich die Fakten ändern.</p>
       <p><a href="{{ get_url(path='@/docs/befunde.md') | safe }}">Die Befunde →</a></p>
     </div>
     {{<shot name="findings" alt="Befunde von Stadtwerke Musterstadt: zuerst die eingebauten Geräte nach Ablauf der Eichfrist" />}}
@@ -108,7 +109,7 @@
     <div class="feature-text">
       <p class="eyebrow">Pläne</p>
       <h3>Was fällig ist, als Besuche je Monat</h3>
-      <p>Eine Abfrage, die Kapazität deines Teams, ein Besuch je Gebäude über alle Sparten. nameplate verteilt nach Fälligkeit, zeigt jedes Gerät, das zu spät käme, und rechnet Szenarien daneben. Festgeschrieben misst das Register den Fortschritt selbst.</p>
+      <p>Eine Abfrage, die Kapazität deines Teams, ein Besuch je Gebäude über alle Sparten. nameplate verteilt nach Fälligkeit, zeigt jedes Gerät, das zu spät käme, und rechnet Szenarien daneben. Festgeschrieben wird jeder Besuch ein Auftrag für den Außendienst; was zurückkommt, steht als Ausbau und Einbau im Register, mit der neuen Frist.</p>
       <p><a href="{{ get_url(path='@/docs/plaene.md') | safe }}">Pläne →</a></p>
     </div>
     {{<shot name="plan" alt="Ein Plan für die Gaszähler mit Frist 2027: 1.242 Besuche in fünf Monaten, keiner nach Frist, darunter die Szenarien" />}}
@@ -147,9 +148,10 @@
       <p class="eyebrow">Die Schnittstelle ist das Produkt</p>
       <h2 id="api">Für deine Systeme und deine Assistenten</h2>
       <ul class="ticks">
-        <li><strong>REST-API</strong> mit OpenAPI 3.1: Geräte abfragen, Befunde, Plätze, Horizont und Pläne, und Fakten schreiben. <a href="{{ get_url(path='@/docs/api.md') | safe }}">API</a></li>
+        <li><strong>REST-API</strong> mit OpenAPI 3.1: Geräte abfragen, Befunde, Plätze, Horizont, Pläne und Aufträge, und Fakten schreiben; mit Anmeldung über deinen Identity-Provider. <a href="{{ get_url(path='@/docs/api.md') | safe }}">API</a></li>
         <li><strong>Ereignisse</strong> als CloudEvents, abholbar als Feed oder zugestellt als Standard Webhooks mit Signatur. <a href="{{ get_url(path='@/docs/ereignisse.md') | safe }}">Ereignisse</a></li>
         <li><strong>MCP</strong> für KI-Assistenten: lesen, mit derselben Herleitung, nie schreiben. <a href="{{ get_url(path='@/docs/mcp.md') | safe }}">MCP</a></li>
+        <li><strong>Aufträge</strong> im offenen Vertrag work-request@1 an dein Field-Service-System, Rückmeldungen signiert zurück. <a href="{{ get_url(path='@/docs/auftraege.md') | safe }}">Aufträge</a></li>
         <li><strong>Ein Vertrag</strong> für die Regel: dieselben Bytes im Browser, auf der Kommandozeile und in Rust. <a href="{{ get_url(path='@/docs/vertrag.md') | safe }}">Vertrag</a></li>
       </ul>
     </div>

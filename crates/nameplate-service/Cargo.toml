@@ -7,10 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-description = "The service shell of the nameplate asset register: configuration, probes, telemetry, problem+json and the desk's headers for a daemon of your own"
+description = "The service shell of the nameplate asset register for a daemon of your own: settings, probes, sign-in (RFC 9068), Standard Webhooks, problem+json"
 documentation = "https://docs.rs/nameplate-service"
 readme = "README.md"
-keywords = ["service", "asset-management", "utility", "configuration"]
+keywords = ["service", "asset-management", "utility", "oauth", "webhooks"]
 categories = ["config", "web-programming"]
 include = ["/src", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
 
@@ -35,6 +35,8 @@ base64 = { version = "0.22", default-features = false, features = ["std"] }
 hmac = "0.13"
 sha2 = { workspace = true }
 utoipa = { version = "5.5", default-features = false, features = ["macros"], optional = true }
+# Sign-in: RFC 9068 access tokens checked against the issuer's JWKS; aws-lc-rs, no `rsa`.
+jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs"] }
 
 [dev-dependencies]
 tokio = { version = "1.45", features = ["rt-multi-thread", "macros"] }

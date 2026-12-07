@@ -28,7 +28,7 @@ serde = { workspace = true, optional = true }
 jiff = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
-cloudevents-kit = { version = "0.1", default-features = false, features = ["json"], optional = true }
+cloudevents-kit = { version = "0.2", default-features = false, features = ["json"], optional = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }

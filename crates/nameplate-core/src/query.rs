@@ -74,6 +74,9 @@ pub struct Entry {
     pub plans: Vec<Planned>,
     /// The candidate lot it belongs to when installed ([`crate::lose::lot_of`]).
     pub lot: Option<LotId>,
+    /// The day the oldest note of a field outcome no person has settled arrived: work
+    /// product like `plans`, so the store fills it and the replay leaves it empty.
+    pub work_note: Option<Date>,
 }
 
 /// A device's visit in a committed plan.
@@ -124,6 +127,7 @@ impl Entry {
                 e.is_some_and(|e| e.ended_early_on.is_some()),
                 f.map_or(0, |f| f.extended),
             ),
+            work_note: None,
         }
     }
 
@@ -231,7 +235,7 @@ impl Key {
     }
 
     /// The keyword values, or none when the key takes free text.
-    fn words(self) -> &'static [&'static str] {
+    pub(crate) fn words(self) -> &'static [&'static str] {
         match self {
             Self::Status => &["gültig", "läuft-ab", "abgelaufen", "vorzeitig", "ohne-frist"],
             Self::Ist => &["eingebaut", "lager"],
@@ -242,6 +246,7 @@ impl Key {
                 "erp",
                 "ohne-beginn",
                 "ohne-grundlage",
+                "auftrag",
                 "bald",
                 "nach-frist",
                 "lager",
@@ -930,6 +935,7 @@ mod tests {
 
     fn entry() -> Entry {
         Entry {
+            work_note: None,
             id: Uuid::nil(),
             number: "4711".into(),
             serial: "S-1".into(),

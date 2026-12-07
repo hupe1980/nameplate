@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.4.0 (2026-12-08)
+
+Plans reach the field, and the register may leave the machine. **Breaking**: the schema
+changed (no migration; recreate the database).
+
+- **Aufträge**: committing a plan freezes each visit as a `work-request@1` Request (TMF697,
+  at most 20 lines, `client_reference` `nameplate:plan/P-3/0042`). Without
+  `NAMEPLATE_WORK_URL` nothing is sent (Schattenbetrieb); with it, a worker POSTs each one
+  with an OAuth client-credentials token and `Idempotency-Key`, once, retried with backoff.
+  Outcomes arrive as CloudEvents signed under Standard Webhooks on their own listener
+  (`NAMEPLATE_HOOKS_BIND`); a completed line records removal, receipt and installation in
+  the old device's role, so the new meter has its Frist. Redelivery records nothing. What
+  does not fit becomes a note and the Befund `auftrag`. `/api/v1/plans/{id}/work`,
+  `/api/v1/work/{reference}`, `nameplated work show|export|receive`, MCP `plan_work` and
+  `work_request`, the plan page's **Aufträge**.
+- **Anmeldung**: with `NAMEPLATE_AUTH_ISSUER`, `_AUDIENCE`, `_JWKS_FILE` and
+  `NAMEPLATE_PUBLIC_URL`, nameplated binds any address and `/api/` and `/mcp` take RFC 9068
+  access tokens (`nameplate:read`, `nameplate:write`), with RFC 6750 challenges and RFC 9728
+  metadata. Without them, loopback only as before.
+- **nameplate-service** carries both, `auth` and a hooks listener, for a daemon of your own;
+  see the example `own_daemon` and the page *Eigener Dienst*.
+- J13, the Turnuswechsel end to end (6,000 devices, plan to new Frist), runs as a test.
+- cloudevents-kit 0.2, jsonwebtoken 12 (aws-lc-rs).
+
 ## 0.3.0 (2026-12-07)
 
 Lots from the register, AI proposals with evals, and a watch on the law. **Breaking**: the

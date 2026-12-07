@@ -1,6 +1,6 @@
 +++
 title = "Status und Grenzen"
-description = "Wo nameplate steht und was es nicht tut: keine Entscheidung statt der Eichbehörde, keine Anmeldung, Fristen nur für Messgeräte der Versorgung."
+description = "Wo nameplate steht und was es nicht tut: keine Entscheidung statt der Eichbehörde, keine Rollen, Fristen nur für Messgeräte der Versorgung."
 weight = 120
 
 [extra]
@@ -17,8 +17,12 @@ group = "Betreiben"
 
 - **Keine Entscheidung.** nameplate rechnet nach, was MessEG, MessEV und GM-VA SPV vorgeben.
   Ob eine Frist verlängert wird, entscheidet die Eichbehörde.
-- **Keine Anmeldung, keine Rechte.** Das Register lauscht nur auf dieser Maschine. Wer es im
-  Netz anbietet, stellt einen Proxy davor, der anmeldet (siehe [Betrieb](@/docs/betrieb.md)).
+- **Lesen oder schreiben, keine feineren Rechte.** Die [Anmeldung](@/docs/anmeldung.md) kennt
+  zwei Scopes. Wer schreiben darf, darf alles schreiben; Rollen je Sparte oder Netzgebiet gibt
+  es nicht.
+- **Aufträge ohne Storno.** Der Vertrag `work-request@1` kennt noch keine Stornierung: einen
+  gesendeten [Auftrag](@/docs/auftraege.md) eines zurückgezogenen Plans storniert ein Mensch
+  beim Außendienst.
 - **Gleichartigkeit, soweit das Register sie kennt.** Ein [Los](@/docs/lose.md) fasst Geräte
   gleicher Bauart, gleichen Fristendes und gleicher Vorverlängerung zusammen. Revision,
   Messbereich, Fehlergrenzen und Softwarestand führt das Register nicht: die prüfst du selbst.

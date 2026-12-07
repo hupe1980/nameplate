@@ -59,6 +59,9 @@ export interface paths {
   "/api/v1/plans/{id}/withdraw": {
     post: operations["withdrawPlan"];
   };
+  "/api/v1/plans/{id}/work": {
+    get: operations["getPlanWork"];
+  };
   "/api/v1/profiles": {
     get: operations["listProfiles"];
   };
@@ -85,6 +88,15 @@ export interface paths {
   };
   "/api/v1/search": {
     get: operations["search"];
+  };
+  "/api/v1/work/{reference}": {
+    get: operations["getWorkRequest"];
+  };
+  "/api/v1/work/{reference}/lines/{line}/retry": {
+    post: operations["retryWorkLine"];
+  };
+  "/api/v1/work/{reference}/lines/{line}/settle": {
+    post: operations["settleWorkLine"];
   };
 }
 
@@ -402,6 +414,19 @@ export interface components {
       /** The setting it is about. */
       field?: string | null | undefined;
     };
+    /** One outcome received. */
+    EventAnswer: {
+      /** Its CloudEvents `source`. */
+      source: string;
+      /** Its CloudEvents `id`. */
+      id: string;
+      /** The state it reported. */
+      state: string;
+      /** When the field reached it. */
+      at: string;
+      /** When nameplate received it. */
+      received_at: string;
+    };
     /** A page of the event feed. */
     EventPage: {
       /** The events after the cursor, oldest first. */
@@ -692,6 +717,27 @@ export interface components {
       /** Days from the deadline to the month's end. */
       risk_days?: number | null | undefined;
     };
+    /** One line of a request. */
+    LineAnswer: {
+      /** `1` … `20`. */
+      line: string;
+      /** The requested device. */
+      device: string;
+      /** Its number. */
+      number?: string | null | undefined;
+      /** Its place at the commit; a reported installation goes there. */
+      place: string;
+      /** The field's state of the line. */
+      state?: string | null | undefined;
+      /** The day done. */
+      done_on?: string | null | undefined;
+      /** What the outcome left for a person. */
+      notes: (components["schemas"]["NoteAnswer"])[];
+      /** When a person settled the notes. */
+      settled_at?: string | null | undefined;
+      /** Who. */
+      settled_by?: string | null | undefined;
+    };
     /** One device of a list. */
     ListItem: {
       /** The device. */
@@ -807,6 +853,14 @@ Stichprobe in nameplate, or their Bauart names none. */
       devices: number;
       /** Devices late in it. */
       late: number;
+    };
+    /** What a line left for a person. */
+    NoteAnswer: {
+      /** `plate-differs`, `bauart-unknown`, `number-assumed`, `marking-differs`,
+`metrology-concern`, `not-recorded` … */
+      code: string;
+      /** What to do, in German. */
+      text: string;
     };
     /** A year and its count. */
     Peak: {
@@ -1157,6 +1211,61 @@ Stichprobe in nameplate, or their Bauart names none. */
       fristen: components["schemas"]["Fristen"];
       import?: null | components["schemas"]["Committed"] | undefined;
     };
+    /** One request: its summary, the document as sent, its lines and the outcomes received. */
+    RequestAnswer: components["schemas"]["RequestSummary"] & {
+      /** The plan's id. */
+      plan: string;
+      /** The work-request@1 Request, frozen at the commit. */
+      document: Record<string, unknown>;
+      /** The lines. */
+      lines: (components["schemas"]["LineAnswer"])[];
+      /** The outcomes received, newest first. */
+      events: (components["schemas"]["EventAnswer"])[];
+    };
+    /** One request in a list. */
+    RequestSummary: {
+      /** Its `client_reference`. */
+      reference: string;
+      /** The visit. */
+      visit: number;
+      /** The part, from 1; a building of more than 20 lines has several. */
+      part: number;
+      /** `ready`, `sent`, `withdrawn` or a TMF697 state (`acknowledged`, `inProgress`, `completed` …). */
+      state: string;
+      /** The state in German. */
+      state_label: string;
+      /** When it reached it. */
+      state_at: string;
+      /** The window's first day. */
+      earliest?: string | null | undefined;
+      /** Its last day. */
+      due?: string | null | undefined;
+      /** The site: the building's or the place's key. */
+      site: string;
+      /** Lines in all. */
+      lines_total: number;
+      /** Lines done. */
+      lines_done: number;
+      /** Lines with unsettled notes. */
+      open_notes: number;
+      /** Sending attempts since the last success. */
+      attempts: number;
+      /** The last sending error. */
+      last_error?: string | null | undefined;
+      /** The field's or the endpoint's reason. */
+      reason?: string | null | undefined;
+      /** The field's work order id. */
+      work_order?: string | null | undefined;
+      /** Sent and unfinished when its plan was withdrawn: cancel it by hand. */
+      cancel_by_hand: boolean;
+    };
+    /** What applying a line again did. */
+    RetryAnswer: {
+      /** Facts recorded now. */
+      recorded: number;
+      /** The notes it leaves, by code. */
+      notes: (string)[];
+    };
     /** A paragraph, quoted. */
     RuleRef: {
       /** The short citation. */
@@ -1186,6 +1295,11 @@ Stichprobe in nameplate, or their Bauart names none. */
       device?: string | null | undefined;
       /** A place with this key that has had something installed. */
       place?: string | null | undefined;
+    };
+    /** Who settles a line's notes. */
+    SettleInput: {
+      /** Who: 1–64 characters; a signed-in caller is recorded by its `sub` instead. */
+      by?: string | null | undefined;
     };
     /** A device in a role over a span of days. */
     Slot: {
@@ -1273,6 +1387,23 @@ Stichprobe in nameplate, or their Bauart names none. */
       by: string;
       /** Why: 1–500 characters. */
       why: string;
+    };
+    /** A plan's Aufträge: counts by state and one page of requests. */
+    WorkAnswer: {
+      /** Nothing is sent: no receiving endpoint is set (Schattenbetrieb). */
+      shadow: boolean;
+      /** Where requests go, as an origin, when one is set. */
+      endpoint?: string | null | undefined;
+      /** Requests per state. */
+      counts: Record<string, number>;
+      /** Members in no request: their Bauart has no Anlage 7 row. */
+      left_out: number;
+      /** Lines with notes no person has settled. */
+      open_notes: number;
+      /** The page, in plan order. */
+      requests: (components["schemas"]["RequestSummary"])[];
+      /** Pass as `after` for the next page. */
+      next?: string | null | undefined;
     };
     /** A row the proposal reads worse. */
     WorseLine: {
@@ -1984,6 +2115,38 @@ export interface operations {
       };
     };
   };
+  getPlanWork: {
+    parameters: {
+      query?: {
+        state?: string | undefined;
+        after?: string | undefined;
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["WorkAnswer"] };
+      };
+      400: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      404: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
   listProfiles: {
     parameters: {
       query?: never;
@@ -2266,6 +2429,107 @@ export interface operations {
       200: {
         headers: { [name: string]: unknown };
         content: { "application/json": components["schemas"]["SearchAnswer"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  getWorkRequest: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        reference: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["RequestAnswer"] };
+      };
+      404: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  retryWorkLine: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        reference: string;
+        line: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: { "application/json": Record<string, unknown> };
+    };
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["RetryAnswer"] };
+      };
+      403: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      404: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      409: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  settleWorkLine: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        reference: string;
+        line: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["SettleInput"] };
+    };
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["RequestAnswer"] };
+      };
+      400: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      403: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      404: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      409: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
       };
       503: {
         headers: { [name: string]: unknown };

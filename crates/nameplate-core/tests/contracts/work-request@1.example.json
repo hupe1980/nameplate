@@ -1,0 +1,82 @@
+{
+  "profile": "work-request@1",
+  "client_reference": "nameplate:plan/P-7/0042",
+  "work_order": {
+    "id": "job-2026-11873"
+  },
+  "state": "completed",
+  "lines": [
+    {
+      "id": "1",
+      "state": "completed",
+      "done_on": "2027-03-04",
+      "removed": {
+        "number": "Z-100233",
+        "serial": "12345678",
+        "identification": "1EMH0012345678",
+        "manufacturer": "EMH",
+        "marking_year": 2019,
+        "readings": [
+          {
+            "obis": "1-0:1.8.0",
+            "value": "18342.7",
+            "unit": "kWh",
+            "at": "2027-03-04T08:41:00Z"
+          }
+        ],
+        "seals_intact": true
+      },
+      "installed": {
+        "serial": "60098765",
+        "identification": "1ESY1160098765",
+        "manufacturer": "ESY",
+        "approval": "DE-16-MI003-PTB012",
+        "marking_year": 2026,
+        "readings": [
+          {
+            "obis": "1-0:1.8.0",
+            "value": "0.0",
+            "unit": "kWh",
+            "at": "2027-03-04T08:55:00Z"
+          }
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "plate-photo",
+          "ref": "https://field.example/api/v1/jobs/job-2026-11873/captures/3",
+          "digest": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "state": "completed",
+      "done_on": "2027-03-04",
+      "removed": {
+        "serial": "71234567",
+        "manufacturer": "ITF",
+        "marking_year": 2020,
+        "readings": [
+          {
+            "obis": "7-0:3.0.0",
+            "value": "4123.25",
+            "unit": "m3",
+            "at": "2027-03-04T09:10:00Z"
+          }
+        ],
+        "seals_intact": false
+      },
+      "installed": {
+        "serial": "71998877",
+        "manufacturer": "ITF",
+        "marking_year": 2026
+      },
+      "metrology_concern": {
+        "code": "seal-broken"
+      }
+    }
+  ],
+  "firm": "firm-elektro-maier",
+  "at": "2027-03-04T09:30:00Z"
+}

@@ -34,6 +34,8 @@ futures-util = { version = "0.3", default-features = false }
 # The webhook: one HTTPS client, rustls only, no redirects.
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 url = "2.5"
+# Choosing the MCP service per call (signed in or local).
+tower = { version = "0.5", default-features = false, features = ["util"] }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 # The read-only MCP server at `/mcp`: stateless Streamable HTTP, typed tools.
 rmcp = { version = "3.12", default-features = false, features = ["server", "macros", "transport-streamable-http-server"] }
@@ -53,6 +55,8 @@ tower = { version = "0.5", default-features = false, features = ["util"] }
 tokio = { version = "1.45", features = ["test-util"] }
 # A tool's structured answer checked against its declared output schema.
 jsonschema = { version = "0.56", default-features = false }
+# Access tokens for the sign-in tests.
+jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs"] }
 
 [lints]
 workspace = true

@@ -1,6 +1,6 @@
 // One plan. A draft is a form with its schedule beside it, computed by nameplated as you
 // type and saved only when you say so; a committed plan shows its waves, how many visits
-// the register already counts as done, and what comes next.
+// the register already counts as done, what comes next, and its Aufträge.
 
 import { parseDate } from "@internationalized/date";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -31,6 +31,7 @@ import { Head, Pending, ScrollRegion } from "../design/parts.tsx";
 import { count, day, instant, month, monthShort } from "../format/format.ts";
 import { without } from "../format/query.ts";
 import { t } from "../i18n/de.ts";
+import { PlanWork } from "./PlanWork.tsx";
 
 type PlanAnswer = Schemas["PlanAnswer"];
 type Settings = Schemas["PlanInput"];
@@ -748,6 +749,7 @@ function Committed({ plan }: { plan: PlanAnswer }) {
           )}
         </>
       )}
+      {plan.state !== "draft" && <PlanWork plan={plan.id} />}
       {plan.state === "committed" && <Withdraw plan={plan} />}
     </>
   );

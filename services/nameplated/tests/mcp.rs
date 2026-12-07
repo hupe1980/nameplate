@@ -83,7 +83,9 @@ async fn the_handshake_and_the_tools_are_read_only_and_typed() {
             "list_lots",
             "list_plans",
             "place",
-            "search"
+            "plan_work",
+            "search",
+            "work_request"
         ]
     );
     for t in &tools {

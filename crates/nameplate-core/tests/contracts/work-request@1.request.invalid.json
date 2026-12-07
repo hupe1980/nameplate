@@ -1,0 +1,294 @@
+[
+  {
+    "why": "no due date",
+    "drop": [
+      "due_date"
+    ]
+  },
+  {
+    "why": "an exchange without the device to remove",
+    "set": {
+      "lines": [
+        {
+          "id": "1",
+          "kind": "exchange",
+          "medium": "electricity",
+          "install": {
+            "class": "mME"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "why": "an inspection that installs",
+    "set": {
+      "lines": [
+        {
+          "id": "1",
+          "kind": "inspect",
+          "medium": "gas",
+          "device": {
+            "serial": "G1"
+          },
+          "install": {
+            "class": "G4"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "why": "a kind TMF697 profile does not have",
+    "set": {
+      "lines": [
+        {
+          "id": "1",
+          "kind": "tausch",
+          "medium": "electricity",
+          "device": {
+            "serial": "Z1"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "why": "more than 20 lines in one visit",
+    "set": {
+      "lines": [
+        {
+          "id": "0",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W0"
+          }
+        },
+        {
+          "id": "1",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W1"
+          }
+        },
+        {
+          "id": "2",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W2"
+          }
+        },
+        {
+          "id": "3",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W3"
+          }
+        },
+        {
+          "id": "4",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W4"
+          }
+        },
+        {
+          "id": "5",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W5"
+          }
+        },
+        {
+          "id": "6",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W6"
+          }
+        },
+        {
+          "id": "7",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W7"
+          }
+        },
+        {
+          "id": "8",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W8"
+          }
+        },
+        {
+          "id": "9",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W9"
+          }
+        },
+        {
+          "id": "10",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W10"
+          }
+        },
+        {
+          "id": "11",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W11"
+          }
+        },
+        {
+          "id": "12",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W12"
+          }
+        },
+        {
+          "id": "13",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W13"
+          }
+        },
+        {
+          "id": "14",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W14"
+          }
+        },
+        {
+          "id": "15",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W15"
+          }
+        },
+        {
+          "id": "16",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W16"
+          }
+        },
+        {
+          "id": "17",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W17"
+          }
+        },
+        {
+          "id": "18",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W18"
+          }
+        },
+        {
+          "id": "19",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W19"
+          }
+        },
+        {
+          "id": "20",
+          "kind": "inspect",
+          "medium": "heat",
+          "device": {
+            "serial": "W20"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "why": "a priority outside 0–4",
+    "set": {
+      "priority": 7
+    }
+  },
+  {
+    "why": "a metering point that is not a Messlokation id",
+    "set": {
+      "site": {
+        "id": "site-4711",
+        "metering_point": "51238696788"
+      }
+    }
+  },
+  {
+    "why": "an exchange that names neither a class nor a model to install",
+    "set": {
+      "lines": [
+        {
+          "id": "1",
+          "kind": "exchange",
+          "medium": "electricity",
+          "device": {
+            "serial": "12345678"
+          },
+          "install": {}
+        }
+      ]
+    }
+  },
+  {
+    "why": "an identification number that is not DIN 43863-5",
+    "set": {
+      "lines": [
+        {
+          "id": "1",
+          "kind": "remove",
+          "medium": "electricity",
+          "device": {
+            "serial": "12345678",
+            "identification": "EMH12345678"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "why": "a line's metering point that is not a Messlokation id",
+    "set": {
+      "lines": [
+        {
+          "id": "1",
+          "kind": "remove",
+          "medium": "gas",
+          "metering_point": "DE123",
+          "device": {
+            "serial": "G1"
+          }
+        }
+      ]
+    }
+  }
+]

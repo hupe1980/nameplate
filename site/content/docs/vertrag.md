@@ -66,7 +66,7 @@ Jede Antwort trägt `"contract": "nameplate.rule/1"`, ihr `op`, das Ergebnis unt
   "steps": [ { "text": "…", "rule": "MessEV § 34 Abs. 2 Satz 1", "quote": "…",
                "source": "de-messev-34", "inputs": { "arithmetic_end": "2027-12-31" },
                "result": "31.12.2027", "date": "2027-12-31", "inference": false } ],
-  "rule_version": { "nameplate": "0.3.0", "metering": "0.34", "MessEG": "2024-10-23",
+  "rule_version": { "nameplate": "0.4.0", "metering": "0.34", "MessEG": "2024-10-23",
                   "MessEV": "2024-12-11", "GM-VA SPV": "2023-11-07" } }
 ```
 

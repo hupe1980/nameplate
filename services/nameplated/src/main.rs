@@ -170,6 +170,11 @@ enum Command {
         #[arg(long)]
         losakte: Option<std::path::PathBuf>,
     },
+    /// A committed plan's Aufträge (work-request@1): list, show, export, receive an outcome.
+    Work {
+        #[command(subcommand)]
+        action: WorkAction,
+    },
     /// Derive every Frist again: a dry run reports, `--apply` writes.
     Rederive {
         #[arg(long)]
@@ -222,6 +227,27 @@ enum ProposeWhat {
         #[arg(long, default_value = "standard")]
         profile: String,
     },
+}
+
+#[derive(Subcommand)]
+enum WorkAction {
+    /// A plan's requests (`work show P-3`), or one request with its lines and outcomes
+    /// (`work show nameplate:plan/P-3/0042`).
+    Show {
+        /// A plan's id or number, or a request's client_reference.
+        what: String,
+        /// Only these states, comma-separated (ready,sent,completed …).
+        #[arg(long)]
+        state: Option<String>,
+    },
+    /// A plan's requests as JSON Lines, one work-request@1 Request per line, to stdout.
+    Export {
+        /// The plan's id or number (P-3).
+        plan: String,
+    },
+    /// Apply one outcome (a work-request@1 CloudEvent, JSON) from stdin, as a signed
+    /// delivery would. For tests and for outcomes that came by another way.
+    Receive,
 }
 
 #[derive(Subcommand)]
@@ -284,6 +310,149 @@ enum PlanAction {
         #[arg(long)]
         why: String,
     },
+}
+
+async fn work(store: &Store, action: WorkAction, json: bool) -> ExitCode {
+    let api = Api::new(store.clone());
+    match action {
+        WorkAction::Show { what, .. } if what.starts_with(nameplate_core::work::REFERENCE_PREFIX) => {
+            match api::work::read_request(&api, &what).await {
+                Ok(r) if json => println!("{}", serde_json::to_string(&r).unwrap_or_default()),
+                Ok(r) => {
+                    let s = &r.summary;
+                    println!(
+                        "{}  {}  {} von {} Zeilen erledigt",
+                        s.reference, s.state_label, s.lines_done, s.lines_total
+                    );
+                    if let Some(w) = &s.work_order {
+                        println!("Arbeitsauftrag {w}");
+                    }
+                    for l in &r.lines {
+                        println!(
+                            "  {:>2}  {:<16} {:<12} {}",
+                            l.line,
+                            l.number.as_deref().unwrap_or("–"),
+                            l.state.as_deref().unwrap_or("–"),
+                            l.done_on.as_deref().unwrap_or("")
+                        );
+                        for n in &l.notes {
+                            let settled =
+                                l.settled_by.as_ref().map_or(String::new(), |b| format!(" (erledigt: {b})"));
+                            println!("        {}: {}{settled}", n.code, n.text);
+                        }
+                    }
+                }
+                Err(p) => return problem_exit(&p, "", json),
+            }
+        }
+        WorkAction::Show { what, state } => {
+            let q = api::work::WorkQuery { state, after: None };
+            match api::work::read_work(&api, &what, &q).await {
+                Ok(w) if json => println!("{}", serde_json::to_string(&w).unwrap_or_default()),
+                Ok(w) => {
+                    let by: Vec<String> = w.counts.iter().map(|(s, n)| format!("{n} {s}")).collect();
+                    println!(
+                        "{} · {} Zeilen mit offenen Hinweisen · {} ohne Auftrag",
+                        by.join(", "),
+                        w.open_notes,
+                        w.left_out
+                    );
+                    for r in &w.requests {
+                        println!(
+                            "{:<30} {:<14} {} – {}  {:>2}/{:<2} {}",
+                            r.reference,
+                            r.state_label,
+                            r.earliest.as_deref().unwrap_or(""),
+                            r.due.as_deref().unwrap_or(""),
+                            r.lines_done,
+                            r.lines_total,
+                            if r.open_notes > 0 { "Hinweise offen" } else { "" }
+                        );
+                    }
+                    if w.next.is_some() {
+                        println!("… weitere: --json und after");
+                    }
+                }
+                Err(p) => return problem_exit(&p, "", json),
+            }
+        }
+        WorkAction::Export { plan } => return work_export(store, &plan).await,
+        WorkAction::Receive => return work_receive(store, json).await,
+    }
+    ExitCode::SUCCESS
+}
+
+/// `work export`: a plan's requests as JSON Lines.
+async fn work_export(store: &Store, plan: &str) -> ExitCode {
+    let Some(r) = nameplated::plans::PlanRef::parse(plan) else {
+        eprintln!("Diesen Plan gibt es nicht.");
+        return ExitCode::from(1);
+    };
+    let found = match store.plan(r).await {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(3);
+        }
+    };
+    let Some(p) = found else {
+        eprintln!("Diesen Plan gibt es nicht.");
+        return ExitCode::from(1);
+    };
+    match store.work_documents(p.id).await {
+        Ok(docs) => {
+            use std::io::Write as _;
+            let mut out = std::io::stdout().lock();
+            for d in &docs {
+                if writeln!(out, "{d}").is_err() {
+                    return ExitCode::from(3);
+                }
+            }
+            eprintln!("{} Aufträge.", docs.len());
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(3);
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+/// `work receive`: one outcome from stdin.
+async fn work_receive(store: &Store, json: bool) -> ExitCode {
+    use std::io::Read as _;
+    let mut body = Vec::new();
+    let limit = u64::try_from(nameplated::work_hook::MAX_BODY).unwrap_or(u64::MAX) + 1;
+    if std::io::stdin().take(limit).read_to_end(&mut body).is_err()
+        || body.len() > nameplated::work_hook::MAX_BODY
+    {
+        eprintln!("Höchstens 1 MiB von stdin.");
+        return ExitCode::from(2);
+    }
+    match nameplated::work_hook::receive(store, &body).await {
+        Ok(r) if json => println!(
+            "{}",
+            json!({"duplicate": r.duplicate, "state": r.state.map(nameplate_core::work::State::as_str), "recorded": r.recorded,
+                   "notes": r.notes, "unknown_lines": r.unknown_lines})
+        ),
+        Ok(r) if r.duplicate => println!("Schon empfangen: nichts geändert."),
+        Ok(r) => {
+            println!(
+                "{}: {} Fakten erfasst, {} Hinweise.",
+                r.state.map_or("–", |s| s.label()),
+                r.recorded,
+                r.notes.len()
+            );
+            for (line, code) in &r.notes {
+                println!("  Zeile {line}: {code}");
+            }
+            if !r.unknown_lines.is_empty() {
+                println!("  Zeilen ohne Auftrag: {}", r.unknown_lines.join(", "));
+            }
+        }
+        Err(p) => return problem_exit(&p, "", json),
+    }
+    ExitCode::SUCCESS
 }
 
 fn figures_text(f: &api::plans::FiguresAnswer) -> String {
@@ -954,22 +1123,39 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
         Command::Propose { what } => return Ok(propose(what, json).await),
         _ => {}
     }
-    // SR-011: until there is sign-in, the desk is for this machine only; refused before
-    // anything connects.
-    let public = match &cli.command {
+    // SR-011: without sign-in the desk is for this machine only; refused before anything
+    // connects, as is a half-set sign-in or hook.
+    let (public, sign_in, hooks) = match &cli.command {
         Command::Serve { bind, .. } => {
-            match bind
-                .map_or_else(|| serve::public_address("127.0.0.1:8080"), Ok)
-                .and_then(serve::loopback_only)
-            {
-                Ok(a) => Some(a),
+            let sign_in = match nameplate_service::auth::SignIn::from_env() {
+                // The MCP server only reads.
+                Ok(s) => s.map(|s| s.read_only(nameplated::mcp::PATH)),
                 Err(e) => {
+                    eprintln!("{e}");
+                    return Ok(ExitCode::from(2));
+                }
+            };
+            let public = bind
+                .map_or_else(|| serve::public_address("127.0.0.1:8080"), Ok)
+                .and_then(|a| if sign_in.is_some() { Ok(a) } else { serve::loopback_only(a) });
+            let hooks = serve::hooks_address().map_err(|e| e.to_string()).and_then(|bind| {
+                let hook =
+                    nameplated::work_hook::Hook::from_env(bind.is_some()).map_err(|e| e.to_string())?;
+                Ok(bind.zip(hook))
+            });
+            match (public, hooks) {
+                (Ok(a), Ok(h)) => (Some(a), sign_in, h),
+                (Err(e), _) => {
+                    eprintln!("{e}");
+                    return Ok(ExitCode::from(2));
+                }
+                (_, Err(e)) => {
                     eprintln!("{e}");
                     return Ok(ExitCode::from(2));
                 }
             }
         }
-        _ => None,
+        _ => (None, None, None),
     };
     if let Command::Seed { scale, seed, on, export: Some(path) } = &cli.command {
         let on = on.unwrap_or_else(today);
@@ -1361,6 +1547,7 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
                 Err(p) => return Ok(problem_exit(&p, "", json)),
             }
         }
+        Command::Work { action } => return Ok(work(&store, action, json).await),
         Command::Rederive { apply } => {
             let started = std::time::Instant::now();
             let r = store.rederive(apply).await.map_err(err)?;
@@ -1438,6 +1625,23 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
             if let Some(hook) = webhook {
                 nameplated::delivery::spawn(store.clone(), hook, readiness.clone(), shutdown.clone());
             }
+            let sending = match nameplated::work_send::Sender::from_env() {
+                Ok(Some(sender)) => {
+                    let origin = sender.origin();
+                    eprintln!("Aufträge gehen an {origin}.");
+                    nameplated::work_send::spawn(store.clone(), sender, readiness.clone(), shutdown.clone());
+                    Some(origin)
+                }
+                Ok(None) => {
+                    eprintln!("Aufträge: Schattenbetrieb, nichts wird gesendet (NAMEPLATE_WORK_URL fehlt).");
+                    readiness.inform(nameplated::work_send::INFO, json!({"shadow": true}));
+                    None
+                }
+                Err(e) => {
+                    eprintln!("{e}");
+                    return Ok(ExitCode::from(2));
+                }
+            };
             let model = match nameplated::model::Model::from_env() {
                 Ok(m) => m.map(std::sync::Arc::new),
                 Err(e) => {
@@ -1452,15 +1656,23 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
                     if m.processor { "Auftragsverarbeiter" } else { "ohne Fotos und ganze Zeilen" }
                 );
             }
-            let api = Api { store, today, profiles: std::sync::Arc::new(profiles), model };
-            let mut server = Server::new(me, readiness, shutdown)
-                .with(api::router(api.clone()))
-                .with(nameplated::mcp::router(api));
+            let signed_in = sign_in.is_some();
+            let mut server = Server::new(me, readiness, shutdown).signed_in(sign_in);
+            if let Some((addr, hook)) = hooks {
+                server = server.with_hooks(addr, nameplated::work_hook::router(store.clone(), hook));
+                eprintln!("Rückmeldungen: http://{addr}{}", nameplated::work_hook::PATH);
+            }
+            let api = Api { store, today, profiles: std::sync::Arc::new(profiles), model, sending };
+            server = server.with(api::router(api.clone())).with(nameplated::mcp::router(api));
             if let Some(desk) = desk {
                 server = server.with(desk.router());
             }
             let public = public.expect("serve has its address");
-            eprintln!("Schreibtisch: http://{public}/");
+            if signed_in {
+                eprintln!("Schreibtisch: http://{public}/ (Anmeldung erforderlich für /api und /mcp)");
+            } else {
+                eprintln!("Schreibtisch: http://{public}/");
+            }
             if let Err(e) = server.run(public).await {
                 eprintln!("{e}");
                 return Ok(ExitCode::from(3));

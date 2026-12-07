@@ -30,6 +30,8 @@ function type(s: Json | undefined, indent = ""): string {
     return `components["schemas"][${JSON.stringify(s.$ref.split("/").pop())}]`;
   const union = (s.oneOf ?? s.anyOf) as Json[] | undefined;
   if (union) return union.map((u) => type(u, indent)).join(" | ");
+  // A flattened struct: every part's fields.
+  if (Array.isArray(s.allOf)) return (s.allOf as Json[]).map((u) => type(u, indent)).join(" & ");
   if (Array.isArray(s.enum)) return s.enum.map((v) => JSON.stringify(v)).join(" | ");
   const types = Array.isArray(s.type) ? (s.type as string[]) : [s.type as string | undefined];
   return types
@@ -49,7 +51,11 @@ function type(s: Json | undefined, indent = ""): string {
         case "object":
         case undefined: {
           const props = (s.properties ?? {}) as Record<string, Json>;
-          if (Object.keys(props).length === 0) return "Record<string, unknown>";
+          const values = s.additionalProperties;
+          if (Object.keys(props).length === 0)
+            return typeof values === "object" && values !== null
+              ? `Record<string, ${type(values as Json, indent)}>`
+              : "Record<string, unknown>";
           const required = new Set((s.required ?? []) as string[]);
           const inner = `${indent}    `;
           const lines = Object.entries(props).map(([k, v]) => {

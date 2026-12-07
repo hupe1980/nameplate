@@ -385,19 +385,34 @@ impl Store {
             ));
         }
         freeze(&mut tx, plan.id, &members, &schedule).await?;
+        // The number first: the work requests' references carry it (spec 008).
+        let number: i32 =
+            sqlx::query_scalar("SELECT nextval('plan_number')::int4").fetch_one(&mut *tx).await?;
+        crate::work::freeze(
+            &mut tx,
+            plan.id,
+            u32::try_from(number).unwrap_or(0),
+            &settings,
+            &members,
+            &schedule,
+        )
+        .await?;
         sqlx::query(
             "WITH t AS (SELECT greatest(clock_timestamp(), last_recorded + interval '1 microsecond') AS at FROM clock) \
-             UPDATE plan SET state = 'committed', number = nextval('plan_number'), \
+             UPDATE plan SET state = 'committed', number = $3, \
              committed_at = (SELECT at FROM t), committed_by = $2 WHERE id = $1",
         )
         .bind(plan.id)
         .bind(&by)
+        .bind(number)
         .execute(&mut *tx)
         .await?;
         tx.commit().await?;
         // A commit can add a quarter of a million members at once: tell the planner now, not
         // when autovacuum gets round to it, or `plan:` and the Befunde plan for a few hundred.
-        sqlx::query("ANALYZE plan, plan_visit, plan_member").execute(self.pool()).await?;
+        sqlx::query("ANALYZE plan, plan_visit, plan_member, work_request, work_line")
+            .execute(self.pool())
+            .await?;
         self.plan(PlanRef::Id(plan.id)).await?.ok_or_else(unknown)
     }
 
@@ -413,6 +428,7 @@ impl Store {
                 "Nur ein festgeschriebener Plan kann zurückgezogen werden.",
             ));
         }
+        let mut tx = self.pool().begin().await?;
         let n = sqlx::query(
             "UPDATE plan SET state = 'withdrawn', withdrawn_at = clock_timestamp(), withdrawn_by = $2, withdrawn_why = $3 \
              WHERE id = $1 AND state = 'committed'",
@@ -420,12 +436,14 @@ impl Store {
         .bind(plan.id)
         .bind(&by)
         .bind(&why)
-        .execute(self.pool())
+        .execute(&mut *tx)
         .await?
         .rows_affected();
         if n == 0 {
             return Err(refused("plan-not-committed", "state", "Der Plan wurde eben schon zurückgezogen."));
         }
+        crate::work::withdraw(&mut tx, plan.id).await?;
+        tx.commit().await?;
         self.plan(PlanRef::Id(plan.id)).await?.ok_or_else(unknown)
     }
 

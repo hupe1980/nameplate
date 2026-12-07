@@ -2,12 +2,12 @@
   "openapi": "3.1.0",
   "info": {
     "title": "nameplate register API",
-    "description": "The asset register for meters: devices, places and their Eichfrist, derived from recorded facts. Every read is for a Stichtag (`on`, default today in Berlin) and, if given, a Kenntnisstand (`known_at`, what the register knew then). Days are `YYYY-MM-DD`, instants RFC 3339. A refusal is RFC 9457 `application/problem+json` with a stable `code` and a German `detail`.\n\nWithout sign-in the server listens on loopback only. The same reads are MCP tools at `/mcp`.",
+    "description": "The asset register for meters: devices, places and their Eichfrist, derived from recorded facts. Every read is for a Stichtag (`on`, default today in Berlin) and, if given, a Kenntnisstand (`known_at`, what the register knew then). Days are `YYYY-MM-DD`, instants RFC 3339. A refusal is RFC 9457 `application/problem+json` with a stable `code` and a German `detail`.\n\nWithout sign-in the server listens on loopback only. With sign-in every call carries an RFC 9068 access token (`Authorization: Bearer`): scope `nameplate:read` reads, `nameplate:write` also writes; the metadata is at `/.well-known/oauth-protected-resource` (RFC 9728). The same reads are MCP tools at `/mcp`.",
     "license": {
       "name": "MIT OR Apache-2.0",
       "identifier": "MIT OR Apache-2.0"
     },
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "servers": [
     {
@@ -1758,6 +1758,88 @@
         }
       }
     },
+    "/api/v1/plans/{id}/work": {
+      "get": {
+        "tags": [
+          "work"
+        ],
+        "summary": "A committed plan's Aufträge: counts by state and up to 100 requests in plan order.",
+        "operationId": "getPlanWork",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The plan's id or number",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "P-3"
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "States, comma-separated (`ready,sent`); all when empty.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "completed,partial"
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Continue after this reference (`next` of the page before).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The plan's requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An unknown state (`state-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such plan (`plan-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/profiles": {
       "get": {
         "tags": [
@@ -2372,6 +2454,252 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SearchAnswer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/work/{reference}": {
+      "get": {
+        "tags": [
+          "work"
+        ],
+        "summary": "One request: the document as sent, its lines with what came back, and the outcomes.",
+        "operationId": "getWorkRequest",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "description": "The `client_reference`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "nameplate:plan/P-3/0042"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestAnswer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such request (`request-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/work/{reference}/lines/{line}/retry": {
+      "post": {
+        "tags": [
+          "work"
+        ],
+        "summary": "Apply a line again from the newest outcome that completed it, after a person recorded\nwhat was missing (a Bauart, say). Records nothing twice.",
+        "operationId": "retryWorkLine",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "description": "The `client_reference`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "line",
+            "in": "path",
+            "description": "The line, `1` … `20`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "`{}`",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What applying it again did",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetryAnswer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not this machine and not signed in (`host-refused`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such line (`line-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The field has not reported it done (`line-not-completed`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/work/{reference}/lines/{line}/settle": {
+      "post": {
+        "tags": [
+          "work"
+        ],
+        "summary": "A person ends a line's notes: what the field reported is dealt with.",
+        "operationId": "settleWorkLine",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "description": "The `client_reference`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "line",
+            "in": "path",
+            "description": "The line, `1` … `20`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The request, the line settled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No one named (`sign-invalid`) or a malformed body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not this machine and not signed in (`host-refused`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such request or line",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The line has no open notes (`line-nothing-open`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -3352,6 +3680,39 @@
           }
         }
       },
+      "EventAnswer": {
+        "type": "object",
+        "description": "One outcome received.",
+        "required": [
+          "source",
+          "id",
+          "state",
+          "at",
+          "received_at"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "Its CloudEvents `source`."
+          },
+          "id": {
+            "type": "string",
+            "description": "Its CloudEvents `id`."
+          },
+          "state": {
+            "type": "string",
+            "description": "The state it reported."
+          },
+          "at": {
+            "type": "string",
+            "description": "When the field reached it."
+          },
+          "received_at": {
+            "type": "string",
+            "description": "When nameplate received it."
+          }
+        }
+      },
       "EventPage": {
         "type": "object",
         "description": "A page of the event feed.",
@@ -4286,6 +4647,73 @@
           }
         }
       },
+      "LineAnswer": {
+        "type": "object",
+        "description": "One line of a request.",
+        "required": [
+          "line",
+          "device",
+          "place",
+          "notes"
+        ],
+        "properties": {
+          "line": {
+            "type": "string",
+            "description": "`1` … `20`."
+          },
+          "device": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The requested device."
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its number."
+          },
+          "place": {
+            "type": "string",
+            "description": "Its place at the commit; a reported installation goes there."
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The field's state of the line."
+          },
+          "done_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The day done."
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoteAnswer"
+            },
+            "description": "What the outcome left for a person."
+          },
+          "settled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When a person settled the notes."
+          },
+          "settled_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who."
+          }
+        }
+      },
       "ListItem": {
         "type": "object",
         "description": "One device of a list.",
@@ -4664,6 +5092,25 @@
             "format": "int32",
             "description": "Devices late in it.",
             "minimum": 0
+          }
+        }
+      },
+      "NoteAnswer": {
+        "type": "object",
+        "description": "What a line left for a person.",
+        "required": [
+          "code",
+          "text"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "`plate-differs`, `bauart-unknown`, `number-assumed`, `marking-differs`,\n`metrology-concern`, `not-recorded` …",
+            "example": "bauart-unknown"
+          },
+          "text": {
+            "type": "string",
+            "description": "What to do, in German."
           }
         }
       },
@@ -5795,6 +6242,183 @@
           }
         }
       },
+      "RequestAnswer": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RequestSummary",
+            "description": "The summary."
+          },
+          {
+            "type": "object",
+            "required": [
+              "plan",
+              "document",
+              "lines",
+              "events"
+            ],
+            "properties": {
+              "plan": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The plan's id."
+              },
+              "document": {
+                "type": "object",
+                "description": "The work-request@1 Request, frozen at the commit."
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LineAnswer"
+                },
+                "description": "The lines."
+              },
+              "events": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/EventAnswer"
+                },
+                "description": "The outcomes received, newest first."
+              }
+            }
+          }
+        ],
+        "description": "One request: its summary, the document as sent, its lines and the outcomes received."
+      },
+      "RequestSummary": {
+        "type": "object",
+        "description": "One request in a list.",
+        "required": [
+          "reference",
+          "visit",
+          "part",
+          "state",
+          "state_label",
+          "state_at",
+          "site",
+          "lines_total",
+          "lines_done",
+          "open_notes",
+          "attempts",
+          "cancel_by_hand"
+        ],
+        "properties": {
+          "reference": {
+            "type": "string",
+            "description": "Its `client_reference`.",
+            "example": "nameplate:plan/P-3/0042"
+          },
+          "visit": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The visit."
+          },
+          "part": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The part, from 1; a building of more than 20 lines has several."
+          },
+          "state": {
+            "type": "string",
+            "description": "`ready`, `sent`, `withdrawn` or a TMF697 state (`acknowledged`, `inProgress`, `completed` …).",
+            "example": "ready"
+          },
+          "state_label": {
+            "type": "string",
+            "description": "The state in German.",
+            "example": "bereit"
+          },
+          "state_at": {
+            "type": "string",
+            "description": "When it reached it."
+          },
+          "earliest": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The window's first day."
+          },
+          "due": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its last day."
+          },
+          "site": {
+            "type": "string",
+            "description": "The site: the building's or the place's key."
+          },
+          "lines_total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Lines in all."
+          },
+          "lines_done": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Lines done."
+          },
+          "open_notes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Lines with unsettled notes."
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Sending attempts since the last success."
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The last sending error."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The field's or the endpoint's reason."
+          },
+          "work_order": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The field's work order id."
+          },
+          "cancel_by_hand": {
+            "type": "boolean",
+            "description": "Sent and unfinished when its plan was withdrawn: cancel it by hand."
+          }
+        }
+      },
+      "RetryAnswer": {
+        "type": "object",
+        "description": "What applying a line again did.",
+        "required": [
+          "recorded",
+          "notes"
+        ],
+        "properties": {
+          "recorded": {
+            "type": "integer",
+            "description": "Facts recorded now.",
+            "minimum": 0
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The notes it leaves, by code."
+          }
+        }
+      },
       "RuleRef": {
         "type": "object",
         "description": "A paragraph, quoted.",
@@ -5892,6 +6516,21 @@
             "description": "A place with this key that has had something installed."
           }
         }
+      },
+      "SettleInput": {
+        "type": "object",
+        "description": "Who settles a line's notes.",
+        "properties": {
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who: 1–64 characters; a signed-in caller is recorded by its `sub` instead.",
+            "example": "mk"
+          }
+        },
+        "additionalProperties": false
       },
       "Slot": {
         "type": "object",
@@ -6147,6 +6786,69 @@
         },
         "additionalProperties": false
       },
+      "WorkAnswer": {
+        "type": "object",
+        "description": "A plan's Aufträge: counts by state and one page of requests.",
+        "required": [
+          "shadow",
+          "counts",
+          "left_out",
+          "open_notes",
+          "requests"
+        ],
+        "properties": {
+          "shadow": {
+            "type": "boolean",
+            "description": "Nothing is sent: no receiving endpoint is set (Schattenbetrieb)."
+          },
+          "endpoint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where requests go, as an origin, when one is set."
+          },
+          "counts": {
+            "type": "object",
+            "description": "Requests per state.",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "example": {
+              "completed": 3,
+              "ready": 12
+            }
+          },
+          "left_out": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Members in no request: their Bauart has no Anlage 7 row."
+          },
+          "open_notes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Lines with notes no person has settled."
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestSummary"
+            },
+            "description": "The page, in plan order."
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` for the next page."
+          }
+        }
+      },
       "WorseLine": {
         "type": "object",
         "description": "A row the proposal reads worse.",
@@ -6185,6 +6887,10 @@
     {
       "name": "plans",
       "description": "Pläne: what is due, turned into monthly visits against a capacity, one visit per building when bundled. A draft and a preview write nothing to the register; a commit freezes the schedule, which is then only withdrawn, never changed. Plans are work product, never facts."
+    },
+    {
+      "name": "work",
+      "description": "Aufträge: a committed plan's visits as work-request@1 Requests, at most 20 lines each, frozen with the commit. Sent to `NAMEPLATE_WORK_URL` when set, else built and shown only (Schattenbetrieb). Outcomes come back signed on the hooks listener and become facts; what cannot be recorded is a note for a person, settled here."
     },
     {
       "name": "lots",

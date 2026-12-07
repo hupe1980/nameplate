@@ -44,7 +44,7 @@ eine Abfrage kannst du verschicken: wer ihn öffnet, sieht dieselben Geräte.
 | `hersteller:` | die FLAG-Kennung des Herstellers | `hersteller:EMH` |
 | `bauart:` | die Typbezeichnung | `bauart:"Musterzähler F16"` |
 | `platz:` | eine MeLo-ID oder ein Standort | `platz:DE99999*` |
-| `befund:` | ein [Befund](@/docs/befunde.md): `überfällig`, `vorzeitig`, `erp`, `ohne-beginn`, `ohne-grundlage`, `bald`, `nach-frist`, `lager` | `befund:überfällig` |
+| `befund:` | ein [Befund](@/docs/befunde.md): `überfällig`, `vorzeitig`, `erp`, `ohne-beginn`, `ohne-grundlage`, `auftrag`, `bald`, `nach-frist`, `lager` | `befund:überfällig` |
 | `los:` | ein [Los](@/docs/lose.md) über seine Id: seine Mitglieder am Stichtag | `los:<bauart>.2027.0` |
 | `plan:` | die Nummer eines festgeschriebenen [Plans](@/docs/plaene.md) (auch zurückgezogen), `ja` für einen offenen Besuch in einem festgeschriebenen Plan, `nein` für keinen | `plan:P-3`, `plan:nein` |
 

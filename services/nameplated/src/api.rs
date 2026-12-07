@@ -49,6 +49,7 @@ use crate::store::{DeviceView, Store};
 pub mod lots;
 pub mod plans;
 pub mod proposals;
+pub mod work;
 
 /// How many years the horizon looks ahead of the Stichtag's year.
 pub const YEARS_AHEAD: i16 = 8;
@@ -67,12 +68,14 @@ pub struct Api {
     pub profiles: Arc<Profiles>,
     /// The model that makes proposals; none means nameplate proposes nothing.
     pub model: Option<Arc<crate::model::Model>>,
+    /// Where requests are sent, as an origin; none means Schattenbetrieb.
+    pub sending: Option<String>,
 }
 
 impl Api {
     /// The API over `store`, with the built-in profiles and today in Berlin.
     pub fn new(store: Store) -> Self {
-        Self { store, today: None, profiles: Arc::new(Profiles::default()), model: None }
+        Self { store, today: None, profiles: Arc::new(Profiles::default()), model: None, sending: None }
     }
 }
 
@@ -106,6 +109,10 @@ pub fn router(api: Api) -> Router {
         .route("/api/v1/plans/{id}", get(plans::get_one).put(plans::change).delete(plans::delete))
         .route("/api/v1/plans/{id}/commit", post(plans::commit))
         .route("/api/v1/plans/{id}/withdraw", post(plans::withdraw))
+        .route("/api/v1/plans/{id}/work", get(work::plan_work))
+        .route("/api/v1/work/{reference}", get(work::get_request))
+        .route("/api/v1/work/{reference}/lines/{line}/settle", post(work::settle))
+        .route("/api/v1/work/{reference}/lines/{line}/retry", post(work::retry))
         .route("/api/v1/lots", get(lots::list))
         .route("/api/v1/lots/{id}", get(lots::get_one))
         .route("/api/v1/lots/{id}/losakte.csv", get(lots::losakte))
@@ -138,7 +145,7 @@ fn problem(status: StatusCode, code: &str, detail: &str) -> Problem {
     Problem::new(status, code, detail)
 }
 
-fn failed(e: &crate::store::Error) -> Problem {
+pub(crate) fn failed(e: &crate::store::Error) -> Problem {
     match e {
         crate::store::Error::Refused(r) => Problem::refused(r.code, r.message.clone()),
         crate::store::Error::Db(e) if too_slow(e) => {
@@ -738,6 +745,7 @@ fn detail(c: Check, e: &Entry) -> String {
             )
         }
         Check::NoStart | Check::NoBasis => format!("erhalten am {}", de(Some(e.received))),
+        Check::Auftrag => format!("Rückmeldung seit {}", de(e.work_note)),
         Check::PlanLate => match e.next_visit() {
             Some(v) => format!(
                 "{} · P-{} besucht {}",
@@ -1060,14 +1068,15 @@ pub async fn read_device(api: &Api, key: &str, d: &Dates) -> Answer<DeviceAnswer
     match view {
         Some(v) => {
             // The ERP's claim is current; a view of the past is judged without it.
-            let (claim, plans) = match ctx.known_at {
+            let (claim, plans, note) = match ctx.known_at {
                 None => (
                     api.store.claim(v.device.id).await.map_err(|e| failed(&e))?,
                     api.store.device_plans(v.device.id).await.map_err(|e| failed(&e))?,
+                    api.store.work_note(v.device.id).await.map_err(|e| failed(&e))?,
                 ),
-                Some(_) => (None, Vec::new()),
+                Some(_) => (None, Vec::new(), None),
             };
-            Ok(device_answer(&ctx, &v, claim, &plans))
+            Ok(device_answer(&ctx, &v, claim, &plans, note))
         }
         None if ctx.known_at.is_some() => Err(problem(
             StatusCode::NOT_FOUND,
@@ -1106,10 +1115,12 @@ fn device_answer(
     v: &DeviceView,
     claim: Option<(ErpFrist, Date)>,
     plans: &[crate::plans::DevicePlan],
+    work_note: Option<Date>,
 ) -> DeviceAnswer {
     let entry = Entry {
         erp: claim,
         plans: plans.iter().map(|p| p.planned).collect(),
+        work_note,
         ..Entry::of(&v.device, &v.bauart, Some(&v.frist), ctx.on)
     };
     let findings = device_findings(&entry, ctx.on);
@@ -1435,9 +1446,12 @@ fn refused(index: usize, r: &nameplate_core::Refusal) -> Response {
     .into_response()
 }
 
-/// The `Host` names this machine (or is absent): a page that rebinds its own name to
-/// 127.0.0.1 cannot write.
-fn loopback_host(headers: &HeaderMap) -> bool {
+/// A signed-in caller (the guard set the header, a client cannot), or the `Host` names this
+/// machine (or is absent): a page that rebinds its own name to 127.0.0.1 cannot write.
+pub(crate) fn loopback_host(headers: &HeaderMap) -> bool {
+    if headers.contains_key(nameplate_service::auth::CALLER_HEADER) {
+        return true;
+    }
     let Some(host) = headers.get(header::HOST) else { return true };
     let Ok(host) = host.to_str() else { return false };
     let name = match host.strip_prefix('[') {
@@ -1817,13 +1831,15 @@ async fn commit_import(
             recorded facts. Every read is for a Stichtag (`on`, default today in Berlin) and, if given, a \
             Kenntnisstand (`known_at`, what the register knew then). Days are `YYYY-MM-DD`, instants RFC 3339. \
             A refusal is RFC 9457 `application/problem+json` with a stable `code` and a German `detail`.\n\n\
-            Without sign-in the server listens on loopback only. The same reads are MCP tools at `/mcp`.",
+            Without sign-in the server listens on loopback only. With sign-in every call carries an RFC 9068 \
+            access token (`Authorization: Bearer`): scope `nameplate:read` reads, `nameplate:write` also writes; \
+            the metadata is at `/.well-known/oauth-protected-resource` (RFC 9728). The same reads are MCP tools at `/mcp`.",
         license(name = "MIT OR Apache-2.0", identifier = "MIT OR Apache-2.0")
     ),
     servers((url = "http://127.0.0.1:8080", description = "The default loopback address")),
     paths(horizon, devices, findings, device, place, search, record_facts, profiles, preview_import, commit_import,
           plans::list, plans::preview, plans::create, plans::get_one, plans::change, plans::delete, plans::commit,
-          plans::withdraw, lots::list, lots::get_one, lots::losakte, lots::bescheid, proposals::capabilities, proposals::query, proposals::profile, proposals::bauart,
+          plans::withdraw, work::plan_work, work::get_request, work::settle, work::retry, lots::list, lots::get_one, lots::losakte, lots::bescheid, proposals::capabilities, proposals::query, proposals::profile, proposals::bauart,
           proposals::confirm_bauart, proposals::plate, proposals::confirm_plate, crate::feed::events),
     components(schemas(Problem)),
     tags(
@@ -1834,6 +1850,10 @@ async fn commit_import(
         (name = "plans", description = "Pläne: what is due, turned into monthly visits against a capacity, one visit \
             per building when bundled. A draft and a preview write nothing to the register; a commit freezes the \
             schedule, which is then only withdrawn, never changed. Plans are work product, never facts."),
+        (name = "work", description = "Aufträge: a committed plan's visits as work-request@1 Requests, at most 20 \
+            lines each, frozen with the commit. Sent to `NAMEPLATE_WORK_URL` when set, else built and shown only \
+            (Schattenbetrieb). Outcomes come back signed on the hooks listener and become facts; what cannot be \
+            recorded is a note for a person, settled here."),
         (name = "lots", description = "Lose: candidate lots from the register, each assessed by the Stichprobe rule \
             (GM-VA SPV) as a countdown to its latest safe start, its Losakte, and the Bescheid entered once as \
             `lot-extended` facts. Die Entscheidung trifft die Eichbehörde."),

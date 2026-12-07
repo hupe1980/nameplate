@@ -1,12 +1,14 @@
-//! The two listeners.
+//! The listeners.
 //!
 //! The public one carries the daemon's routes, hardened ([`crate::headers`]). The
 //! operations one carries `/livez` and `/readyz` and nothing else, so a probe is
-//! never reachable where a browser is and a browser never reaches a probe.
+//! never reachable where a browser is and a browser never reaches a probe. An optional
+//! hooks listener carries deliveries from other systems, each authenticated by its own
+//! signature, and nothing else.
 //!
-//! Both bind loopback unless told otherwise, and until the register has sign-in a
-//! daemon refuses any other address ([`loopback_only`]): the register's history is
-//! its operator's, and an address that is reachable by accident is a leak.
+//! Without sign-in ([`crate::auth`]) the public and the operations listener bind loopback
+//! only ([`loopback_only`]): the register's history is its operator's, and an address that
+//! is reachable by accident is a leak. The hooks listener may bind any address.
 
 use std::net::SocketAddr;
 use std::time::Duration;
@@ -18,6 +20,9 @@ use axum::response::IntoResponse;
 use axum::routing::get;
 use serde_json::json;
 
+use std::sync::Arc;
+
+use crate::auth::SignIn;
 use crate::config::{self, ConfigError};
 use crate::health::{Identity, Readiness};
 use crate::shutdown::Shutdown;
@@ -45,7 +50,8 @@ impl std::fmt::Display for ServerError {
             Self::NotLoopback(a) => {
                 write!(
                     f,
-                    "Ohne Anmeldung lauscht der Dienst nur auf dieser Maschine (127.0.0.1 oder ::1), nicht auf {a}."
+                    "Ohne Anmeldung ({}) lauscht der Dienst nur auf dieser Maschine (127.0.0.1 oder ::1), nicht auf {a}.",
+                    config::env_var("auth-issuer")
                 )
             }
             Self::Bind(a, e) => write!(f, "{a} ist nicht frei: {e}"),
@@ -82,6 +88,11 @@ pub fn ops_address(public: SocketAddr) -> Result<SocketAddr, ServerError> {
     Ok(SocketAddr::new(public.ip(), port))
 }
 
+/// The hooks address: `NAMEPLATE_HOOKS_BIND`; `None` when unset.
+pub fn hooks_address() -> Result<Option<SocketAddr>, ServerError> {
+    Ok(config::parsed("hooks-bind", "Socket-Adresse")?)
+}
+
 /// Refuse an address that is not loopback.
 pub fn loopback_only(addr: SocketAddr) -> Result<SocketAddr, ServerError> {
     if addr.ip().is_loopback() { Ok(addr) } else { Err(ServerError::NotLoopback(addr)) }
@@ -94,12 +105,14 @@ pub struct Server {
     readiness: Readiness,
     shutdown: Shutdown,
     routes: Router,
+    sign_in: Option<Arc<SignIn>>,
+    hooks: Option<(SocketAddr, Router)>,
 }
 
 impl Server {
     /// A server with no routes of its own yet.
     pub fn new(identity: Identity, readiness: Readiness, shutdown: Shutdown) -> Self {
-        Self { identity, readiness, shutdown, routes: Router::new() }
+        Self { identity, readiness, shutdown, routes: Router::new(), sign_in: None, hooks: None }
     }
 
     /// Add the daemon's routes.
@@ -109,9 +122,46 @@ impl Server {
         self
     }
 
-    /// The public router, hardened.
+    /// Require sign-in on `/api/` and `/mcp`; the public listener may then bind any address.
+    #[must_use]
+    pub fn signed_in(mut self, sign_in: Option<SignIn>) -> Self {
+        self.sign_in = sign_in.map(Arc::new);
+        self
+    }
+
+    /// Serve `routes` on a hooks listener at `addr`, hardened, everything else `404`.
+    #[must_use]
+    pub fn with_hooks(mut self, addr: SocketAddr, routes: Router) -> Self {
+        self.hooks = Some((addr, routes));
+        self
+    }
+
+    /// The public router: sign-in when set ([`crate::auth::guard`] always strips a forged
+    /// caller), hardened.
     pub fn router(&self) -> Router {
-        self.routes.clone().layer(axum::middleware::from_fn(crate::headers::harden))
+        let mut routes = self.routes.clone();
+        if let Some(s) = &self.sign_in {
+            routes = routes.merge(s.metadata_router());
+        }
+        routes
+            .layer(axum::middleware::from_fn_with_state(self.sign_in.clone(), crate::auth::guard))
+            .layer(axum::middleware::from_fn(crate::headers::harden))
+    }
+
+    /// The hooks router, if any: its routes, `404` for everything else, hardened.
+    pub fn hooks_router(&self) -> Option<Router> {
+        self.hooks.as_ref().map(|(_, routes)| {
+            routes
+                .clone()
+                .fallback(|| async {
+                    crate::problem::Problem::new(
+                        StatusCode::NOT_FOUND,
+                        "not-found",
+                        "Hier gibt es nur Zustellungen.",
+                    )
+                })
+                .layer(axum::middleware::from_fn(crate::headers::harden))
+        })
     }
 
     /// The operations router: `/livez` and `/readyz`.
@@ -142,17 +192,33 @@ impl Server {
             .with_state((self.identity, self.readiness.clone()))
     }
 
-    /// Bind both listeners (loopback only) and serve until `SIGTERM` or `Ctrl-C`: then
-    /// report unready, drain for [`DRAIN`], stop.
+    /// Refuse `addr` unless it is loopback or sign-in is set.
+    pub fn allowed(&self, addr: SocketAddr) -> Result<SocketAddr, ServerError> {
+        if self.sign_in.is_some() { Ok(addr) } else { loopback_only(addr) }
+    }
+
+    /// Bind the listeners and serve until `SIGTERM` or `Ctrl-C`: then report unready,
+    /// drain for [`DRAIN`], stop.
     pub async fn run(self, public: SocketAddr) -> Result<(), ServerError> {
-        let public = loopback_only(public)?;
-        let ops = loopback_only(ops_address(public)?)?;
+        let public = self.allowed(public)?;
+        let ops = self.allowed(ops_address(public)?)?;
         let bind = |addr| async move {
             tokio::net::TcpListener::bind(addr).await.map_err(|e| ServerError::Bind(addr, e))
         };
         let (pl, ol) = (bind(public).await?, bind(ops).await?);
-        tracing::info!(public = %pl.local_addr().map_err(ServerError::Serve)?, ops = %ol.local_addr().map_err(ServerError::Serve)?, "listening");
-        self.serve(pl, ol).await
+        let hl = match &self.hooks {
+            Some((addr, _)) => Some(bind(*addr).await?),
+            None => None,
+        };
+        let at = |l: &tokio::net::TcpListener| l.local_addr().map_err(ServerError::Serve);
+        tracing::info!(
+            public = %at(&pl)?,
+            ops = %at(&ol)?,
+            hooks = ?hl.as_ref().map(at).transpose()?,
+            signed_in = self.sign_in.is_some(),
+            "listening"
+        );
+        self.serve_all(pl, ol, hl).await
     }
 
     /// Serve on listeners the caller bound.
@@ -160,6 +226,15 @@ impl Server {
         self,
         public: tokio::net::TcpListener,
         ops: tokio::net::TcpListener,
+    ) -> Result<(), ServerError> {
+        self.serve_all(public, ops, None).await
+    }
+
+    async fn serve_all(
+        self,
+        public: tokio::net::TcpListener,
+        ops: tokio::net::TcpListener,
+        hooks: Option<tokio::net::TcpListener>,
     ) -> Result<(), ServerError> {
         let (shutdown, readiness) = (self.shutdown.clone(), self.readiness.clone());
         tokio::spawn({
@@ -179,9 +254,21 @@ impl Server {
         let ops = tokio::spawn(async move {
             axum::serve(ops, probes).with_graceful_shutdown(async move { ops_stop.wait().await }).await
         });
+        let hooks = match (hooks, self.hooks_router()) {
+            (Some(l), Some(r)) => {
+                let stop = shutdown.clone();
+                Some(tokio::spawn(async move {
+                    axum::serve(l, r).with_graceful_shutdown(async move { stop.wait().await }).await
+                }))
+            }
+            _ => None,
+        };
         let served = axum::serve(public, app).with_graceful_shutdown(stopped).await;
         shutdown.stop();
         let _ = ops.await;
+        if let Some(h) = hooks {
+            let _ = h.await;
+        }
         served.map_err(ServerError::Serve)
     }
 }
@@ -202,6 +289,28 @@ mod tests {
             loopback_only("0.0.0.0:8080".parse().expect("addr")),
             Err(ServerError::NotLoopback(_))
         ));
+    }
+
+    #[test]
+    fn signed_in_any_address_is_served() {
+        let any = "0.0.0.0:8080".parse().expect("addr");
+        let server = || Server::new(crate::identity!(), Readiness::new(), Shutdown::new());
+        assert!(server().allowed(any).is_err());
+        assert_eq!(server().signed_in(Some(crate::auth::tests::sign_in())).allowed(any).ok(), Some(any));
+    }
+
+    #[tokio::test]
+    async fn the_hooks_listener_carries_its_routes_only() {
+        let hook = Router::new().route("/hooks/x", axum::routing::post(|| async { StatusCode::NO_CONTENT }));
+        let server = Server::new(crate::identity!(), Readiness::new(), Shutdown::new())
+            .with_hooks("0.0.0.0:0".parse().expect("addr"), hook);
+        let router = server.hooks_router().expect("hooks");
+        let ask = |m: &str, p: &str| {
+            router.clone().oneshot(Request::builder().method(m).uri(p).body(Body::empty()).expect("request"))
+        };
+        assert_eq!(ask("POST", "/hooks/x").await.expect("r").status(), StatusCode::NO_CONTENT);
+        assert_eq!(ask("GET", "/api/v1/devices").await.expect("r").status(), StatusCode::NOT_FOUND);
+        assert!(server.allowed("0.0.0.0:8080".parse().expect("addr")).is_err(), "no sign-in: loopback");
     }
 
     #[test]

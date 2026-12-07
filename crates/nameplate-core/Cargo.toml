@@ -7,7 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-description = "The domain of the nameplate asset register: the Eichfrist with its Herleitung, sampling lots, and which device is installed where, as of a day and as known at a time"
+description = "The domain of the nameplate asset register: the Eichfrist with its Herleitung, sampling lots, plans and work requests, and which device is installed where, as of a day and as known at a time"
 documentation = "https://docs.rs/nameplate-core"
 readme = "README.md"
 keywords = ["eichfrist", "metering", "asset-management", "utility", "energy"]
@@ -25,6 +25,8 @@ csv = { workspace = true }
 toml = { workspace = true }
 
 [dev-dependencies]
+# The umbrella's work-request@1 schema, checked against what `work` builds.
+jsonschema = { version = "0.56", default-features = false }
 proptest = { workspace = true }
 jiff = { workspace = true }
 

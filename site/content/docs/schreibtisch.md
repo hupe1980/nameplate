@@ -28,7 +28,7 @@ die Zeile „davon geplant", wie viele dieser Geräte einen offenen Besuch haben
 
 {{ <shot name="findings" alt="Befunde von Stadtwerke Musterstadt, das Dringendste zuerst" /> }}
 
-Was du tun musst, das Dringendste zuerst: alle acht [Prüfungen](@/docs/befunde.md), jede mit
+Was du tun musst, das Dringendste zuerst: alle neun [Prüfungen](@/docs/befunde.md), jede mit
 ihrer Zahl, seit wann sie gilt, dem ersten Schritt und den drei Geräten, die am längsten offen
 sind. „Regel" klappt den Wortlaut der Vorschrift auf, „Geräte zeigen" öffnet die Geräte dazu.
 Eine Prüfung, die nichts findet, steht trotzdem da, mit ○.
@@ -84,7 +84,8 @@ Links die Einstellungen eines [Plans](@/docs/plaene.md), rechts die Vorschau, di
 die gestrichelte Kapazität (rot schraffiert: ein Monat mit Geräten nach Frist) und die
 Szenarien, jedes mit „Übernehmen". Gespeichert wird ein Entwurf erst mit „Als Entwurf
 speichern", festgeschrieben mit deinem Kürzel. Ein festgeschriebener Plan zeigt seine Wellen,
-die offenen Besuche laut Plan und laut Register und die nächsten Besuche.
+die offenen Besuche laut Plan und laut Register, die nächsten Besuche und seine
+[Aufträge](@/docs/auftraege.md#auf-dem-schreibtisch).
 
 ## Lose
 

@@ -67,12 +67,8 @@ impl Backoff {
 pub enum SettingsError {
     /// A setting could not be read.
     Config(ConfigError),
-    /// The URL does not parse, or is not `http`/`https`.
-    Url(String),
-    /// `http://` to another machine.
-    Plaintext(String),
-    /// The URL carries a user or a password.
-    Credentials,
+    /// The URL is not an [`endpoint`].
+    Endpoint(EndpointError),
     /// The URL without the secret.
     SecretMissing,
     /// The secret without the URL.
@@ -86,12 +82,7 @@ impl std::fmt::Display for SettingsError {
         let (url, secret) = (config::env_var("webhook-url"), config::env_var("webhook-secret"));
         match self {
             Self::Config(e) => e.fmt(f),
-            Self::Url(u) => write!(f, "{url} = „{u}“ ist keine http- oder https-URL."),
-            Self::Plaintext(u) => write!(
-                f,
-                "{url} = „{u}“: unverschlüsselt (http://) nur an diese Maschine (127.0.0.1, ::1, localhost); sonst https://."
-            ),
-            Self::Credentials => write!(f, "{url}: Zugangsdaten gehören nicht in die URL."),
+            Self::Endpoint(e) => write!(f, "{url}: {e}"),
             Self::SecretMissing => {
                 write!(
                     f,
@@ -106,6 +97,32 @@ impl std::fmt::Display for SettingsError {
 }
 
 impl std::error::Error for SettingsError {}
+
+/// Why a URL is not an [`endpoint`]; the caller names the setting.
+#[derive(Debug, PartialEq, Eq)]
+pub enum EndpointError {
+    /// It does not parse, or is not `http`/`https`.
+    Url(String),
+    /// `http://` to another machine.
+    Plaintext(String),
+    /// It carries a user or a password (not echoed).
+    Credentials,
+}
+
+impl std::fmt::Display for EndpointError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Url(u) => write!(f, "„{u}“ ist keine http- oder https-URL."),
+            Self::Plaintext(u) => write!(
+                f,
+                "„{u}“: unverschlüsselt (http://) nur an diese Maschine (127.0.0.1, ::1, localhost); sonst https://."
+            ),
+            Self::Credentials => f.write_str("Zugangsdaten gehören nicht in die URL."),
+        }
+    }
+}
+
+impl std::error::Error for EndpointError {}
 
 /// Where the events go and how they are signed.
 #[derive(Debug, Clone)]
@@ -122,7 +139,7 @@ impl Webhook {
     /// A webhook to `url`, signed with `secret` (`whsec_…`).
     pub fn new(url: &str, secret: &str) -> Result<Self, SettingsError> {
         Ok(Self {
-            url: endpoint(url)?,
+            url: endpoint(url).map_err(SettingsError::Endpoint)?,
             key: Key::parse(secret).map_err(SettingsError::Secret)?,
             backoff: Backoff::default(),
         })
@@ -148,22 +165,22 @@ impl Webhook {
 }
 
 /// An endpoint: `https://`, or `http://` to this machine; no credentials.
-pub fn endpoint(url: &str) -> Result<Url, SettingsError> {
-    let u = Url::parse(url.trim()).map_err(|_| SettingsError::Url(url.to_owned()))?;
+pub fn endpoint(url: &str) -> Result<Url, EndpointError> {
+    let u = Url::parse(url.trim()).map_err(|_| EndpointError::Url(url.to_owned()))?;
     if !u.username().is_empty() || u.password().is_some() {
-        return Err(SettingsError::Credentials);
+        return Err(EndpointError::Credentials);
     }
     let loopback = match u.host() {
         Some(url::Host::Domain(d)) => d.eq_ignore_ascii_case("localhost"),
         Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
         Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
-        None => return Err(SettingsError::Url(url.to_owned())),
+        None => return Err(EndpointError::Url(url.to_owned())),
     };
     match u.scheme() {
         "https" => Ok(u),
         "http" if loopback => Ok(u),
-        "http" => Err(SettingsError::Plaintext(url.to_owned())),
-        _ => Err(SettingsError::Url(url.to_owned())),
+        "http" => Err(EndpointError::Plaintext(url.to_owned())),
+        _ => Err(EndpointError::Url(url.to_owned())),
     }
 }
 
@@ -361,9 +378,9 @@ mod tests {
             let e = Webhook::new(bad, SECRET).unwrap_err();
             assert!(!e.to_string().contains("user:pw"), "never echo credentials: {e}");
             let got = match e {
-                SettingsError::Plaintext(_) => "plaintext",
-                SettingsError::Url(_) => "url",
-                SettingsError::Credentials => "credentials",
+                SettingsError::Endpoint(EndpointError::Plaintext(_)) => "plaintext",
+                SettingsError::Endpoint(EndpointError::Url(_)) => "url",
+                SettingsError::Endpoint(EndpointError::Credentials) => "credentials",
                 _ => "other",
             };
             assert_eq!(got, why, "{bad}: {e}");

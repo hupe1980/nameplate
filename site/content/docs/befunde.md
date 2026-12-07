@@ -1,6 +1,6 @@
 +++
 title = "Befunde"
-description = "Acht Prüfungen über dem Register, das Dringendste zuerst: abgelaufene Eichfristen, fehlender Fristbeginn, Plan nach Frist. Mit Vorschrift und erstem Schritt."
+description = "Neun Prüfungen über dem Register, das Dringendste zuerst: abgelaufene Eichfristen, fehlender Fristbeginn, Plan nach Frist. Mit Vorschrift und erstem Schritt."
 weight = 45
 
 [extra]
@@ -9,12 +9,12 @@ group = "Verstehen"
 
 Ein Befund ist etwas, um das sich jemand kümmern muss: ein Zähler, der nach Ablauf seiner
 Eichfrist noch eingebaut ist, ein Gerät, dessen Fristbeginn niemand kennt. nameplate prüft das
-Register zum Stichtag mit acht Prüfungen und ordnet sie nach Dringlichkeit. Jede nennt die
+Register zum Stichtag mit neun Prüfungen und ordnet sie nach Dringlichkeit. Jede nennt die
 Vorschrift, die sie zu einem Befund macht, im Wortlaut, und den ersten Schritt.
 
 {{ <shot name="findings" alt="Befunde von Stadtwerke Musterstadt: zuerst die eingebauten Geräte nach Ablauf der Eichfrist" /> }}
 
-## Die acht Prüfungen
+## Die neun Prüfungen
 
 | | Befund | Wort | Vorschrift | Erster Schritt |
 |---|---|---|---|---|
@@ -23,6 +23,7 @@ Vorschrift, die sie zu einem Befund macht, im Wortlaut, und den ersten Schritt.
 | ◆ Daten fehlen | ERP-Frist weicht von der Herleitung ab | `erp` | MessEV § 34 Abs. 2 Satz 1 | Herleitung mit dem ERP vergleichen |
 | ◆ Daten fehlen | Kein Fristbeginn bekannt | `ohne-beginn` | MessEV § 34 Abs. 1 Satz 2 | Eichung, Inverkehrbringen oder Kennzeichnung nachtragen |
 | ◆ Daten fehlen | Bauart ohne Grundlage für eine Eichfrist | `ohne-grundlage` | MessEV § 34 Abs. 1 Satz 1 | Zeile der Anlage 7 oder Frist der Zulassung erfassen |
+| ◆ Daten fehlen | Rückmeldung aus dem Feld offen | `auftrag` | MessEG § 37 Abs. 2 Satz 1 Nr. 4 | Auftrag öffnen, Fehlendes erfassen, Zeile erneut übernehmen oder als erledigt zeichnen |
 | ▲ Frist | Eingebaut, Eichfrist endet in sechs Monaten | `bald` | MessEG § 37 Abs. 1 Satz 1 Nr. 1 | Tausch oder Stichprobe einplanen |
 | ▲ Frist | Geplanter Besuch nach dem Fristende | `nach-frist` | MessEG § 37 Abs. 1 Satz 1 Nr. 1 | Besuch in einen früheren Monat legen oder einen neuen Plan ziehen |
 | ▲ Frist | Im Lager, Eichfrist abgelaufen | `lager` | MessEG § 37 Abs. 1 Satz 1 Nr. 1 | nicht einbauen: vorher nacheichen lassen oder ausmustern |
@@ -45,6 +46,10 @@ Im Einzelnen:
   („soweit nicht etwas anderes bestimmt ist") ist ein Hinweis für dich, keine Herleitung. Ist
   die Bauart gar kein Messgerät, etwa eine Steuerbox, erfasse sie als
   [nicht eichpflichtig](@/docs/register.md#nicht-eichpflichtig); dann ist das kein Befund.
+- **auftrag**: Eine Rückmeldung des Außendiensts zu einem [Auftrag](@/docs/auftraege.md#was-ein-mensch-pruft)
+  ließ sich nicht vollständig erfassen: anderes Gerät ausgebaut, Bauart unbekannt, Zweifel an
+  der Messrichtigkeit. Der Befund gilt dem beauftragten Gerät und endet, wenn die Zeile
+  erneut übernommen oder als erledigt gezeichnet ist.
 - **bald**: Das Gerät ist eingebaut, und seine Eichfrist endet innerhalb von sechs Monaten
   nach dem Stichtag. Zeit genug für einen Tausch oder eine Stichprobe.
 - **nach-frist**: Das Gerät ist Mitglied eines festgeschriebenen [Plans](@/docs/plaene.md),
@@ -87,7 +92,7 @@ Befunde am 02.11.2026: 5.737
 ○       0  ERP-Frist weicht von der Herleitung ab
 ```
 
-`GET /api/v1/findings` antwortet mit allen acht Prüfungen in dieser Reihenfolge, jede mit
+`GET /api/v1/findings` antwortet mit allen neun Prüfungen in dieser Reihenfolge, jede mit
 `code`, `word`, `severity`, `title`, `rule` (Fundstelle und Wortlaut), `action`, `query`,
 `subjects`, `devices`, `since` und den ältesten Fällen in `oldest`. Für KI-Assistenten heißt
 dasselbe `list_findings` ([MCP](@/docs/mcp.md)).

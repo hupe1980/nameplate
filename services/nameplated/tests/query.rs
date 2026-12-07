@@ -327,7 +327,8 @@ async fn the_store_answers_what_the_core_means() {
         }
     }
     // Every check finds something here, and the wildcards matched literally.
-    for c in Check::ALL {
+    // `auftrag` needs a field report, which only the store holds (tests/work.rs).
+    for c in Check::ALL.into_iter().filter(|c| *c != Check::Auftrag) {
         let q = Query::parse(&format!("befund:{}", c.word())).unwrap();
         assert!(!pure(&w.entries, &q, on).is_empty(), "{} finds nothing", c.code());
     }

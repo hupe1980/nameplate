@@ -129,6 +129,7 @@ fn candidates(qb: &mut QueryBuilder<Postgres>, on: Date, late: &[Uuid]) {
     qb.push_bind(lead_end(on).to_string()).push(
         "::date UNION SELECT device_id FROM frist WHERE on_books AND (ended_early_on IS NOT NULL OR gap IN ('no-basis', 'no-start')) \
          UNION SELECT device_id FROM erp_claim \
+         UNION SELECT device_id FROM work_line WHERE notes <> '[]' AND settled_at IS NULL \
          UNION SELECT unnest(",
     );
     qb.push_bind(late.to_vec()).push(
@@ -139,7 +140,12 @@ fn candidates(qb: &mut QueryBuilder<Postgres>, on: Date, late: &[Uuid]) {
 const COLUMNS: &str = "SELECT f.device_id, d.number, d.serial, b.flag::text, b.designation, b.row, b.id, \
      coalesce(p.melo, p.site), d.received::text, f.due::text, f.ended_early_on::text, \
      coalesce(f.usable_through, f.last_day)::text, f.gap, c.day::text, c.year, \
-     (m.committed_at AT TIME ZONE 'Europe/Berlin')::date::text, i.role, f.last_day::text, f.extended";
+     (m.committed_at AT TIME ZONE 'Europe/Berlin')::date::text, i.role, f.last_day::text, f.extended, \
+     (SELECT (min(wl.noted_at) AT TIME ZONE 'Europe/Berlin')::date::text FROM work_line wl \
+      WHERE wl.device_id = f.device_id AND wl.notes <> '[]' AND wl.settled_at IS NULL)";
+
+/// A line of a field outcome with notes no person has settled (the Befund `auftrag`).
+const OPEN_NOTE: &str = "EXISTS (SELECT 1 FROM work_line wl WHERE wl.device_id = f.device_id AND wl.notes <> '[]' AND wl.settled_at IS NULL)";
 
 const LAST: &str = "coalesce(f.usable_through, f.last_day)";
 const ENDED: &str = "coalesce(f.ended_early_on <= k.on_day, false)";
@@ -259,6 +265,7 @@ pub fn check_sql(c: Check) -> String {
             .to_owned(),
         Check::NoStart => "f.gap = 'no-start'".to_owned(),
         Check::NoBasis => "f.gap = 'no-basis'".to_owned(),
+        Check::Auftrag => OPEN_NOTE.to_owned(),
         Check::DueSoon => format!(
             "i.id IS NOT NULL AND NOT {ENDED} AND NOT coalesce({LAST} < k.on_day, false) \
              AND f.due >= k.on_day AND f.due <= k.lead_end"
@@ -283,6 +290,10 @@ fn since_sql(c: Check) -> String {
             "CASE WHEN f.gap IS NOT NULL THEN (SELECT d.received FROM device d WHERE d.id = f.device_id) END"
                 .to_owned()
         }
+        Check::Auftrag => format!(
+            "CASE WHEN {OPEN_NOTE} THEN (SELECT (min(wl.noted_at) AT TIME ZONE 'Europe/Berlin')::date FROM work_line wl \
+             WHERE wl.device_id = f.device_id AND wl.notes <> '[]' AND wl.settled_at IS NULL) END"
+        ),
         Check::DueSoon => "(f.due - interval '6 months')::date".to_owned(),
         Check::ExpiredInStock => format!("CASE WHEN {ENDED} THEN f.ended_early_on ELSE {LAST} + 1 END"),
         Check::PlanLate => {
@@ -478,6 +489,7 @@ fn found(r: &PgRow) -> Option<Found> {
                 r.get::<Option<String>, _>(10).is_some(),
                 u8::try_from(r.get::<i16, _>(18)).unwrap_or(0),
             ),
+            work_note: date(r, 19),
         },
         role: r.get::<Option<&str>, _>(16).and_then(Role::from_code),
     })

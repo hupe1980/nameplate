@@ -12,9 +12,10 @@
 //! a request ends with its answer, and the server's graceful shutdown drains the ones in
 //! flight. The revisions offered are the ones rmcp knows.
 //!
-//! **Loopback.** The shell binds loopback only (SR-011) and hardens every response;
+//! **Loopback or sign-in.** Without sign-in the shell binds loopback only (SR-011) and
 //! rmcp's own `Host` allowlist (localhost, 127.0.0.1, ::1) refuses a page that rebinds
-//! its name to this machine.
+//! its name to this machine. A call the sign-in guard let through (it carries the caller
+//! header no client can set) is served from any host.
 
 use std::sync::Arc;
 
@@ -72,6 +73,26 @@ pub struct SearchArgs {
 pub struct PlanArgs {
     /// The plan's id, or its number such as `P-3`.
     pub id: String,
+}
+
+/// A plan's Aufträge, filtered and paged.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct PlanWorkArgs {
+    /// The plan's id, or its number such as `P-3`.
+    pub id: String,
+    /// States, comma-separated (`ready,sent`, `completed,partial`); all when absent.
+    #[serde(default)]
+    pub state: Option<String>,
+    /// Continue after this reference (`next` of the page before).
+    #[serde(default)]
+    pub after: Option<String>,
+}
+
+/// One request.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct WorkRequestArgs {
+    /// Its `client_reference`, such as `nameplate:plan/P-3/0042`.
+    pub reference: String,
 }
 
 /// No arguments.
@@ -292,6 +313,44 @@ impl Register {
     }
 
     #[tool(
+        description = "A committed plan's Aufträge: its visits as work-request@1 Requests for the field (at most 20 lines each), counts by state, lines with open notes, and up to 100 requests in plan order with state, window, site, lines done and the field's work order. `shadow` true: nothing is sent, the requests are only built. Filter with `state` (`ready`, `sent`, `completed`, `partial`, `failed`, `rejected` …). Twin of GET /api/v1/plans/{id}/work.",
+        annotations(title = "Aufträge", read_only_hint = true, open_world_hint = false),
+        output_schema = schema_for_output::<api::work::WorkAnswer>()
+    )]
+    async fn plan_work(&self, Parameters(p): Parameters<PlanWorkArgs>) -> Result<CallToolResult, ErrorData> {
+        let q = api::work::WorkQuery { state: p.state, after: p.after };
+        answer(api::work::read_work(&self.api, &p.id, &q).await, |w| {
+            let total: i64 = w.counts.values().sum();
+            let by: Vec<String> = w.counts.iter().map(|(s, n)| format!("{n} {s}")).collect();
+            format!(
+                "{total} Aufträge ({}){}; {} Zeilen mit offenen Hinweisen.",
+                by.join(", "),
+                if w.shadow { ", Schattenbetrieb: nichts wird gesendet" } else { "" },
+                w.open_notes
+            )
+        })
+    }
+
+    #[tool(
+        description = "One work request by its client_reference (`nameplate:plan/P-3/0042`): the work-request@1 document as frozen at the commit, each line with its device, the field's state, the day done and the notes left for a person (plate differs, Bauart unknown, metrology concern …), and the outcomes received. Twin of GET /api/v1/work/{reference}.",
+        annotations(title = "Auftrag", read_only_hint = true, open_world_hint = false),
+        output_schema = schema_for_output::<api::work::RequestAnswer>()
+    )]
+    async fn work_request(
+        &self,
+        Parameters(p): Parameters<WorkRequestArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        answer(api::work::read_request(&self.api, &p.reference).await, |r| {
+            let notes: usize =
+                r.lines.iter().filter(|l| !l.notes.is_empty() && l.settled_at.is_none()).count();
+            format!(
+                "{} ({}): {} von {} Zeilen erledigt, {notes} mit offenen Hinweisen.",
+                r.summary.reference, r.summary.state_label, r.summary.lines_done, r.summary.lines_total
+            )
+        })
+    }
+
+    #[tool(
         description = "Candidate lots for a Stichprobe (GM-VA SPV): the installed devices of one Bauart whose Frist ends in the same year after the same extensions, each with its verdict, latest safe test start (days left), best start window and sample size, the latest safe start first. Needs the Bundesland (holidays) and exchanges per working day. The decision is the Eichbehörde's. Twin of GET /api/v1/lots.",
         annotations(title = "Lose", read_only_hint = true, open_world_hint = false),
         output_schema = schema_for_output::<api::lots::LotList>()
@@ -367,7 +426,7 @@ impl ServerHandler for Register {
                  for a Stichtag (`on`, default today in Berlin) and optionally a Kenntnisstand (`known_at`, \
                  what the register knew then). Start with `list_findings` for what needs acting on, `search` \
                  for a key, `horizon` for the overview, `find_devices` for a list by query; `device` explains a \
-                 Frist step by step; `list_plans` and `get_plan` show the plans of visits; `list_lots` and `get_lot` the lots a \
+                 Frist step by step; `list_plans` and `get_plan` show the plans of visits, `plan_work` and `work_request` their Aufträge for the field; `list_lots` and `get_lot` the lots a \
                  Stichprobe could save.",
             )
     }
@@ -375,11 +434,31 @@ impl ServerHandler for Register {
 
 /// The MCP server at [`PATH`], stateless, under the shell's hardening.
 pub fn router(api: Api) -> Router {
+    use tower::ServiceExt as _;
     let register = Register::new(Arc::new(api));
-    let service: StreamableHttpService<Register, NeverSessionManager> = StreamableHttpService::new(
-        move || Ok(register.clone()),
-        Arc::new(NeverSessionManager::default()),
-        StreamableHttpServerConfig::default().with_legacy_session_mode(false).with_json_response(true),
-    );
-    Router::new().route_service(PATH, service)
+    let config =
+        StreamableHttpServerConfig::default().with_legacy_session_mode(false).with_json_response(true);
+    let service = |config: StreamableHttpServerConfig| {
+        let register = register.clone();
+        StreamableHttpService::<Register, NeverSessionManager>::new(
+            move || Ok(register.clone()),
+            Arc::new(NeverSessionManager::default()),
+            config,
+        )
+    };
+    let (local, signed_in) = (service(config.clone()), service(config.disable_allowed_hosts()));
+    Router::new().route(
+        PATH,
+        axum::routing::any(move |req: axum::extract::Request| async move {
+            let r = if req.headers().contains_key(nameplate_service::auth::CALLER_HEADER) {
+                signed_in.oneshot(req).await
+            } else {
+                local.oneshot(req).await
+            };
+            match r {
+                Ok(r) => r.map(axum::body::Body::new),
+                Err(never) => match never {},
+            }
+        }),
+    )
 }

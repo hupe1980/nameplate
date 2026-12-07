@@ -335,6 +335,92 @@ CREATE TRIGGER plan_no_truncate BEFORE TRUNCATE ON plan FOR EACH STATEMENT EXECU
 CREATE TRIGGER plan_visit_no_truncate BEFORE TRUNCATE ON plan_visit FOR EACH STATEMENT EXECUTE FUNCTION fact_is_history();
 CREATE TRIGGER plan_member_no_truncate BEFORE TRUNCATE ON plan_member FOR EACH STATEMENT EXECUTE FUNCTION fact_is_history();
 
+-- Aufträge (spec 008): a committed plan's visits as `work-request@1` requests, frozen in the
+-- commit's transaction, and the field's outcomes. The document is the request byte for
+-- byte as it is (or would be) sent; only the sending and outcome columns change, and a state
+-- never leaves a terminal one (SR-011, SR-002).
+CREATE TABLE work_request (
+    reference      text PRIMARY KEY CHECK (reference ~ '^nameplate:plan/P-[0-9]+/[0-9]{4}(-[0-9]+)?$'),
+    plan_id        uuid NOT NULL,
+    visit          integer NOT NULL,
+    part           integer NOT NULL CHECK (part >= 1),
+    document       json NOT NULL,
+    state          text NOT NULL DEFAULT 'ready' CHECK (state IN ('ready', 'sent', 'withdrawn', 'acknowledged',
+                       'rejected', 'pending', 'held', 'inProgress', 'completed', 'partial', 'failed', 'cancelled')),
+    state_at       timestamptz NOT NULL,
+    attempts       integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    next_attempt   timestamptz,
+    last_error     text CHECK (char_length(last_error) <= 300),
+    reason         text CHECK (char_length(reason) <= 300 AND reason !~ '[[:cntrl:]]'),
+    work_order     text CHECK (char_length(work_order) <= 128 AND work_order !~ '[[:cntrl:]]'),
+    sent_at        timestamptz,
+    cancel_by_hand boolean NOT NULL DEFAULT false,
+    UNIQUE (plan_id, visit, part),
+    FOREIGN KEY (plan_id, visit) REFERENCES plan_visit (plan_id, n)
+);
+CREATE INDEX work_request_ready ON work_request (plan_id, visit, part) WHERE state = 'ready';
+CREATE INDEX work_request_state ON work_request (plan_id, state);
+
+CREATE TABLE work_line (
+    reference  text NOT NULL REFERENCES work_request (reference),
+    line       text NOT NULL CHECK (line ~ '^[1-9][0-9]?$'),
+    device_id  uuid NOT NULL,
+    -- Where the line's device was at the commit: where a reported installation goes.
+    place      text NOT NULL,
+    -- The device's role there: its replacement takes the same one.
+    role       text NOT NULL CHECK (role IN ('meter', 'gateway', 'transformer', 'auxiliary', 'control')),
+    building   text,
+    state      text CHECK (state IN ('acknowledged', 'rejected', 'pending', 'held', 'inProgress', 'completed', 'failed', 'cancelled')),
+    done_on    date,
+    notes      jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(notes) = 'array'),
+    noted_at   timestamptz,
+    settled_at timestamptz,
+    settled_by text CHECK (char_length(settled_by) BETWEEN 1 AND 64 AND settled_by !~ '[[:cntrl:]]'),
+    PRIMARY KEY (reference, line),
+    CHECK ((settled_at IS NULL) = (settled_by IS NULL))
+);
+CREATE INDEX work_line_device ON work_line (device_id);
+-- The Befund `auftrag`: lines with notes no person has settled.
+CREATE INDEX work_line_open ON work_line (device_id, noted_at) WHERE notes <> '[]' AND settled_at IS NULL;
+
+-- Each outcome event once, by its CloudEvents identity (source, id): history like `fact`.
+-- `data` is the outcome without readings (SR-009); the body is kept only as its digest.
+CREATE TABLE work_event (
+    source      text NOT NULL CHECK (char_length(source) BETWEEN 1 AND 256),
+    id          text NOT NULL CHECK (char_length(id) BETWEEN 1 AND 256),
+    reference   text NOT NULL REFERENCES work_request (reference),
+    state       text NOT NULL,
+    at          timestamptz NOT NULL,
+    received_at timestamptz NOT NULL,
+    data        jsonb NOT NULL,
+    body_digest char(64) NOT NULL,
+    PRIMARY KEY (source, id)
+);
+CREATE INDEX work_event_reference ON work_event (reference, received_at);
+
+CREATE FUNCTION work_request_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP <> 'UPDATE' THEN
+        RAISE EXCEPTION 'work requests are history: % refused', TG_OP USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF (NEW.reference, NEW.plan_id, NEW.visit, NEW.part, NEW.document::text)
+           IS DISTINCT FROM (OLD.reference, OLD.plan_id, OLD.visit, OLD.part, OLD.document::text) THEN
+        RAISE EXCEPTION 'work request %: the document is frozen', OLD.reference USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF OLD.state IN ('withdrawn', 'rejected', 'completed', 'partial', 'failed', 'cancelled') AND NEW.state <> OLD.state THEN
+        RAISE EXCEPTION 'work request %: % is final', OLD.reference, OLD.state USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER work_request_frozen BEFORE UPDATE OR DELETE ON work_request
+    FOR EACH ROW EXECUTE FUNCTION work_request_guard();
+CREATE TRIGGER work_request_no_truncate BEFORE TRUNCATE ON work_request FOR EACH STATEMENT EXECUTE FUNCTION fact_is_history();
+CREATE TRIGGER work_line_no_delete BEFORE DELETE ON work_line FOR EACH ROW EXECUTE FUNCTION fact_is_history();
+CREATE TRIGGER work_line_no_truncate BEFORE TRUNCATE ON work_line FOR EACH STATEMENT EXECUTE FUNCTION fact_is_history();
+CREATE TRIGGER work_event_append_only BEFORE UPDATE OR DELETE ON work_event
+    FOR EACH ROW EXECUTE FUNCTION fact_is_history();
+CREATE TRIGGER work_event_no_truncate BEFORE TRUNCATE ON work_event FOR EACH STATEMENT EXECUTE FUNCTION fact_is_history();
+
 -- The runtime role: history (facts, events) is insert-only, installations may only be
 -- closed, the webhook cursor only moves forward.
 GRANT USAGE ON SCHEMA public TO nameplate_app;
@@ -350,8 +436,12 @@ GRANT SELECT, UPDATE ON webhook_delivery TO nameplate_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON plan TO nameplate_app;
 GRANT SELECT, INSERT ON plan_visit, plan_member TO nameplate_app;
 GRANT USAGE ON SEQUENCE plan_number TO nameplate_app;
+GRANT SELECT, INSERT ON work_request, work_line, work_event TO nameplate_app;
+GRANT UPDATE (state, state_at, attempts, next_attempt, last_error, reason, work_order, sent_at, cancel_by_hand)
+    ON work_request TO nameplate_app;
+GRANT UPDATE (state, done_on, notes, noted_at, settled_at, settled_by) ON work_line TO nameplate_app;
 -- A commit analyses the plan tables at once (MAINTAIN: VACUUM, ANALYZE, REINDEX; never a change of rows).
-GRANT MAINTAIN ON plan, plan_visit, plan_member TO nameplate_app;
+GRANT MAINTAIN ON plan, plan_visit, plan_member, work_request, work_line TO nameplate_app;
 -- Statistics after a bulk load (`seed`): MAINTAIN lets it ANALYZE, and changes no row.
 -- Without it ANALYZE skips every table and the planner guesses on an empty one.
 GRANT MAINTAIN ON ALL TABLES IN SCHEMA public TO nameplate_app;

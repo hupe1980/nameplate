@@ -107,12 +107,13 @@ stehen unter [Kommandozeile](@/docs/kommandozeile.md).
 | `POST /api/v1/plans/{id}/commit` | festschreiben, `{"by": "hu"}` |
 | `POST /api/v1/plans/{id}/withdraw` | zurückziehen, `{"by": "hu", "why": "…"}` |
 
-Schreiben darf nur, wer vom selben Rechner kommt, mit einem JSON-Body, wie beim
-[Abgleich](@/docs/abgleich.md#uber-http). Eine abgelehnte Einstellung nennt ihr Feld in
+Schreiben braucht einen JSON-Body und, mit [Anmeldung](@/docs/anmeldung.md), `nameplate:write`;
+ohne Anmeldung nur von diesem Rechner, wie beim [Abgleich](@/docs/abgleich.md#uber-http). Eine abgelehnte Einstellung nennt ihr Feld in
 `field`, etwa `capacity` oder `scope`. Für KI-Assistenten gibt es `list_plans` und
 `get_plan`, nur lesend ([MCP](@/docs/mcp.md)).
 
 ## Grenzen
 
-Ein Plan hat höchstens 250.000 Geräte. Er vergibt keine Termine an Personen und schickt
-keine Aufträge; er sagt, welcher Besuch in welchen Monat gehört.
+Ein Plan hat höchstens 250.000 Geräte. Er vergibt keine Termine an Personen; er sagt, welcher
+Besuch in welchen Monat gehört. Die [Aufträge](@/docs/auftraege.md) dazu entstehen beim
+Festschreiben.

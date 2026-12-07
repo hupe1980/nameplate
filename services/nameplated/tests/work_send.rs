@@ -1,0 +1,165 @@
+//! The sender against a stand-in on this machine: two workers, every request taken exactly
+//! once with its Idempotency-Key and a client-credentials token, a refused token asked for
+//! again, a 503 tried again, a 422 kept as the receiver's reason.
+//! [008-auftraege/SR-007] [008-auftraege/SR-008]
+
+mod common;
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use axum::Json;
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use jiff::civil::Date;
+use nameplate_core::plan::{Month, PlanSettings, Reason};
+use nameplate_service::health::Readiness;
+use nameplate_service::shutdown::Shutdown;
+use nameplated::delivery::Backoff;
+use nameplated::musterstadt::{Plan, generate, load};
+use nameplated::plans::PlanRef;
+use nameplated::work_send::{self, Sender};
+use serde_json::{Value, json};
+
+#[derive(Default)]
+struct StandIn {
+    grants: Mutex<u32>,
+    /// Every POST's key and the token it carried.
+    posts: Mutex<Vec<(String, String)>>,
+    /// Keys taken (2xx).
+    taken: Mutex<HashMap<String, u32>>,
+    refuse_first_token: Mutex<bool>,
+    unavailable_once: Mutex<Option<String>>,
+    reject: Mutex<Option<String>>,
+}
+
+async fn token(State(s): State<Arc<StandIn>>, headers: HeaderMap, body: String) -> Response {
+    assert!(body.contains("grant_type=client_credentials"), "{body}");
+    assert!(body.contains("scope=work.write"), "{body}");
+    assert!(headers.get("authorization").unwrap().to_str().unwrap().starts_with("Basic "));
+    let mut g = s.grants.lock().unwrap();
+    *g += 1;
+    Json(json!({"access_token": format!("t{g}"), "token_type": "Bearer", "expires_in": 3600})).into_response()
+}
+
+async fn work(State(s): State<Arc<StandIn>>, headers: HeaderMap, Json(doc): Json<Value>) -> Response {
+    let key = headers.get("idempotency-key").unwrap().to_str().unwrap().to_owned();
+    assert_eq!(doc["client_reference"], key.as_str(), "the key is the client_reference");
+    let bearer =
+        headers.get("authorization").unwrap().to_str().unwrap().trim_start_matches("Bearer ").to_owned();
+    s.posts.lock().unwrap().push((key.clone(), bearer.clone()));
+    if std::mem::take(&mut *s.refuse_first_token.lock().unwrap()) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    if s.unavailable_once.lock().unwrap().as_deref() == Some(&key) {
+        *s.unavailable_once.lock().unwrap() = None;
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    }
+    if s.reject.lock().unwrap().as_deref() == Some(&key) {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({"type": "about:blank", "title": "Unprocessable", "detail": "Zähler\nunbekannt"})),
+        )
+            .into_response();
+    }
+    *s.taken.lock().unwrap().entry(key.clone()).or_default() += 1;
+    (StatusCode::CREATED, Json(json!({"id": format!("wo-{}", key.rsplit('/').next().unwrap())})))
+        .into_response()
+}
+
+#[tokio::test]
+async fn every_ready_request_is_taken_exactly_once() {
+    let db = db_or_skip!();
+    let on: Date = "2026-11-02".parse().unwrap();
+    let mut e = generate(Plan { scale: 1, seed: 11, on });
+    e.devices.truncate(2_000);
+    load(&db.store, &e).await.unwrap();
+    let draft = db
+        .store
+        .save_plan(
+            None,
+            PlanSettings {
+                title: "Strom 2027".into(),
+                reason: Reason::Turnuswechsel,
+                scope: "sparte:strom frist:..2028".into(),
+                start: Month::parse("2026-12").unwrap(),
+                capacity: 200,
+                compare: None,
+                bundle: true,
+                target: None,
+                notice: None,
+            },
+        )
+        .await
+        .unwrap();
+    let plan = db.store.commit_plan(PlanRef::Id(draft.id), "fh", on).await.unwrap();
+    let references: Vec<String> =
+        sqlx::query_scalar("SELECT reference FROM work_request WHERE plan_id = $1 ORDER BY visit, part")
+            .bind(plan.id)
+            .fetch_all(db.store.pool())
+            .await
+            .unwrap();
+    assert!(references.len() >= 3, "{}", references.len());
+
+    let stand_in = Arc::new(StandIn {
+        refuse_first_token: Mutex::new(true),
+        unavailable_once: Mutex::new(Some(references[1].clone())),
+        reject: Mutex::new(Some(references[2].clone())),
+        ..StandIn::default()
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let app = axum::Router::new()
+        .route("/token", axum::routing::post(token))
+        .route("/work", axum::routing::post(work))
+        .with_state(stand_in.clone());
+    tokio::spawn(async move { axum::serve(listener, app).await });
+
+    let sender = Sender {
+        url: format!("http://{addr}/work").parse().unwrap(),
+        token_url: format!("http://{addr}/token").parse().unwrap(),
+        client_id: "nameplate".into(),
+        client_secret: nameplate_service::config::Secret::new("s3cr3t"),
+        scope: Some("work.write".into()),
+        backoff: Backoff { first: Duration::from_millis(20), cap: Duration::from_millis(50) },
+    };
+    let shutdown = Shutdown::new();
+    for _ in 0..2 {
+        work_send::spawn(db.store.clone(), sender.clone(), Readiness::new(), shutdown.clone());
+    }
+    for _ in 0..1_500 {
+        let ready: i64 = sqlx::query_scalar("SELECT count(*) FROM work_request WHERE state = 'ready'")
+            .fetch_one(db.store.pool())
+            .await
+            .unwrap();
+        if ready == 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    shutdown.stop();
+
+    let taken = stand_in.taken.lock().unwrap().clone();
+    assert_eq!(taken.len(), references.len() - 1, "all but the rejected one");
+    assert!(taken.values().all(|n| *n == 1), "each exactly once: {taken:?}");
+    // One token per worker, one more after the refusal; a refused token is not used again.
+    assert_eq!(*stand_in.grants.lock().unwrap(), 3);
+    let posts = stand_in.posts.lock().unwrap().clone();
+    let refused = &posts[0].1;
+    assert_eq!(posts.iter().filter(|(_, t)| t == refused).count(), 1);
+    let row = |r: &str| {
+        sqlx::query_as::<_, (String, Option<String>, Option<String>, i32)>(
+            "SELECT state, reason, work_order, attempts FROM work_request WHERE reference = $1",
+        )
+        .bind(r.to_owned())
+        .fetch_one(db.store.pool())
+    };
+    let (state, reason, ..) = row(&references[2]).await.unwrap();
+    assert_eq!((state.as_str(), reason.as_deref()), ("rejected", Some("Zähler unbekannt")));
+    let (state, _, work_order, attempts) = row(&references[1]).await.unwrap();
+    assert_eq!(state, "sent");
+    assert_eq!(attempts, 0, "reset once sent");
+    assert!(work_order.unwrap().starts_with("wo-"));
+}

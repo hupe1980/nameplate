@@ -82,6 +82,8 @@ pub enum Check {
     NoStart,
     /// The Bauart gives no basis for a Frist.
     NoBasis,
+    /// The field reported something about it that a person has to look at (spec 008).
+    Auftrag,
     /// Installed, and due within [`LEAD_MONTHS`].
     DueSoon,
     /// Its next visit in a committed plan falls after its due day.
@@ -92,12 +94,13 @@ pub enum Check {
 
 impl Check {
     /// Every check, in order of consequence; the order of the `befund:` words too.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::ExpiredInstalled,
         Self::EndedEarlyInstalled,
         Self::ErpDiffers,
         Self::NoStart,
         Self::NoBasis,
+        Self::Auftrag,
         Self::DueSoon,
         Self::PlanLate,
         Self::ExpiredInStock,
@@ -111,6 +114,7 @@ impl Check {
             Self::ErpDiffers => "erp-differs",
             Self::NoStart => "no-start",
             Self::NoBasis => "no-basis",
+            Self::Auftrag => "auftrag",
             Self::DueSoon => "due-soon",
             Self::PlanLate => "plan-late",
             Self::ExpiredInStock => "expired-in-stock",
@@ -130,6 +134,7 @@ impl Check {
             Self::ErpDiffers => "erp",
             Self::NoStart => "ohne-beginn",
             Self::NoBasis => "ohne-grundlage",
+            Self::Auftrag => "auftrag",
             Self::DueSoon => "bald",
             Self::PlanLate => "nach-frist",
             Self::ExpiredInStock => "lager",
@@ -144,9 +149,10 @@ impl Check {
             Self::ErpDiffers => 3,
             Self::NoStart => 4,
             Self::NoBasis => 5,
-            Self::DueSoon => 6,
-            Self::PlanLate => 7,
-            Self::ExpiredInStock => 8,
+            Self::Auftrag => 6,
+            Self::DueSoon => 7,
+            Self::PlanLate => 8,
+            Self::ExpiredInStock => 9,
         }
     }
 
@@ -154,7 +160,7 @@ impl Check {
     pub fn severity(self) -> Severity {
         match self {
             Self::ExpiredInstalled | Self::EndedEarlyInstalled => Severity::Illegal,
-            Self::ErpDiffers | Self::NoStart | Self::NoBasis => Severity::Data,
+            Self::ErpDiffers | Self::NoStart | Self::NoBasis | Self::Auftrag => Severity::Data,
             Self::DueSoon | Self::PlanLate | Self::ExpiredInStock => Severity::Deadline,
         }
     }
@@ -167,6 +173,7 @@ impl Check {
             Self::ErpDiffers => "ERP-Frist weicht von der Herleitung ab",
             Self::NoStart => "Kein Fristbeginn bekannt",
             Self::NoBasis => "Bauart ohne Grundlage für eine Eichfrist",
+            Self::Auftrag => "Rückmeldung aus dem Feld offen",
             Self::DueSoon => "Eingebaut, Eichfrist endet in sechs Monaten",
             Self::PlanLate => "Geplanter Besuch nach dem Fristende",
             Self::ExpiredInStock => "Im Lager, Eichfrist abgelaufen",
@@ -189,6 +196,9 @@ impl Check {
             Self::NoBasis => {
                 "Zeile der Anlage 7 oder die Frist der Zulassung zur Bauart erfassen. Bis dahin gilt die Grundfrist von zwei Jahren."
             }
+            Self::Auftrag => {
+                "Auftrag öffnen: Hinweis prüfen, Fehlendes erfassen und die Zeile erneut anwenden, oder als erledigt zeichnen."
+            }
             Self::DueSoon => "Tausch oder Stichprobe einplanen, bevor die Frist endet.",
             Self::PlanLate => "Besuch in einen früheren Monat legen oder einen neuen Plan ziehen.",
             Self::ExpiredInStock => "Nicht einbauen: vorher nacheichen lassen oder ausmustern.",
@@ -205,6 +215,8 @@ impl Check {
             Self::ErpDiffers => citations::MESSEV_34_2_1,
             Self::NoStart => citations::MESSEV_34_1_2,
             Self::NoBasis => citations::MESSEV_34_1_1,
+            // A broken seal is the commonest report: its marks removed (Nr. 4).
+            Self::Auftrag => citations::MESSEG_37_2[3],
         }
     }
 
@@ -238,6 +250,7 @@ impl Check {
             }
             Self::NoStart if e.gap == Some(Gap::NoStart) => Some(e.received),
             Self::NoBasis if e.gap == Some(Gap::NoBasis) => Some(e.received),
+            Self::Auftrag => e.work_note,
             Self::DueSoon
                 if e.installed()
                     && !matches!(status, Status::Expired | Status::EndedEarly)
@@ -291,6 +304,7 @@ mod tests {
 
     fn base() -> Entry {
         Entry {
+            work_note: None,
             id: Uuid::nil(),
             number: "1".into(),
             serial: "1".into(),
@@ -381,6 +395,12 @@ mod tests {
             assert_eq!(Check::from_code(c.code()), Some(c));
         }
         let ranks: Vec<u8> = Check::ALL.iter().map(|c| c.rank()).collect();
-        assert_eq!(ranks, [1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(ranks, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        let words: Vec<&str> = Check::ALL.iter().map(|c| c.word()).collect();
+        assert_eq!(
+            words,
+            crate::query::Key::Befund.words(),
+            "the query reads the same words in the same order"
+        );
     }
 }

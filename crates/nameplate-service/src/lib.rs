@@ -7,6 +7,7 @@
 //!
 //! | Module | What it holds |
 //! |---|---|
+//! | [`auth`] | sign-in as a resource server: RFC 9068 access tokens, scopes, RFC 9728 metadata |
 //! | [`config`] | `NAMEPLATE_<KEY>` settings, `NAMEPLATE_<KEY>_FILE` secrets, [`config::Secret`] |
 //! | [`health`] | named readiness probes; liveness that is only liveness |
 //! | [`shutdown`] | `SIGTERM` and `Ctrl-C`, then a drain window |
@@ -32,9 +33,10 @@
 //! # }
 //! ```
 //!
-//! The shell has no sign-in: a daemon on it binds loopback only.
+//! Without [`auth::SignIn`] a daemon binds loopback only; with it, any address.
 #![forbid(unsafe_code)]
 
+pub mod auth;
 pub mod config;
 pub mod database;
 pub mod desk;

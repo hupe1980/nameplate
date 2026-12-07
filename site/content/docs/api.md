@@ -29,7 +29,8 @@ OpenAPI 3.1 liegt unter `/api/v1/openapi.json` und im Repository unter
 
   Betrifft ein Fehler ein Feld der Anfrage, nennt `field` es, etwa `capacity` oder `scope`.
 
-- **Keine Anmeldung, nur Loopback.** Siehe [Betrieb](@/docs/betrieb.md#was-du-davorstellen-musst).
+- **Anmeldung mit Bearer-Token**, wenn eingerichtet: `nameplate:read` zum Lesen,
+  `nameplate:write` zum Schreiben ([Anmeldung](@/docs/anmeldung.md)). Ohne sie nur Loopback.
 
 ## Lesen
 
@@ -38,9 +39,10 @@ OpenAPI 3.1 liegt unter `/api/v1/openapi.json` und im Repository unter
 | `GET /api/v1/devices/{key}` | ein Gerät mit Typenschild, Platz, Frist, Herleitung und Lebenslauf. `key` ist die UUID, die Gerätenummer, die DIN-Nummer oder eine externe Kennung |
 | `GET /api/v1/places/{key}` | was an einer MeLo oder einem Standort eingebaut ist, wer vorher da war, sein Gebäude und dessen andere Plätze |
 | `GET /api/v1/devices?q=` | die Geräte zu einer [Abfrage](@/docs/abfragen.md), nach Fälligkeit; blättern mit `cursor` und `limit` (höchstens 500) |
-| `GET /api/v1/findings` | die [Befunde](@/docs/befunde.md) zum Stichtag: alle acht Prüfungen, die dringendste zuerst |
+| `GET /api/v1/findings` | die [Befunde](@/docs/befunde.md) zum Stichtag: alle neun Prüfungen, die dringendste zuerst |
 | `GET /api/v1/horizon` | je Bauart: überfällig, ohne Frist, fällig in diesem und den acht folgenden Jahren; in `totals.planned` die davon geplanten |
 | `GET /api/v1/plans`, `GET /api/v1/plans/{id}` | die [Pläne](@/docs/plaene.md), einer mit Wellen und Fortschritt |
+| `GET /api/v1/plans/{id}/work`, `GET /api/v1/work/{reference}` | die [Aufträge](@/docs/auftraege.md#in-der-api) eines Plans, einer mit Zeilen und Rückmeldungen |
 | `GET /api/v1/lots`, `GET /api/v1/lots/{id}` | die [Lose](@/docs/lose.md) mit spätestem sicheren Prüfbeginn; `land` und `capacity` sind Pflicht. `…/losakte.csv` die Losakte |
 | `GET /api/v1/search?q=` | eine Kennung, genau, nicht unscharf: Gerät vor Platz |
 | `GET /api/v1/events` | die [Ereignisse](@/docs/ereignisse.md) als Feed, mit `cursor` und `limit` |
@@ -107,7 +109,8 @@ $ curl -s localhost:8080/api/v1/facts -H 'content-type: application/json' --data
 | `200` dieselbe Form | nichts war neu: ein wiederholter Stapel |
 | `422` mit `index` und `field` | ein Fakt wurde abgelehnt, z. B. `device-known`, `recorded-backwards`; nichts wurde erfasst |
 | `400` `body-malformed` | kein UTF-8 oder kein JSON |
-| `403` `host-refused` | der `Host`-Kopf ist nicht `localhost`, `127.x` oder `::1` |
+| `401`, `403` | mit Anmeldung: kein gültiges Token oder nur `nameplate:read` |
+| `403` `host-refused` | ohne Anmeldung: der `Host`-Kopf ist nicht `localhost`, `127.x` oder `::1` |
 | `413` `request-too-large` | über 16 MiB |
 | `415` `media-type-unsupported` | nicht `application/json` |
 
@@ -116,9 +119,9 @@ $ curl -s localhost:8080/api/v1/facts -H 'content-type: application/json' --data
   "index": 1, "field": "serial" }
 ```
 
-`application/json` und die Prüfung des `Host`-Kopfs sind zusammen der Schutz gegen
-Cross-Site-Anfragen und DNS-Rebinding, solange das Register keine Anmeldung hat: eine fremde
-Webseite kann keinen Fakt einschleusen.
+`application/json` und die Prüfung des `Host`-Kopfs sind ohne Anmeldung zusammen der Schutz
+gegen Cross-Site-Anfragen und DNS-Rebinding: eine fremde Webseite kann keinen Fakt einschleusen.
+Mit Anmeldung schützt das Token.
 
 **Sicher zu wiederholen.** Derselbe Fakt unter derselben `id` noch einmal ist kein Fehler:
 wer nach einem Abbruch nicht weiß, ob sein Stapel ankam, schickt ihn einfach erneut. Ein
@@ -131,8 +134,9 @@ Beide nehmen die Datei als `text/csv`; die Regeln stehen beim [Abgleich](@/docs/
 Einen [Plan](@/docs/plaene.md#in-der-api) rechnest du mit `POST /api/v1/plans/preview`, legst
 ihn mit `POST /api/v1/plans` als Entwurf an und schreibst ihn mit `POST
 /api/v1/plans/{id}/commit` fest. Den Bescheid zu einem [Los](@/docs/lose.md#bescheid) erfasst
-`POST /api/v1/lots/{id}/bescheid`, für alle Mitglieder in einem Zug. Für beide gelten dieselben
-Regeln für `Host` und JSON.
+`POST /api/v1/lots/{id}/bescheid`, für alle Mitglieder in einem Zug. Hinweise an einem
+[Auftrag](@/docs/auftraege.md#in-der-api) erledigt `POST …/lines/{line}/settle`. Für alle
+gelten dieselben Regeln für Anmeldung, `Host` und JSON.
 
 Jeder neu erfasste Fakt wird ein [Ereignis](@/docs/ereignisse.md) `de.nameplate.fact.recorded`;
 bewegt er eine Frist, kommt `de.nameplate.frist.changed` dazu. Beide liest du im Feed

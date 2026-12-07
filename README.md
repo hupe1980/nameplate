@@ -26,13 +26,14 @@ migration; the CHANGELOG names every such change.
 | **The rule** | Eichfrist under MessEV § 34 and the 32 supply-meter rows of Anlage 7, including re-verification, disuse, early end (MessEG § 37 Abs. 2) and a timely application (§ 38). Sampling under GM-VA SPV. The independent [`metering`](https://crates.io/crates/metering) crate recomputes every date; if the two disagree, nameplate refuses. A weekly *Regelwächter* checks every quotation against the published law. |
 | **The register** | `nameplated`: your installed base as append-only facts in PostgreSQL 18, on two time axes (*Stichtag*, *Kenntnisstand*). Corrections cite what they correct. Gateways, Steuerboxen and CLS modules live there too, without a Frist. |
 | **The import** | ERP exports (nameplate's column list or SAP IS-U as it is) read through a profile, previewed, committed as one change set. The same file twice records nothing. |
-| **The findings** | Eight checks over the whole register, gravest first, each quoting its rule and naming the first step. |
+| **The findings** | Nine checks over the whole register, gravest first, each quoting its rule and naming the first step. |
 | **The plans** | What is due as visits per month under a capacity, one visit per building across media. Scenarios side by side, MsbG § 37 Abs. 2 for iMSys rollouts. |
+| **The work requests** | A committed plan sends each visit to your field service as a `work-request@1` Request (shadow mode until you name a receiver). Signed outcomes come back as removal, receipt and installation, with the new meter's Frist; what does not fit goes to a person. |
 | **The lots** | The lots a Stichprobe could save, each counting down to its latest safe test start, with a Losakte for the test body. |
 | **The query** | One line for desk, API, CLI and MCP: `frist:2027 sparte:gas -hersteller:EMH`. What it cannot read, it refuses with the position. |
 | **AI at the edges** | Optional. A model proposes, nameplate judges, a person commits: a question becomes a query, an unknown export gets a profile, a Bauart an Anlage 7 row, a plate photo is compared with the register. Marked under Art. 50 of the AI Act, scored on fixed eval sets. Without a model nothing is missing but the proposals. |
 | **The desk** | Keyboard-first web UI: horizon, findings, devices, plans, lots, import, time travel, ⌘K. WCAG 2.2 AA, light and dark. |
-| **The interfaces** | REST (OpenAPI 3.1, RFC 9457), CloudEvents as a feed or signed Standard Webhooks, and a read-only MCP server. |
+| **The interfaces** | REST (OpenAPI 3.1, RFC 9457), CloudEvents as a feed or signed Standard Webhooks, and a read-only MCP server. Sign-in with your identity provider's access tokens (RFC 9068); without it, loopback only. |
 
 nameplate computes; **the Eichbehörde decides**. A step that rests on interpretation rather
 than the wording alone is marked as such.
@@ -90,11 +91,14 @@ desk and the law it implements. Start with [Einstieg](https://hupe1980.github.io
 the [register](https://hupe1980.github.io/nameplate/docs/register/),
 [import](https://hupe1980.github.io/nameplate/docs/abgleich/),
 [plans](https://hupe1980.github.io/nameplate/docs/plaene/),
+[work requests](https://hupe1980.github.io/nameplate/docs/auftraege/),
 [lots](https://hupe1980.github.io/nameplate/docs/lose/),
 [API](https://hupe1980.github.io/nameplate/docs/api/),
 [events](https://hupe1980.github.io/nameplate/docs/ereignisse/),
 [MCP](https://hupe1980.github.io/nameplate/docs/mcp/),
-[AI proposals](https://hupe1980.github.io/nameplate/docs/ki/) and
+[AI proposals](https://hupe1980.github.io/nameplate/docs/ki/),
+[sign-in](https://hupe1980.github.io/nameplate/docs/anmeldung/),
+[your own service](https://hupe1980.github.io/nameplate/docs/eigener-dienst/) and
 [operations](https://hupe1980.github.io/nameplate/docs/betrieb/) pages cover the rest.
 Code, identifiers and the wire format are English; statutory terms stay German
 (*Eichfrist*, *Stichtag*, *Bauart*).
@@ -106,8 +110,8 @@ Code, identifiers and the wire format are English; statutory terms stay German
 | `crates/nameplate-core` | The domain: Eichfrist, Stichprobe, Herleitung, the contracts `nameplate.rule/1` and `nameplate.fact/1`, the register's pure projection, the import's profiles and staging. No I/O, wasm-clean. |
 | `crates/nameplate` | The `nameplate` command, a thin shell over the core. |
 | `crates/nameplate-events` | The CloudEvents catalogue (`de.nameplate.*`) and its JSON Schemas. |
-| `crates/nameplate-service` | The service shell: settings, probes, shutdown, telemetry, RFC 9457 problems, hardened headers, the SPA host. Domain-free; write a sibling daemon with it. |
-| `services/nameplated` | The register daemon: PostgreSQL store, the import, REST API, MCP, event outbox and webhooks, AI proposals and evals, admin commands, the Musterstadt generator. |
+| `crates/nameplate-service` | The service shell: settings, probes, shutdown, telemetry, RFC 9457 problems, hardened headers, sign-in, Standard Webhooks, the SPA host. Domain-free; write a sibling daemon with it. |
+| `services/nameplated` | The register daemon: PostgreSQL store, the import, REST API, MCP, event outbox and webhooks, work requests and their outcomes, AI proposals and evals, admin commands, the Musterstadt generator. |
 | `evals/` | The eval sets for AI proposals, generated by `make.mjs`. |
 | `desk/` | The desk: React 19, React Aria, TanStack Router and Query, a client generated from the OpenAPI document, Playwright and axe tests. |
 | `tools/nameplate-wasm` | The calculator's WebAssembly module: imports nothing, exports three functions. |

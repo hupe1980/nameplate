@@ -1,6 +1,6 @@
 +++
 title = "Betrieb"
-description = "nameplated betreiben: Einstellungen, Rollen in PostgreSQL, Proben, Logs, Herunterfahren und was du vor das Register stellen musst."
+description = "nameplated betreiben: Einstellungen, Rollen in PostgreSQL, Proben, Logs, Herunterfahren und das Register im Netz."
 weight = 110
 
 [extra]
@@ -23,6 +23,8 @@ erscheinen in keinem Log.
 | `NAMEPLATE_OWNER_URL` / `_FILE` | Verbindung als Eigentümer, nur für `nameplated schema` | – |
 | `NAMEPLATE_HTTP_BIND` | Adresse für Schreibtisch, API und MCP | `127.0.0.1:8080` |
 | `NAMEPLATE_OPS_BIND` | Adresse für die Proben | Port der HTTP-Adresse + 100 |
+| `NAMEPLATE_HOOKS_BIND` | Adresse für [Rückmeldungen](@/docs/auftraege.md#ruckmeldungen) des Außendiensts | aus |
+| `NAMEPLATE_AUTH_ISSUER`, `_AUDIENCE`, `_JWKS_FILE`, `NAMEPLATE_PUBLIC_URL` | [Anmeldung](@/docs/anmeldung.md); alle vier oder keine | aus: nur Loopback |
 | `NAMEPLATE_DESK_DIR` | der gebaute Schreibtisch | `desk/dist` |
 | `NAMEPLATE_LOG` | Filter im `tracing`-Format, z. B. `info,nameplated=debug` | `info` |
 | `NAMEPLATE_LOG_FORMAT` | `json` oder `text` | `json`, außer im Terminal |
@@ -33,6 +35,7 @@ erscheinen in keinem Log.
 | `NAMEPLATE_MODEL_KEY` / `_FILE` | der Schlüssel des Anbieters; erscheint in keiner Antwort und keinem Log | – |
 | `NAMEPLATE_MODEL_URL` | eine andere Adresse des Anbieters, für `chat` Pflicht (etwa ein Modell im eigenen Rechenzentrum) | die des Anbieters |
 | `NAMEPLATE_MODEL_PROCESSOR` | `true`, wenn der Anbieter dein Auftragsverarbeiter ist: dann sieht er Fotos und ganze Zeilen | `false` |
+| `NAMEPLATE_WORK_URL` und `NAMEPLATE_WORK_*` | Empfänger der [Aufträge](@/docs/auftraege.md#einstellungen) und sein Token | aus: Schattenbetrieb |
 
 ## PostgreSQL
 
@@ -56,8 +59,8 @@ erreicht keine Probe, eine Probe keinen Schreibtisch.
 
 | Pfad | Antwort |
 |---|---|
-| `GET /livez` | `200 {"name": "nameplated", "version": "0.3.0"}`, solange der Prozess lebt |
-| `GET /readyz` | `200 {"ready": true, "probes": {"postgres": {"state": "up"}}, "info": {…}}`, sonst `503` mit dem, worauf es wartet; `info.webhook` zeigt den Stand der Zustellung |
+| `GET /livez` | `200 {"name": "nameplated", "version": "0.4.0"}`, solange der Prozess lebt |
+| `GET /readyz` | `200 {"ready": true, "probes": {"postgres": {"state": "up"}}, "info": {…}}`, sonst `503` mit dem, worauf es wartet; `info.webhook` zeigt die Zustellung der Ereignisse, `info.work` die der Aufträge |
 
 Die Datenbank wird alle fünf Sekunden geprüft. Fällt sie aus, wird `/readyz` `503`, und
 die API antwortet mit `503 store-unavailable` statt zu hängen.
@@ -72,12 +75,11 @@ Anfragen bis zu zwei Sekunden ausreden und beendet sich.
 Ein Ereignis je Zeile, als JSON, mit Zeitpunkt, Stufe, Ziel und Feldern; im Terminal lesbar
 als Text. Der Inhalt von Fakten steht nie im Log.
 
-## Was du davorstellen musst
+## Im Netz
 
-`nameplated` hat noch keine Anmeldung. Deshalb bindet es nur an Loopback-Adressen und
-verweigert den Start an jeder anderen (`NotLoopback`). Wer das Register im Netz anbieten will,
-stellt einen Reverse Proxy davor, der Anmeldung und TLS übernimmt, etwa
-[oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) hinter Caddy oder nginx.
+Ohne [Anmeldung](@/docs/anmeldung.md) bindet `nameplated` nur an Loopback-Adressen und
+verweigert den Start an jeder anderen (`NotLoopback`). Mit Anmeldung darf es an jeder Adresse
+lauschen; TLS übernimmt ein Reverse Proxy wie Caddy oder nginx davor.
 
 Jede Antwort trägt eine strikte Content Security Policy, `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` und

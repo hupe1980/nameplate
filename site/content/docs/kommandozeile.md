@@ -90,8 +90,11 @@ abgewiesen sind, und mit `2`, wenn Datei oder Profil nicht lesbar sind.
 | `nameplated plan show <plan>` | ein Plan, über seine Id oder Nummer (`P-3`), mit Wellen und Fortschritt |
 | `nameplated plan commit <id> --by KÜRZEL` | einen Entwurf festschreiben |
 | `nameplated plan withdraw <plan> --by KÜRZEL --why GRUND` | einen festgeschriebenen Plan zurückziehen |
+| `nameplated work show <plan>\|<auftrag> [--state S,…]` | die [Aufträge](@/docs/auftraege.md) eines Plans, oder einer mit Zeilen und Hinweisen |
+| `nameplated work export <plan>` | die Aufträge eines Plans als JSON Lines |
+| `nameplated work receive` | eine Rückmeldung von stdin übernehmen, wie zugestellt |
 | `nameplated rederive [--apply]` | jede Frist neu herleiten; ohne `--apply` nur berichten |
-| `nameplated serve [--bind ADR] [--desk DIR] [--today TAG]` | Schreibtisch, API, MCP und Ereignisse ausliefern |
+| `nameplated serve [--bind ADR] [--desk DIR] [--today TAG]` | Schreibtisch, API, MCP, Ereignisse und Aufträge ausliefern |
 | `nameplated propose query '<frage>'` | eine Frage als [Abfrage](@/docs/abfragen.md), vom Modell vorgeschlagen und vom Parser geprüft; braucht `NAMEPLATE_MODEL` |
 | `nameplated propose profile DATEI [--profile P]` | ein Profil für einen Export, den `P` schlecht liest, über die ganze Datei beurteilt; Exit 1, wenn es schlechter liest |
 | `nameplated eval <satz> [--dir evals] [--perturbed]` | ein Modell auf einem [Eval-Satz](@/docs/ki.md#messen-bevor-du-vertraust) messen: `fragen`, `bauarten`, `dialekte`, `typenschilder` oder `alle`; Exit 1 unter der Schwelle |

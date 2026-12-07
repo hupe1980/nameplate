@@ -2064,3 +2064,97 @@ span.late {
   padding-left: var(--space-5);
   font-size: var(--text-s);
 }
+
+/* ── Aufträge ── */
+.work-filter {
+  margin-top: var(--space-3);
+}
+.chip-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  padding: 0 var(--space-3);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.chip-toggle .count {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+.chip-toggle[data-selected] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 600;
+}
+.chip-toggle[data-focus-visible] {
+  outline: var(--ring) solid var(--accent);
+  outline-offset: 2px;
+}
+.drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  justify-items: end;
+  background: oklch(0.2 0.01 70 / 0.35);
+}
+.drawer {
+  width: min(40rem, 100vw);
+  height: 100dvh;
+  overflow-y: auto;
+  background: var(--raised);
+  border-inline-start: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.drawer .react-aria-Dialog {
+  padding: var(--space-5) var(--gutter) var(--space-8);
+  outline: none;
+}
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.drawer-title {
+  margin: 0;
+  font-size: var(--text-l);
+}
+.work-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.work-lines .card p {
+  margin: 0 0 var(--space-2);
+}
+.work-notes,
+.work-events {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.work-json {
+  margin-top: var(--space-5);
+}
+.work-json summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.work-json pre {
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  font-size: var(--text-s);
+}
