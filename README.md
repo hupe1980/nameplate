@@ -121,6 +121,18 @@ URL above); without it they skip.
 
 Security: see [SECURITY.md](SECURITY.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
+## Part of the Open Utility Stack
+
+nameplate is the platform for the installed base: devices, where they are installed, and
+their Eichfrist in the [Open Utility
+Stack](https://hupe1980.github.io/open-utility-stack/), open source for energy, e-mobility
+and telco. Its services are a reference implementation: run them as they are, or build
+your own on `nameplate-events`, `nameplate-service` and `nameplate-core`. It speaks the
+stack's role contracts (`work-request@1`), so any system that speaks them can work beside
+it or take its place. See the
+[platforms](https://hupe1980.github.io/open-utility-stack/docs/platforms/) and the
+[contracts](https://hupe1980.github.io/open-utility-stack/docs/contracts/).
+
 ## Licence
 
 MIT or Apache-2.0, at your option.
