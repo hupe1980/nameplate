@@ -17,6 +17,7 @@
 //! desk's per-response nonce are `nameplate-service`'s, shared with every daemon that
 //! sits beside the register.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::Router;
@@ -25,9 +26,13 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, post};
+use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
-use jiff::{Timestamp, ToSpan as _};
+use nameplate_core::derivation::de;
+use nameplate_core::finding::{Check, SubjectKind};
+use nameplate_core::import::ErpFrist;
+use nameplate_core::query::{Entry, QueryError};
 use nameplate_core::register::frist::Status;
 use nameplate_core::register::ids::PlaceKey;
 use nameplate_core::register::{Content, MAX_BATCH, MAX_FACTS, parse_batch};
@@ -37,13 +42,17 @@ use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, OpenApi, ToSchema};
 use uuid::Uuid;
 
-use crate::store::{DeviceView, DueQuery, Store};
+use crate::find::{After, Found};
+use crate::import::{self, Profiles, Report};
+use crate::store::{DeviceView, Store};
+
+pub mod plans;
 
 /// How many years the horizon looks ahead of the Stichtag's year.
 pub const YEARS_AHEAD: i16 = 8;
 
-/// Lines per due-list page, at most.
-pub const PAGE_MAX: u32 = 200;
+/// Devices per list page, at most.
+pub const PAGE_MAX: u32 = 500;
 
 /// What the server needs.
 #[derive(Debug, Clone)]
@@ -52,6 +61,15 @@ pub struct Api {
     pub store: Store,
     /// A fixed today, for demos and screenshots; else the day in Berlin.
     pub today: Option<Date>,
+    /// The import profiles: the built-ins and those loaded at start.
+    pub profiles: Arc<Profiles>,
+}
+
+impl Api {
+    /// The API over `store`, with the built-in profiles and today in Berlin.
+    pub fn new(store: Store) -> Self {
+        Self { store, today: None, profiles: Arc::new(Profiles::default()) }
+    }
 }
 
 type Shared = Arc<Api>;
@@ -63,11 +81,20 @@ pub type Answer<T> = Result<T, Problem>;
 pub fn router(api: Api) -> Router {
     Router::new()
         .route("/api/v1/horizon", get(horizon))
-        .route("/api/v1/due", get(due))
+        .route("/api/v1/devices", get(devices))
+        .route("/api/v1/findings", get(findings))
         .route("/api/v1/devices/{key}", get(device))
         .route("/api/v1/places/{key}", get(place))
         .route("/api/v1/search", get(search))
         .route("/api/v1/facts", post(record_facts))
+        .route("/api/v1/profiles", get(profiles))
+        .route("/api/v1/imports/preview", post(preview_import))
+        .route("/api/v1/imports", post(commit_import))
+        .route("/api/v1/plans", get(plans::list).post(plans::create))
+        .route("/api/v1/plans/preview", post(plans::preview))
+        .route("/api/v1/plans/{id}", get(plans::get_one).put(plans::change).delete(plans::delete))
+        .route("/api/v1/plans/{id}/commit", post(plans::commit))
+        .route("/api/v1/plans/{id}/withdraw", post(plans::withdraw))
         .route("/api/v1/events", get(crate::feed::events))
         .route("/api/v1/openapi.json", get(|| async { axum::Json(Doc::openapi()) }))
         .route(
@@ -92,8 +119,23 @@ fn problem(status: StatusCode, code: &str, detail: &str) -> Problem {
 fn failed(e: &crate::store::Error) -> Problem {
     match e {
         crate::store::Error::Refused(r) => Problem::refused(r.code, r.message.clone()),
+        crate::store::Error::Db(e) if too_slow(e) => {
+            tracing::warn!("query-too-slow");
+            Problem::new(
+                axum::http::StatusCode::SERVICE_UNAVAILABLE,
+                "query-too-slow",
+                "Die Abfrage brauchte länger als zehn Sekunden und wurde abgebrochen. Grenze sie ein, \
+                 etwa mit frist:, sparte: oder hersteller:.",
+            )
+        }
         crate::store::Error::Db(e) => Problem::unavailable(e),
     }
+}
+
+/// The statement ran into its timeout (SQLSTATE 57014, query_canceled): asking again would
+/// only wait again.
+fn too_slow(e: &sqlx::Error) -> bool {
+    e.as_database_error().and_then(sqlx::error::DatabaseError::code).is_some_and(|c| c == "57014")
 }
 
 fn reply<T: Serialize>(answer: Answer<T>) -> Response {
@@ -237,6 +279,10 @@ pub struct HorizonTotals {
     pub without: u64,
     /// Devices due per year, aligned with `years`.
     pub due: Vec<u64>,
+    /// Of those, the devices with an open visit in a committed plan, aligned with `years`.
+    pub planned: Vec<u64>,
+    /// Of the overdue, the devices with an open visit in a committed plan.
+    pub overdue_planned: u64,
     /// The year with the most devices due, and how many.
     pub peak: Option<Peak>,
 }
@@ -268,8 +314,12 @@ async fn horizon(State(api): State<Shared>, Query(d): Query<Dates>) -> Response 
 pub async fn read_horizon(api: &Api, d: &Dates) -> Answer<HorizonAnswer> {
     let ctx = Ctx::new(api, d)?;
     let last = ctx.on.year() + YEARS_AHEAD;
-    let (h, bauarten) =
-        tokio::try_join!(api.store.horizon(ctx.on, last), api.store.bauarten()).map_err(|e| failed(&e))?;
+    let (h, bauarten, (overdue_planned, planned)) = tokio::try_join!(
+        api.store.horizon(ctx.on, last),
+        api.store.bauarten(),
+        api.store.planned_by_year(ctx.on, last)
+    )
+    .map_err(|e| failed(&e))?;
     let years: Vec<i16> = (ctx.on.year()..=last).collect();
     let rows: Vec<HorizonRow> = bauarten
         .iter()
@@ -289,6 +339,8 @@ pub async fn read_horizon(api: &Api, d: &Dates) -> Answer<HorizonAnswer> {
     let peak =
         years.iter().zip(&due).filter(|(_, n)| **n > 0).max_by_key(|(y, n)| (**n, std::cmp::Reverse(**y)));
     let totals = HorizonTotals {
+        planned: years.iter().map(|y| planned.get(y).copied().unwrap_or(0)).collect(),
+        overdue_planned,
         devices: h.devices.values().sum(),
         overdue: h.total(None),
         without: h.without.values().sum(),
@@ -298,7 +350,7 @@ pub async fn read_horizon(api: &Api, d: &Dates) -> Answer<HorizonAnswer> {
     Ok(HorizonAnswer { as_of: ctx.as_of(), years, rows, totals })
 }
 
-// ── Due ──────────────────────────────────────────────────────────────────────
+// ── Devices ──────────────────────────────────────────────────────────────────
 
 /// A device's state on a day.
 #[derive(Debug, Clone, Copy, Serialize, ToSchema, JsonSchema)]
@@ -328,135 +380,427 @@ impl From<Status> for DeviceStatus {
     }
 }
 
-/// Which devices.
+/// Which devices: a query, a Stichtag, a page.
 #[derive(Debug, Default, Clone, Deserialize, IntoParams, JsonSchema)]
 #[into_params(parameter_in = Query)]
-pub struct DueParams {
+pub struct ListParams {
+    /// The query (`sparte:gas frist:2027 ist:eingebaut`); empty: every device on the books.
+    #[param(example = "frist:2027 ist:eingebaut")]
+    pub q: Option<String>,
     /// The Stichtag (`YYYY-MM-DD`; default: today in Berlin).
     #[param(example = "2026-11-02")]
     pub on: Option<String>,
-    /// Due in this year (from the Stichtag on). Without `year` and `overdue`: the twelve
-    /// months from the Stichtag.
-    #[param(example = 2027)]
-    pub year: Option<i16>,
-    /// Only what is overdue on the Stichtag (`year` is then ignored).
-    #[param(example = false)]
-    pub overdue: Option<bool>,
-    /// Only devices of this Bauart.
-    #[param(example = "00000000-0000-7000-8000-00000000000b")]
-    pub bauart: Option<Uuid>,
-    /// Also devices in stock, not only installed ones.
-    #[param(example = false)]
-    pub stock: Option<bool>,
-    /// The `next_cursor` of the previous page; absent for the first.
+    /// The `next_cursor` of the previous page of the same query; absent for the first.
     pub cursor: Option<String>,
-    /// At most this many lines (1–200, default 50).
-    #[param(example = 50, minimum = 1, maximum = 200)]
+    /// At most this many devices (1–500, default 50).
+    #[param(example = 50, minimum = 1, maximum = 500)]
     pub limit: Option<u32>,
 }
 
-/// A page of the due list.
+/// One term of a query, as read.
 #[derive(Debug, Serialize, ToSchema, JsonSchema)]
-pub struct DuePage {
+pub struct TermInfo {
+    /// The key (`nummer` for a bare word).
+    #[schema(example = "frist")]
+    pub key: String,
+    /// Its values, canonical; any may hold.
+    pub values: Vec<String>,
+    /// From a leading `-`: none may hold.
+    pub negated: bool,
+    /// The term as the canonical query writes it.
+    #[schema(example = "frist:2027")]
+    pub text: String,
+    /// The term in German.
+    #[schema(example = "Frist 2027")]
+    pub label: String,
+}
+
+/// A page of devices matching a query.
+#[derive(Debug, Serialize, ToSchema, JsonSchema)]
+pub struct DeviceList {
     /// As of.
     pub as_of: AsOf,
-    /// Due from this day.
-    pub from: Option<String>,
-    /// Due through this day.
-    pub until: String,
-    /// The lines, by due day.
-    pub items: Vec<DueItem>,
-    /// Pass as `cursor` for the next page; absent on the last.
+    /// The query, canonical: put it in a link.
+    #[schema(example = "frist:2027 ist:eingebaut")]
+    pub query: String,
+    /// Its terms, in order.
+    pub terms: Vec<TermInfo>,
+    /// How many devices match; on the first page only.
+    pub total: Option<u64>,
+    /// The devices, by due day (none last), then id.
+    pub items: Vec<ListItem>,
+    /// Pass as `cursor` with the same query for the next page; absent on the last.
     pub next_cursor: Option<String>,
 }
 
-/// One device on the due list.
+/// One device of a list.
 #[derive(Debug, Serialize, ToSchema, JsonSchema)]
-pub struct DueItem {
+pub struct ListItem {
     /// The device.
     pub device: Uuid,
     /// Its device number.
     pub number: String,
+    /// The manufacturer.
+    pub flag: String,
     /// Its Bauart.
     pub bauart: String,
+    /// The Anlage 7 row.
+    pub row: Option<String>,
     /// The day it is due.
-    pub due: String,
+    pub due: Option<String>,
     /// Its state on the Stichtag.
     pub status: DeviceStatus,
     /// Where it is installed on the Stichtag.
     pub place: Option<String>,
     /// In which role.
     pub role: Option<String>,
+    /// The codes of its Befunde, gravest first.
+    pub findings: Vec<String>,
+    /// Its next visit in a committed plan, else its earliest done one.
+    pub planned: Option<PlannedVisit>,
 }
 
-/// The devices that fall due, by due day, a page at a time.
-///
-/// The twelve months from the Stichtag, a year, or what is overdue; installed devices
-/// unless `stock`. Page with `cursor` = the previous page's `next_cursor`.
-#[utoipa::path(get, path = "/api/v1/due", operation_id = "listDue", params(DueParams), tag = "register",
-    responses(
-        (status = 200, description = "A page of the due list", body = DuePage),
-        (status = 400, description = "A date or the cursor is malformed (`date-invalid`, `cursor-invalid`)", body = Problem, content_type = "application/problem+json"),
-        (status = 503, description = "The database did not answer (`store-unavailable`)", body = Problem, content_type = "application/problem+json")))]
-async fn due(State(api): State<Shared>, Query(p): Query<DueParams>) -> Response {
-    reply(read_due(&api, &p).await)
+/// A device's visit in a committed plan.
+#[derive(Debug, Serialize, ToSchema, JsonSchema)]
+pub struct PlannedVisit {
+    /// The plan's number.
+    #[schema(example = "P-3")]
+    pub plan: String,
+    /// The visit's month (`YYYY-MM`); absent when it fit no month.
+    #[schema(example = "2027-03")]
+    pub month: Option<String>,
+    /// A removal, Eichung, retirement or disposal was recorded since the commit.
+    pub done: bool,
 }
 
-/// A page of the due list.
-pub async fn read_due(api: &Api, p: &DueParams) -> Answer<DuePage> {
-    let ctx = Ctx::new(api, &Dates { on: p.on.clone(), known_at: None })?;
-    let year = p.year.filter(|y| (1900..=2200).contains(y));
-    let (from, until) = match (p.overdue.unwrap_or(false), year) {
-        (true, _) => (None, ctx.on.yesterday().unwrap_or(ctx.on)),
-        (false, Some(y)) => {
-            (Some(Date::new(y, 1, 1).unwrap_or(ctx.on).max(ctx.on)), Date::new(y, 12, 31).unwrap_or(ctx.on))
-        }
-        (false, None) => (Some(ctx.on), ctx.on.saturating_add(1.year())),
+impl From<&nameplate_core::query::Planned> for PlannedVisit {
+    fn from(p: &nameplate_core::query::Planned) -> Self {
+        Self { plan: format!("P-{}", p.plan), month: p.month.map(|m| m.to_string()), done: p.done }
+    }
+}
+
+/// The visit a list shows: the next open one, else the earliest done one.
+fn shown_visit(e: &Entry) -> Option<PlannedVisit> {
+    e.next_visit()
+        .or_else(|| e.plans.iter().min_by_key(|p| (p.month.is_none(), p.month, p.plan)))
+        .map(PlannedVisit::from)
+}
+
+fn query_refused(e: &QueryError) -> Problem {
+    problem(StatusCode::BAD_REQUEST, QueryError::CODE, &e.message)
+        .at(u32::try_from(e.position).unwrap_or(u32::MAX), e.hint.clone())
+}
+
+fn query_digest(q: &str) -> String {
+    use sha2::Digest as _;
+    use std::fmt::Write as _;
+    sha2::Sha256::digest(q.as_bytes()).iter().take(4).fold(String::new(), |mut s, b| {
+        let _ = write!(s, "{b:02x}");
+        s
+    })
+}
+
+fn cursor_invalid() -> Problem {
+    problem(
+        StatusCode::BAD_REQUEST,
+        "cursor-invalid",
+        "Diese Seite gehört zu einer anderen Abfrage; fang oben an.",
+    )
+}
+
+/// Where a cursor continues: `<due|none>_<device>.<query digest>`.
+fn read_cursor(c: &str, query: &str) -> Answer<After> {
+    let (pos, digest) = c.rsplit_once('.').ok_or_else(cursor_invalid)?;
+    if digest != query_digest(query) {
+        return Err(cursor_invalid());
+    }
+    let (due, id) = pos.split_once('_').ok_or_else(cursor_invalid)?;
+    let due = match due {
+        "none" => None,
+        d => Some(d.parse::<Date>().map_err(|_| cursor_invalid())?),
     };
+    Ok((due, id.parse::<Uuid>().map_err(|_| cursor_invalid())?))
+}
+
+fn write_cursor(e: &Entry, query: &str) -> String {
+    let due = e.due.map_or_else(|| "none".to_owned(), |d| d.to_string());
+    format!("{due}_{}.{}", e.id, query_digest(query))
+}
+
+fn item(f: Found, on: Date) -> ListItem {
+    let e = f.entry;
+    ListItem {
+        device: e.id,
+        number: e.number.clone(),
+        flag: e.flag.clone(),
+        bauart: e.designation.clone(),
+        row: e.row.clone(),
+        due: iso(e.due),
+        status: e.status(on).into(),
+        findings: Check::of(&e, on).iter().map(|c| c.code().to_owned()).collect(),
+        role: f.role.map(|r| r.as_str().to_owned()),
+        planned: shown_visit(&e),
+        place: e.place,
+    }
+}
+
+/// The devices matching a query, by due day, a page at a time.
+///
+/// One grammar for the desk's address, this API, `nameplated find` and MCP: terms are
+/// and, comma-separated values or, a leading `-` negates, a bare word is a device number
+/// or serial, `*` stands for any run of characters. Keys: `frist`, `status`, `ist`,
+/// `sparte`, `zeile`, `hersteller`, `bauart`, `platz`, `befund`. The total comes with the
+/// first page; page with `cursor` = the previous page's `next_cursor` and the same query.
+#[utoipa::path(get, path = "/api/v1/devices", operation_id = "listDevices", params(ListParams), tag = "register",
+    responses(
+        (status = 200, description = "A page of the devices matching the query", body = DeviceList),
+        (status = 400, description = "The query, a date or the cursor is malformed (`query-invalid` with `position` and `hint`, `date-invalid`, `cursor-invalid`)", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "The database did not answer in time (`store-unavailable`)", body = Problem, content_type = "application/problem+json")))]
+async fn devices(State(api): State<Shared>, Query(p): Query<ListParams>) -> Response {
+    reply(read_devices(&api, &p).await)
+}
+
+/// A page of the devices matching a query.
+pub async fn read_devices(api: &Api, p: &ListParams) -> Answer<DeviceList> {
+    let ctx = Ctx::new(api, &Dates { on: p.on.clone(), known_at: None })?;
+    let q = nameplate_core::query::Query::parse(p.q.as_deref().unwrap_or_default())
+        .map_err(|e| query_refused(&e))?;
+    let text = q.text();
     let after = match p.cursor.as_deref().filter(|c| !c.is_empty()) {
         None => None,
-        Some(a) => match a
-            .split_once('_')
-            .and_then(|(d, id)| Some((d.parse::<Date>().ok()?, id.parse::<Uuid>().ok()?)))
-        {
-            Some(x) => Some(x),
-            None => {
-                return Err(problem(
-                    StatusCode::BAD_REQUEST,
-                    "cursor-invalid",
-                    "Diese Seite gibt es nicht mehr; fang oben an.",
-                ));
-            }
-        },
+        Some(c) => Some(read_cursor(c, &text)?),
     };
     let limit = p.limit.unwrap_or(50).clamp(1, PAGE_MAX);
-    let q = DueQuery {
-        on: ctx.on,
-        from,
-        until,
-        installed: !p.stock.unwrap_or(false),
-        bauart: p.bauart,
-        after,
-        limit,
+    let rows = api.store.matching(&q, ctx.on, after, limit).await.map_err(|e| failed(&e))?;
+    let total = match after {
+        None if rows.len() < limit as usize => Some(rows.len() as u64),
+        None => Some(api.store.count(&q, ctx.on).await.map_err(|e| failed(&e))?),
+        Some(_) => None,
     };
-    let rows = api.store.due(&q).await.map_err(|e| failed(&e))?;
-    let next_cursor = (rows.len() == limit as usize)
-        .then(|| rows.last())
-        .flatten()
-        .map(|l| format!("{}_{}", l.due, l.device));
-    let items = rows
-        .into_iter()
-        .map(|r| DueItem {
-            device: r.device,
-            number: r.number,
-            bauart: r.designation,
-            due: r.due.to_string(),
-            status: r.status.into(),
-            role: r.place.as_ref().map(|p| p.1.as_str().to_owned()),
-            place: r.place.map(|p| p.0),
+    let next_cursor =
+        (rows.len() == limit as usize).then(|| rows.last()).flatten().map(|l| write_cursor(&l.entry, &text));
+    let terms = q
+        .terms
+        .iter()
+        .map(|t| TermInfo {
+            key: t.key.as_str().to_owned(),
+            values: t.values.iter().map(nameplate_core::query::Value::text).collect(),
+            negated: t.negated,
+            text: t.text(),
+            label: t.label(),
         })
         .collect();
-    Ok(DuePage { as_of: ctx.as_of(), from: iso(from), until: until.to_string(), items, next_cursor })
+    let items = rows.into_iter().map(|f| item(f, ctx.on)).collect();
+    Ok(DeviceList { as_of: ctx.as_of(), query: text, terms, total, items, next_cursor })
+}
+
+// ── Befunde ──────────────────────────────────────────────────────────────────
+
+/// A paragraph, quoted.
+#[derive(Debug, Serialize, ToSchema, JsonSchema)]
+pub struct RuleRef {
+    /// The short citation.
+    #[schema(example = "MessEG § 37 Abs. 1 Satz 1 Nr. 1")]
+    pub reference: String,
+    /// The sentence, verbatim.
+    pub wording: String,
+}
+
+/// One subject of a check: a device, or for `no-basis` a Bauart.
+#[derive(Debug, Serialize, ToSchema, JsonSchema)]
+pub struct FindingSubject {
+    /// The device, for a check about devices.
+    pub device: Option<Uuid>,
+    /// The Bauart, for `no-basis`.
+    pub bauart: Option<Uuid>,
+    /// What it is, in German: the device number and Bauart, or the Bauart.
+    pub label: String,
+    /// The first day the check held for it.
+    pub since: Option<String>,
+    /// What the check saw, in German: the due day, the ERP's claim, the devices.
+    pub detail: String,
+}
+
+/// One check with its Befunde on the Stichtag.
+#[derive(Debug, Serialize, ToSchema, JsonSchema)]
+pub struct FindingCheck {
+    /// The stable code.
+    #[schema(example = "expired-installed")]
+    pub code: String,
+    /// The word after `befund:` in a query.
+    #[schema(example = "überfällig")]
+    pub word: String,
+    /// 1 for the gravest.
+    pub rank: u8,
+    /// `illegal` (a use against MessEG § 37), `data` (a fact is missing) or `deadline`.
+    #[schema(example = "illegal")]
+    pub severity: String,
+    /// What it finds, in German.
+    pub title: String,
+    /// The rule that makes it a Befund.
+    pub rule: RuleRef,
+    /// The first thing to do, in German.
+    pub action: String,
+    /// The query that lists its devices.
+    #[schema(example = "befund:überfällig")]
+    pub query: String,
+    /// `device` or `bauart`.
+    pub subject: String,
+    /// How many subjects.
+    pub subjects: u64,
+    /// How many devices.
+    pub devices: u64,
+    /// The first day it held for any of them.
+    pub since: Option<String>,
+    /// The oldest subjects, at most three.
+    pub oldest: Vec<FindingSubject>,
+}
+
+/// The Befunde on a Stichtag: every check, gravest first, also those that find nothing.
+#[derive(Debug, Serialize, ToSchema, JsonSchema)]
+pub struct Findings {
+    /// As of.
+    pub as_of: AsOf,
+    /// Subjects over all checks.
+    pub total: u64,
+    /// Every check, by rank.
+    pub checks: Vec<FindingCheck>,
+}
+
+/// The Befunde on a Stichtag.
+///
+/// Derived from the register when asked, never stored: a Befund disappears with its cause,
+/// and no one can close or edit one. Every check is listed, gravest first, with its rule,
+/// first action, counts, the day the oldest began and up to three of the oldest subjects;
+/// `query` lists its devices with `GET /api/v1/devices`.
+#[utoipa::path(get, path = "/api/v1/findings", operation_id = "listFindings", params(OnParam), tag = "register",
+    responses(
+        (status = 200, description = "Every check with its Befunde", body = Findings),
+        (status = 400, description = "The Stichtag is malformed (`date-invalid`)", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "The database did not answer in time (`store-unavailable`)", body = Problem, content_type = "application/problem+json")))]
+async fn findings(State(api): State<Shared>, Query(p): Query<OnParam>) -> Response {
+    reply(read_findings(&api, &p).await)
+}
+
+/// The Stichtag alone.
+#[derive(Debug, Default, Clone, Deserialize, IntoParams, JsonSchema)]
+#[into_params(parameter_in = Query)]
+pub struct OnParam {
+    /// The Stichtag (`YYYY-MM-DD`; default: today in Berlin).
+    #[param(example = "2026-11-02")]
+    pub on: Option<String>,
+}
+
+fn detail(c: Check, e: &Entry) -> String {
+    let due = || e.due.map_or_else(|| "ohne Frist".to_owned(), |d| format!("fällig {}", de(Some(d))));
+    match c {
+        Check::ExpiredInstalled | Check::DueSoon => {
+            format!("{}, eingebaut in {}", due(), e.place.as_deref().unwrap_or("?"))
+        }
+        Check::EndedEarlyInstalled => {
+            format!(
+                "vorzeitig beendet am {}, eingebaut in {}",
+                de(e.ended_early_on),
+                e.place.as_deref().unwrap_or("?")
+            )
+        }
+        Check::ErpDiffers => {
+            let erp = match e.erp {
+                Some((ErpFrist::Day(d), _)) => de(Some(d)),
+                Some((ErpFrist::Year(y), _)) => y.to_string(),
+                None => String::new(),
+            };
+            format!(
+                "ERP: {erp} · Herleitung: {}",
+                e.due.map_or_else(|| "keine Frist".to_owned(), |d| de(Some(d)))
+            )
+        }
+        Check::NoStart | Check::NoBasis => format!("erhalten am {}", de(Some(e.received))),
+        Check::PlanLate => match e.next_visit() {
+            Some(v) => format!(
+                "{} · P-{} besucht {}",
+                due(),
+                v.plan,
+                v.month.map_or_else(|| "in keinem Monat".to_owned(), |m| format!("im {}", m.label()))
+            ),
+            None => due(),
+        },
+        Check::ExpiredInStock => match e.ended_early_on {
+            Some(d) => format!("im Lager, vorzeitig beendet am {}", de(Some(d))),
+            None => format!("im Lager, abgelaufen am {}", de(e.last)),
+        },
+    }
+}
+
+/// The Befunde on the Stichtag of `p`.
+pub async fn read_findings(api: &Api, p: &OnParam) -> Answer<Findings> {
+    let ctx = Ctx::new(api, &Dates { on: p.on.clone(), known_at: None })?;
+    let tally = api.store.tally(ctx.on).await.map_err(|e| failed(&e))?;
+    // The oldest devices of every check in one lookup.
+    let ids: Vec<Uuid> =
+        tally.iter().filter(|t| t.check != Check::NoBasis).flat_map(|t| t.oldest.clone()).collect();
+    let lines: HashMap<Uuid, Found> = api
+        .store
+        .entries(&ids, ctx.on)
+        .await
+        .map_err(|e| failed(&e))?
+        .into_iter()
+        .map(|f| (f.entry.id, f))
+        .collect();
+    let mut checks = Vec::with_capacity(tally.len());
+    for t in tally {
+        let c = t.check;
+        let oldest = match (t.subjects, c) {
+            (0, _) => Vec::new(),
+            (_, Check::NoBasis) => api
+                .store
+                .bauarten_without_basis(ctx.on, 3)
+                .await
+                .map_err(|e| failed(&e))?
+                .into_iter()
+                .map(|b| FindingSubject {
+                    device: None,
+                    bauart: Some(b.id),
+                    label: format!("{} {}", b.flag, b.designation),
+                    since: iso(b.since),
+                    detail: format!("{} Geräte im Bestand", b.devices),
+                })
+                .collect(),
+            _ => t
+                .oldest
+                .iter()
+                .filter_map(|id| lines.get(id))
+                .map(|f| FindingSubject {
+                    device: Some(f.entry.id),
+                    bauart: None,
+                    label: format!("{} · {} {}", f.entry.number, f.entry.flag, f.entry.designation),
+                    since: iso(c.since(&f.entry, ctx.on)),
+                    detail: detail(c, &f.entry),
+                })
+                .collect(),
+        };
+        let rule = c.rule();
+        checks.push(FindingCheck {
+            code: c.code().to_owned(),
+            word: c.word().to_owned(),
+            rank: c.rank(),
+            severity: c.severity().as_str().to_owned(),
+            title: c.title().to_owned(),
+            rule: RuleRef { reference: rule.reference.to_owned(), wording: rule.wording.to_owned() },
+            action: c.action().to_owned(),
+            query: format!("befund:{}", c.word()),
+            subject: match c.subject() {
+                SubjectKind::Device => "device",
+                SubjectKind::Bauart => "bauart",
+            }
+            .to_owned(),
+            subjects: t.subjects,
+            devices: t.devices,
+            since: iso(t.since),
+            oldest,
+        });
+    }
+    Ok(Findings { as_of: ctx.as_of(), total: checks.iter().map(|c| c.subjects).sum(), checks })
 }
 
 // ── Device ───────────────────────────────────────────────────────────────────
@@ -494,8 +838,63 @@ pub struct DeviceAnswer {
     pub frist: FristAnswer,
     /// Whether the stored Frist equals this derivation (only for now).
     pub cache_matches: Option<bool>,
+    /// Its Befunde on the Stichtag, gravest first.
+    pub findings: Vec<DeviceFinding>,
+    /// Its visits in committed plans, by plan number (only for now).
+    pub plans: Vec<DevicePlanVisit>,
     /// What happened, in record order, corrections beside what they correct.
     pub history: Vec<HistoryEntry>,
+}
+
+/// A device's visit in a committed plan, with the plan.
+#[derive(Debug, Serialize, ToSchema, JsonSchema)]
+pub struct DevicePlanVisit {
+    /// The plan.
+    pub id: Uuid,
+    /// Its number.
+    #[schema(example = "P-3")]
+    pub plan: String,
+    /// Its title.
+    pub title: String,
+    /// The visit: `building:<key>` or the place.
+    pub visit: String,
+    /// The visit's month (`YYYY-MM`); absent when it fit no month.
+    pub month: Option<String>,
+    /// A removal, Eichung, retirement or disposal was recorded since the commit.
+    pub done: bool,
+}
+
+impl From<&crate::plans::DevicePlan> for DevicePlanVisit {
+    fn from(p: &crate::plans::DevicePlan) -> Self {
+        Self {
+            id: p.id,
+            plan: format!("P-{}", p.planned.plan),
+            title: p.title.clone(),
+            visit: p.key.clone(),
+            month: p.planned.month.map(|m| m.to_string()),
+            done: p.planned.done,
+        }
+    }
+}
+
+/// One Befund of a device.
+#[derive(Debug, Serialize, ToSchema, JsonSchema)]
+pub struct DeviceFinding {
+    /// The check's code.
+    #[schema(example = "expired-installed")]
+    pub code: String,
+    /// The word after `befund:`.
+    pub word: String,
+    /// `illegal`, `data` or `deadline`.
+    pub severity: String,
+    /// What it finds, in German.
+    pub title: String,
+    /// The rule that makes it a Befund.
+    pub rule: RuleRef,
+    /// The first thing to do, in German.
+    pub action: String,
+    /// The first day it held.
+    pub since: Option<String>,
 }
 
 /// A Bauart, briefly.
@@ -634,7 +1033,17 @@ pub async fn read_device(api: &Api, key: &str, d: &Dates) -> Answer<DeviceAnswer
         None => None,
     };
     match view {
-        Some(v) => Ok(device_answer(&ctx, &v)),
+        Some(v) => {
+            // The ERP's claim is current; a view of the past is judged without it.
+            let (claim, plans) = match ctx.known_at {
+                None => (
+                    api.store.claim(v.device.id).await.map_err(|e| failed(&e))?,
+                    api.store.device_plans(v.device.id).await.map_err(|e| failed(&e))?,
+                ),
+                Some(_) => (None, Vec::new()),
+            };
+            Ok(device_answer(&ctx, &v, claim, &plans))
+        }
         None if ctx.known_at.is_some() => Err(problem(
             StatusCode::NOT_FOUND,
             "device-unknown-then",
@@ -652,7 +1061,33 @@ fn content_json(c: &Content) -> serde_json::Value {
     serde_json::to_value(c).unwrap_or_default()
 }
 
-fn device_answer(ctx: &Ctx, v: &DeviceView) -> DeviceAnswer {
+fn device_findings(entry: &Entry, on: Date) -> Vec<DeviceFinding> {
+    Check::of(entry, on)
+        .into_iter()
+        .map(|c| DeviceFinding {
+            code: c.code().to_owned(),
+            word: c.word().to_owned(),
+            severity: c.severity().as_str().to_owned(),
+            title: c.title().to_owned(),
+            rule: RuleRef { reference: c.rule().reference.to_owned(), wording: c.rule().wording.to_owned() },
+            action: c.action().to_owned(),
+            since: iso(c.since(entry, on)),
+        })
+        .collect()
+}
+
+fn device_answer(
+    ctx: &Ctx,
+    v: &DeviceView,
+    claim: Option<(ErpFrist, Date)>,
+    plans: &[crate::plans::DevicePlan],
+) -> DeviceAnswer {
+    let entry = Entry {
+        erp: claim,
+        plans: plans.iter().map(|p| p.planned).collect(),
+        ..Entry::of(&v.device, &v.bauart, Some(&v.frist), ctx.on)
+    };
+    let findings = device_findings(&entry, ctx.on);
     let d = &v.device;
     let i = &d.identity;
     let e = v.frist.eichfrist.as_ref();
@@ -698,6 +1133,7 @@ fn device_answer(ctx: &Ctx, v: &DeviceView) -> DeviceAnswer {
             flag: v.bauart.flag.to_string(),
             designation: v.bauart.designation.clone(),
         },
+        plans: plans.iter().map(DevicePlanVisit::from).collect(),
         lifecycle: d.lifecycle(ctx.on).map(|l| l.as_str().to_owned()),
         installed: d.installation_on(ctx.on).map(|x| Installed {
             place: x.place.to_string(),
@@ -720,7 +1156,7 @@ fn device_answer(ctx: &Ctx, v: &DeviceView) -> DeviceAnswer {
             period: e.map(|e| e.period.clone()),
             row: e.and_then(|e| e.row).map(str::to_owned),
             summary: v.frist.derivation.as_ref().map(|d| d.summary.clone()),
-            reason: v.frist.reason.clone(),
+            reason: v.frist.gap.map(|g| g.reason().to_owned()),
             steps: v
                 .frist
                 .derivation
@@ -741,6 +1177,7 @@ fn device_answer(ctx: &Ctx, v: &DeviceView) -> DeviceAnswer {
             digest: v.frist.digest.clone(),
         },
         cache_matches: v.cached.as_ref().map(|c| c.digest == v.frist.digest),
+        findings,
         history,
     }
 }
@@ -756,6 +1193,10 @@ pub struct PlaceAnswer {
     pub place: String,
     /// `melo` or `site`.
     pub kind: String,
+    /// The house the place is in (its Anschlussobjekt), as last stated; a plan bundles by it.
+    pub building: Option<String>,
+    /// The other places in that house, by key (at most 100).
+    pub neighbours: Vec<String>,
     /// What is installed on the Stichtag.
     pub now: Vec<Slot>,
     /// Everything that was installed here, newest first.
@@ -802,6 +1243,7 @@ pub async fn read_place(api: &Api, key: &str, d: &Dates) -> Answer<PlaceAnswer> 
         ));
     };
     let history = api.store.place_history(&place, ctx.known_at).await.map_err(|e| failed(&e))?;
+    let (building, neighbours) = api.store.house(&place).await.map_err(|e| failed(&e))?;
     let slot = |(role, device, number, from, until): &(
         nameplate_core::register::ids::Role,
         Uuid,
@@ -827,6 +1269,8 @@ pub async fn read_place(api: &Api, key: &str, d: &Dates) -> Answer<PlaceAnswer> 
             PlaceKey::Site(_) => "site".into(),
         },
         place: place.to_string(),
+        building,
+        neighbours,
         now,
         history: history.iter().map(slot).collect(),
     })
@@ -1083,6 +1527,261 @@ async fn record_facts(State(api): State<Shared>, headers: HeaderMap, body: Body)
     }
 }
 
+// ── Imports ────────────────────────────────────────────────────────────────
+
+/// A profile as the desk lists it.
+#[derive(Debug, Serialize, ToSchema, JsonSchema)]
+pub struct ProfileInfo {
+    /// Its name, as `profile=` takes it.
+    #[schema(example = "sap-isu")]
+    pub name: String,
+    /// What it reads.
+    #[schema(example = "SAP IS-U: Equipment-Liste (EQUI/EGERH)")]
+    pub title: String,
+    /// `utf-8` or `windows-1252`.
+    #[schema(example = "windows-1252")]
+    pub encoding: String,
+    /// The delimiter.
+    #[schema(example = ";")]
+    pub delimiter: String,
+    /// The fields it reads, in the column list's order.
+    pub fields: Vec<ProfileField>,
+    /// SHA-256 of its text.
+    pub digest: String,
+}
+
+/// One field of a profile.
+#[derive(Debug, Serialize, ToSchema, JsonSchema)]
+pub struct ProfileField {
+    /// The field.
+    #[schema(example = "number")]
+    pub field: &'static str,
+    /// Its German label.
+    #[schema(example = "Gerätenummer")]
+    pub label: &'static str,
+    /// The column it is read from; absent for a fixed value.
+    #[schema(example = "EQUNR")]
+    pub column: Option<String>,
+    /// The fixed value, when the profile sets one.
+    pub value: Option<String>,
+    /// The code table its values pass through.
+    pub codes: Option<String>,
+    /// Every file must carry it.
+    pub required: bool,
+}
+
+/// The import profiles this server offers.
+#[derive(Debug, Serialize, ToSchema, JsonSchema)]
+pub struct ProfileList {
+    /// Built-ins first, then those of `NAMEPLATE_PROFILE_DIR`.
+    pub profiles: Vec<ProfileInfo>,
+}
+
+fn profile_info(p: &nameplate_core::import::Profile) -> ProfileInfo {
+    use nameplate_core::import::profile::{Field, Source};
+    let fields = Field::ALL
+        .into_iter()
+        .filter_map(|f| {
+            let source = p.fields.get(&f)?;
+            let (column, value, codes, optional) = match source {
+                Source::Column { column, codes, optional, .. } => {
+                    (Some(column.clone()), None, codes.clone(), *optional)
+                }
+                Source::Value(v) => (None, Some(v.clone()), None, false),
+            };
+            Some(ProfileField {
+                field: f.as_str(),
+                label: f.label(),
+                column,
+                value,
+                codes,
+                required: Field::REQUIRED.contains(&f) && !optional,
+            })
+        })
+        .collect();
+    ProfileInfo {
+        name: p.name.clone(),
+        title: p.title.clone(),
+        encoding: p.encoding.as_str().to_owned(),
+        delimiter: char::from(p.delimiter).to_string(),
+        fields,
+        digest: p.digest.clone(),
+    }
+}
+
+/// List the import profiles.
+#[utoipa::path(get, path = "/api/v1/profiles", operation_id = "listProfiles", tag = "imports",
+    responses((status = 200, description = "The profiles", body = ProfileList)))]
+async fn profiles(State(api): State<Shared>) -> Response {
+    axum::Json(ProfileList { profiles: api.profiles.all().iter().map(profile_info).collect() })
+        .into_response()
+}
+
+/// Which profile reads the file.
+#[derive(Debug, Deserialize, IntoParams, JsonSchema)]
+#[into_params(parameter_in = Query)]
+pub struct PreviewParams {
+    /// A profile's name from `GET /api/v1/profiles` (default `standard`).
+    #[param(example = "sap-isu")]
+    pub profile: Option<String>,
+}
+
+/// Which profile, against which state, by whom.
+#[derive(Debug, Deserialize, IntoParams, JsonSchema)]
+#[into_params(parameter_in = Query)]
+pub struct CommitParams {
+    /// A profile's name from `GET /api/v1/profiles` (default `standard`).
+    #[param(example = "sap-isu")]
+    pub profile: Option<String>,
+    /// The preview's `basis`: when a fact was recorded since, the commit is refused.
+    #[param(example = "2026-12-07T08:00:00.000000Z")]
+    pub basis: Option<String>,
+    /// Who commits: a handle of 1–64 characters, recorded with the import.
+    #[param(example = "mk")]
+    pub by: Option<String>,
+}
+
+/// The guards every import shares: this machine, a CSV body, at most 64 MiB.
+async fn csv_body(headers: &HeaderMap, body: Body) -> Result<axum::body::Bytes, Response> {
+    use nameplate_core::import::read::MAX_FILE;
+    if !loopback_host(headers) {
+        return Err(problem(
+            StatusCode::FORBIDDEN,
+            "host-refused",
+            "Ohne Anmeldung nehme ich Dateien nur über diese Maschine an.",
+        )
+        .into_response());
+    }
+    let csv = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(';').next())
+        .is_some_and(|m| m.trim().eq_ignore_ascii_case("text/csv"));
+    if !csv {
+        return Err(problem(
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "media-type-unsupported",
+            "Schick die Datei als text/csv.",
+        )
+        .into_response());
+    }
+    let file_too_large = || {
+        Problem::new(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "request-too-large",
+            format!("Höchstens {} MiB je Datei.", MAX_FILE >> 20),
+        )
+        .into_response()
+    };
+    let length = headers.get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()?.parse::<usize>().ok());
+    if length.is_some_and(|n| n > MAX_FILE) {
+        return Err(file_too_large());
+    }
+    axum::body::to_bytes(body, MAX_FILE).await.map_err(|_| file_too_large())
+}
+
+fn import_profile(api: &Api, name: Option<&str>) -> Result<nameplate_core::import::Profile, Response> {
+    let name = name.unwrap_or("standard");
+    api.profiles.get(name).cloned().ok_or_else(|| {
+        let r = import::unknown_profile(name, &api.profiles);
+        Problem::refused(r.code, r.message).into_response()
+    })
+}
+
+fn import_failed(e: &crate::store::Error) -> Response {
+    match e {
+        crate::store::Error::Refused(r) => {
+            let status = match r.code {
+                "register-changed" => StatusCode::CONFLICT,
+                "file-too-large" => StatusCode::PAYLOAD_TOO_LARGE,
+                _ => StatusCode::UNPROCESSABLE_ENTITY,
+            };
+            Problem::new(status, r.code, r.message.clone()).into_response()
+        }
+        crate::store::Error::Db(e) => Problem::unavailable(e).into_response(),
+    }
+}
+
+/// Preview an import: what a commit of this file would change. Writes nothing.
+///
+/// The body is the ERP's export as it is (`text/csv`, UTF-8 or the profile's encoding, at
+/// most 64 MiB and 1,000,000 rows). The answer counts the rows by class (new, changed,
+/// moved, removed, unchanged, refused), lists the new Bauarten, the refusals grouped by
+/// code and value, the changes field by field, and compares the ERP's Eichfrist with
+/// nameplate's. Send `basis` back with the commit.
+///
+/// Loopback only, as recording facts: `text/csv` keeps a page on another origin from
+/// posting without a preflight.
+#[utoipa::path(post, path = "/api/v1/imports/preview", operation_id = "previewImport", tag = "imports",
+    params(PreviewParams),
+    request_body(content = String, content_type = "text/csv",
+        example = json!("flag;designation;serial;number;place;installed\nEMH;eHZ;12345678;Z-1;DE00056266802AO6G56M11SN51G21M24S;2026-03-01\n")),
+    responses(
+        (status = 200, description = "What a commit would change", body = Report),
+        (status = 403, description = "The `Host` does not name this machine (`host-refused`)", body = Problem, content_type = "application/problem+json"),
+        (status = 413, description = "More than 64 MiB (`request-too-large`, `file-too-large`)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "The body is not `text/csv` (`media-type-unsupported`)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The profile is unknown or the file unreadable (`profile-unknown`, `encoding-invalid`, `header-missing`, `column-missing`, …)", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "The database did not answer (`store-unavailable`)", body = Problem, content_type = "application/problem+json")))]
+async fn preview_import(
+    State(api): State<Shared>,
+    Query(q): Query<PreviewParams>,
+    headers: HeaderMap,
+    body: Body,
+) -> Response {
+    let bytes = match csv_body(&headers, body).await {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    let profile = match import_profile(&api, q.profile.as_deref()) {
+        Ok(p) => p,
+        Err(r) => return r,
+    };
+    let today = api.today.unwrap_or_else(|| Timestamp::now().to_zoned_datetime(berlin()).date());
+    match import::preview(&api.store, &profile, &bytes, today).await {
+        Ok(report) => axum::Json(report).into_response(),
+        Err(e) => import_failed(&e),
+    }
+}
+
+/// Commit an import: everything the preview showed, as one change set, or nothing.
+///
+/// Every fact carries the source `import:<id>`; the import is recorded with the file's
+/// and the profile's digest and who committed it. Refused rows are left out, never
+/// half-recorded. The same file committed again records nothing.
+#[utoipa::path(post, path = "/api/v1/imports", operation_id = "commitImport", tag = "imports",
+    params(CommitParams),
+    request_body(content = String, content_type = "text/csv"),
+    responses(
+        (status = 201, description = "Committed; `import` names it", body = Report),
+        (status = 403, description = "The `Host` does not name this machine (`host-refused`)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "A fact was recorded since the preview's `basis` (`register-changed`); nothing was recorded", body = Problem, content_type = "application/problem+json"),
+        (status = 413, description = "More than 64 MiB (`request-too-large`, `file-too-large`)", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "The body is not `text/csv` (`media-type-unsupported`)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The profile is unknown, the handle invalid or the file unreadable; nothing was recorded", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "The database did not answer (`store-unavailable`); nothing was recorded", body = Problem, content_type = "application/problem+json")))]
+async fn commit_import(
+    State(api): State<Shared>,
+    Query(q): Query<CommitParams>,
+    headers: HeaderMap,
+    body: Body,
+) -> Response {
+    let bytes = match csv_body(&headers, body).await {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    let profile = match import_profile(&api, q.profile.as_deref()) {
+        Ok(p) => p,
+        Err(r) => return r,
+    };
+    let today = api.today.unwrap_or_else(|| Timestamp::now().to_zoned_datetime(berlin()).date());
+    let by = q.by.as_deref().unwrap_or_default();
+    match import::commit(&api.store, &profile, &bytes, today, q.basis.as_deref(), by).await {
+        Ok(report) => (StatusCode::CREATED, axum::Json(report)).into_response(),
+        Err(e) => import_failed(&e),
+    }
+}
+
 /// The API's document.
 #[derive(OpenApi)]
 #[openapi(
@@ -1096,11 +1795,18 @@ async fn record_facts(State(api): State<Shared>, headers: HeaderMap, body: Body)
         license(name = "MIT OR Apache-2.0", identifier = "MIT OR Apache-2.0")
     ),
     servers((url = "http://127.0.0.1:8080", description = "The default loopback address")),
-    paths(horizon, due, device, place, search, record_facts, crate::feed::events),
+    paths(horizon, devices, findings, device, place, search, record_facts, profiles, preview_import, commit_import,
+          plans::list, plans::preview, plans::create, plans::get_one, plans::change, plans::delete, plans::commit,
+          plans::withdraw, crate::feed::events),
     components(schemas(Problem)),
     tags(
         (name = "register", description = "The register on a Stichtag as known at a Kenntnisstand: read-only"),
         (name = "facts", description = "Recording facts, all or none, safe to retry"),
+        (name = "imports", description = "An ERP export read through a profile, previewed against the \
+            register, then committed as one change set. A preview writes nothing; the same file twice records nothing."),
+        (name = "plans", description = "Pläne: what is due, turned into monthly visits against a capacity, one visit \
+            per building when bundled. A draft and a preview write nothing to the register; a commit freezes the \
+            schedule, which is then only withdrawn, never changed. Plans are work product, never facts."),
         (name = "events", description = "What the register emits, as CloudEvents 1.0: `de.nameplate.fact.recorded` for every \
             recorded fact, `de.nameplate.frist.changed` when a device's due day, last day or status moved. Read here as a \
             feed, or pushed as Standard Webhooks when `NAMEPLATE_WEBHOOK_URL` is set.")

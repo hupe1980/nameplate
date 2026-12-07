@@ -185,7 +185,7 @@ async fn the_feed_pages_through_every_event_in_order() {
     db.store.record(&[fact(BAUART), fact(DEVICE), fact(INSTALLED), fact(EICHUNG)]).await.unwrap();
     let stored = all(&db).await;
     assert_eq!(stored.len(), 6);
-    let app = api::router(Api { store: db.store.clone(), today: None });
+    let app = api::router(Api::new(db.store.clone()));
 
     let (mut seen, mut after, mut pages) = (Vec::new(), String::new(), 0);
     loop {

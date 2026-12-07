@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { api, read, type Schemas } from "../api/client.ts";
 import { Head, Pending, ScrollRegion } from "../design/parts.tsx";
-import { day } from "../format/format.ts";
+import { count, day } from "../format/format.ts";
 import { t } from "../i18n/de.ts";
 
 const route = getRouteApi("/platz/$key");
@@ -21,7 +21,18 @@ export function PlaceView() {
   const p = q.data;
   return (
     <>
-      <Head kicker={p.kind === "melo" ? t.place.melo : t.place.site} title={p.place} mono />
+      <Head
+        kicker={p.kind === "melo" ? t.place.melo : t.place.site}
+        title={p.place}
+        mono
+        lead={
+          p.building ? (
+            <>
+              {t.place.building} <span className="mono">{p.building}</span>
+            </>
+          ) : undefined
+        }
+      />
       <section className="card" aria-labelledby="now">
         <h2 id="now">{t.place.now(day(p.as_of.on))}</h2>
         {p.now.length === 0 ? (
@@ -40,6 +51,24 @@ export function PlaceView() {
           </ul>
         )}
       </section>
+      {p.building && (
+        <section aria-labelledby="house">
+          <h2 id="house">{t.place.neighbours(count(p.neighbours.length))}</h2>
+          {p.neighbours.length === 0 ? (
+            <p>{t.place.alone}</p>
+          ) : (
+            <ul className="neighbours">
+              {p.neighbours.map((n) => (
+                <li key={n}>
+                  <Link to="/platz/$key" params={{ key: n }} className="mono">
+                    {n}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       <section aria-labelledby="history">
         <h2 id="history">{t.place.history}</h2>
         {p.history.length === 0 ? <p>{t.place.never}</p> : <History slots={p.history} />}

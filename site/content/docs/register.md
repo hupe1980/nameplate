@@ -17,9 +17,10 @@ Eichfrist her, mit derselben [Regel](@/docs/herleitung.md) wie der Rechner.
 
 | Begriff | Was es ist |
 |---|---|
-| **Bauart** | Hersteller (FLAG nach DIN 43863-5, z. B. `EMH`) und Typbezeichnung, dazu die Zeile der Anlage 7 oder eine Frist aus einer PTB-Bauartzulassung |
+| **Bauart** | Hersteller (FLAG nach DIN 43863-5, z. B. `EMH`) und Typbezeichnung, dazu die Zeile der Anlage 7, eine Frist aus einer PTB-Bauartzulassung oder [nicht eichpflichtig](#nicht-eichpflichtig) |
 | **Gerät** | ein Exemplar einer Bauart: Seriennummer, Gerätenummer des Betreibers, optional DIN-43863-5-Identifikationsnummer, Kennzeichnung (`M19`) und Kennungen anderer Systeme |
 | **Platz** | wo ein Gerät eingebaut ist: eine Messlokation (MeLo-ID, 33 Zeichen) oder ein eigener Standortschlüssel, etwa für Wasser- und Wärmezähler ohne MeLo |
+| **Gebäude** | ein Schlüssel, der Plätze eines Hauses zusammenfasst, etwa das Anschlussobjekt des ERP (SAP `HAUS`): 1 bis 64 Zeichen aus Buchstaben, Ziffern und `-_./`, nie eine Adresse. Ein [Plan](@/docs/plaene.md) besucht ein Gebäude einmal |
 | **Einbau** | ein Gerät an einem Platz in einer Rolle: `meter`, `gateway`, `transformer`, `auxiliary` oder `control`. Je Platz und Rolle ist zu jedem Tag höchstens ein Gerät eingebaut |
 | **Fakt** | eine Sache, die geschehen ist, so wie das Register sie erfuhr |
 
@@ -40,11 +41,11 @@ Elf Arten gibt es:
 
 | `kind` | Felder | Bedeutung |
 |---|---|---|
-| `bauart-recorded` | `bauart`, `flag`, `designation`, `row` oder `period`, `approval` | eine Bauart und ihre Frist |
+| `bauart-recorded` | `bauart`, `flag`, `designation`, `row`, `period` oder `exempt`, `approval` | eine Bauart und ihre Frist |
 | `device-received` | `device`, `bauart`, `serial`, `number`, `din`, `marking`, `verified`, `placed_on_market`, `external_ids` | ein Gerät kommt ins Lager |
-| `installed` | `device`, `place`, `role` | eingebaut |
+| `installed` | `device`, `place`, `role`, `building` | eingebaut; `building` ist optional und gilt für den Platz, bis ein späterer Einbau ein anderes nennt |
 | `removed` | `device` | ausgebaut |
-| `eichung` | `device`, `unused_over_a_year` | nachgeeicht (MessEV § 34 Abs. 3) |
+| `eichung` | `device`, `unused_over_a_year` | nachgeeicht (MessEV § 34 Abs. 3); ist sonst kein Fristbeginn bekannt, beginnt mit ihr die Frist |
 | `eichung-applied` | `device`, `checked` | Eichung beantragt (MessEG § 38) |
 | `lot-extended` | `device`, `tests_began`, `years`, `decided`, `lot` | Stichprobenlos bestanden (GM-VA SPV) |
 | `early-end` | `device`, `ground` | Frist vorzeitig beendet (MessEG § 37 Abs. 2 Nr. 1–5) |
@@ -120,7 +121,21 @@ fällig, 0 später)`); mit `--apply` schreibt es.
 | `expiring` | sie liegt in ihren letzten zwei Kalenderjahren: jetzt Stichprobe oder Tausch planen (ein Antrag geht ab zwei Jahren vor Ablauf, MessEV § 35) |
 | `expired` | der letzte verwendbare Tag ist vorbei |
 | `ended-early` | sie endete vorzeitig (MessEG § 37 Abs. 2) |
-| `no-frist` | die Bauart hat keine Frist (z. B. Smart-Meter-Gateway), oder kein Fristbeginn ist bekannt; der Grund steht dabei |
+| `no-frist` | die Bauart hat keine Frist (z. B. Smart-Meter-Gateway), ist nicht eichpflichtig, oder kein Fristbeginn ist bekannt; der Grund steht dabei |
+
+## Nicht eichpflichtig
+
+Nicht alles an einem Zählerplatz ist ein Messgerät: Steuerbox, CLS-Modem,
+Rundsteuerempfänger. Solche Bauarten erfasst du mit `exempt` statt `row` oder `period`, und
+dem Grund in einem Satz:
+
+```json
+{ "kind": "bauart-recorded", "bauart": "…", "flag": "XMC", "designation": "Steuerbox S1",
+  "exempt": "Steuerbox, kein Messgerät" }
+```
+
+Ihre Geräte stehen im Register wie jedes andere: Lebenslauf, Platz in der Rolle `control`
+oder `auxiliary`, Gebäude, Pläne. Sie haben keine Frist und sind kein Befund `ohne-grundlage`.
 
 ## Ablehnungen
 
@@ -135,6 +150,7 @@ Jede Ablehnung hat einen Code, das Feld und einen deutschen Satz. Die wichtigste
 | `device-known`, `number-taken`, `identification-taken`, `external-id-taken` | die Identität gehört schon einem anderen Gerät |
 | `identification-mismatch` | DIN-Nummer und Gerät passen nicht zusammen |
 | `slot-taken` | an diesem Platz ist die Rolle zu diesem Tag besetzt |
+| `building-malformed` | der Gebäudeschlüssel ist leer, zu lang oder enthält Leerzeichen oder andere Zeichen, etwa eine Adresse |
 | `device-in-two-places` | das Gerät ist anderswo noch eingebaut |
 | `before-receipt`, `removal-before-installation` | ein Datum vor dem, was es voraussetzt |
 | `device-retired`, `device-disposed` | das Gerät ist außer Betrieb oder entsorgt |

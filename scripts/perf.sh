@@ -45,13 +45,45 @@ time_it() {
   [[ $verdict == ok ]]
 }
 
-device=$(curl -sSf "$base/api/v1/due?overdue=true&limit=1" | jq -r '.items[0].number')
+# The same for a POST with a JSON body.
+time_post() {
+  local name=$1 budget=$2 url=$3 body=$4 runs
+  runs=$(for _ in $(seq 22); do curl -sS -o /dev/null -w '%{http_code} %{time_total}\n' -H 'content-type: application/json' -d "$body" "$url"; done | tail -n 21)
+  local ms failed
+  failed=$(grep -vc '^200 ' <<<"$runs" || true)
+  ms=$(cut -d' ' -f2 <<<"$runs" | sort -n | sed -n 11p | awk '{printf "%.0f", $1 * 1000}')
+  local verdict=ok
+  (( ms < budget )) || verdict="OVER BUDGET"
+  (( failed == 0 )) || verdict="$failed of 21 not 200"
+  printf '%-28s %6s ms   budget %5s ms   %s\n' "$name" "$ms" "$budget" "$verdict"
+  [[ $verdict == ok ]]
+}
+
+# A query in the address, encoded as the desk and curl send it.
+q() { jq -rn --arg q "$1" '$q|@uri'; }
+device=$(curl -sSf "$base/api/v1/devices?q=$(q befund:überfällig)&limit=1" | jq -r '.items[0].number')
 ok=0
 time_it "device page" 100 "$base/api/v1/devices/$device" || ok=1
-time_it "due list, first page" 500 "$base/api/v1/due?limit=50" || ok=1
-time_it "due list, 2030" 500 "$base/api/v1/due?year=2030&limit=50" || ok=1
+time_it "devices, first page" 500 "$base/api/v1/devices?limit=50" || ok=1
+time_it "devices, frist:2030" 500 "$base/api/v1/devices?q=$(q frist:2030)&limit=50" || ok=1
+time_it "devices, überfällig gas" 500 "$base/api/v1/devices?q=$(q 'befund:überfällig sparte:gas')&limit=50" || ok=1
+time_it "devices, text and not" 500 "$base/api/v1/devices?q=$(q 'bauart:Muster* -hersteller:XMA ist:eingebaut')&limit=50" || ok=1
+time_it "findings" 500 "$base/api/v1/findings" || ok=1
 time_it "horizon" 300 "$base/api/v1/horizon" || ok=1
 time_it "search" 100 "$base/api/v1/search?q=$device" || ok=1
+
+# A plan of about 190,000 devices, a sixth of the register: previewed, committed, then read and queried.
+plan='{"title":"Perf","reason":"turnuswechsel","scope":"frist:2027 sparte:strom","start":"2027-01","capacity":20000,"compare":10000}'
+members=$(curl -sSf -H 'content-type: application/json' -d "$plan" "$base/api/v1/plans/preview" | jq '.figures.members')
+echo "plan of $members devices"
+time_post "plan preview" 2000 "$base/api/v1/plans/preview" "$plan" || ok=1
+id=$(curl -sSf -H 'content-type: application/json' -d "$plan" "$base/api/v1/plans" | jq -r .id)
+curl -sSf -o /dev/null -H 'content-type: application/json' -d '{"by":"perf"}' "$base/api/v1/plans/$id/commit"
+time_it "committed plan" 500 "$base/api/v1/plans/P-1" || ok=1
+time_it "devices, plan:P-1" 500 "$base/api/v1/devices?q=$(q plan:P-1)&limit=50" || ok=1
+time_it "devices, plan:nein gas" 500 "$base/api/v1/devices?q=$(q 'plan:nein sparte:gas')&limit=50" || ok=1
+time_it "findings, with a plan" 500 "$base/api/v1/findings" || ok=1
+time_it "horizon, with a plan" 300 "$base/api/v1/horizon" || ok=1
 
 start=$(date +%s)
 NAMEPLATE_DATABASE_URL=$app $bin rederive

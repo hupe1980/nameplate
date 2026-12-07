@@ -42,3 +42,40 @@ export function share(n: number, of: number): string {
   const tenths = Math.round((n * 1000) / of);
   return `${Math.floor(tenths / 10)},${tenths % 10} %`;
 }
+
+/** A file's size: „812 KB", „1,4 MB". */
+export function size(bytes: number): string {
+  if (bytes < 1000) return `${bytes} B`;
+  if (bytes < 1_000_000) return `${Math.round(bytes / 1000)} KB`;
+  const tenths = Math.round(bytes / 100_000);
+  return `${Math.floor(tenths / 10)},${tenths % 10} MB`;
+}
+
+const MONTHS = [
+  "Januar",
+  "Februar",
+  "März",
+  "April",
+  "Mai",
+  "Juni",
+  "Juli",
+  "August",
+  "September",
+  "Oktober",
+  "November",
+  "Dezember",
+];
+
+/** „2027-03" → „März 2027"; anything else unchanged. */
+export function month(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const m = /^(\d{4})-(\d{2})$/.exec(iso);
+  const name = m ? MONTHS[Number.parseInt(m[2] ?? "", 10) - 1] : undefined;
+  return m && name ? `${name} ${m[1]}` : iso;
+}
+
+/** „2027-03" → „03/27": a month where space is short. */
+export function monthShort(iso: string): string {
+  const m = /^\d{2}(\d{2})-(\d{2})$/.exec(iso);
+  return m ? `${m[2]}/${m[1]}` : iso;
+}

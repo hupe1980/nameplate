@@ -10,6 +10,8 @@
 //! | [`stichprobe`] | Can this lot still be saved by sampling, by when, and with which plan? (MessEV § 35, GM-VA SPV) |
 //! | [`rule`] | The same questions as JSON (`nameplate.rule/1`), answered byte for byte alike by the command line and the browser module |
 //! | [`derivation`] | The trace every answer carries |
+//! | [`query`] | Which devices? One grammar for every surface (`sparte:gas frist:2027 ist:eingebaut`) |
+//! | [`finding`] | What must someone act on? The Befunde, derived and ranked by consequence |
 //!
 //! The date of an Eichfrist is computed by [`metering`]'s rule; nameplate reads the
 //! inputs a person has, asks it, and explains the answer. The rule has no clock: „today"
@@ -28,6 +30,10 @@
 pub mod citations;
 pub mod derivation;
 pub mod eichfrist;
+pub mod finding;
+pub mod import;
+pub mod plan;
+pub mod query;
 pub mod register;
 pub mod rule;
 pub mod stichprobe;

@@ -21,8 +21,12 @@ it word for word, so anyone can check it.
 | | |
 |---|---|
 | **The rule** | Eichfrist under MessEV § 34 and the 32 supply-meter rows of Anlage 7, with re-verification, disuse, PTB type approvals, early end (MessEG § 37 Abs. 2) and a timely application (§ 38). Sampling under GM-VA SPV: is a lot savable, with which plan, and by when must testing start. The independent [`metering`](https://crates.io/crates/metering) crate recomputes every § 34 date; if the two disagree, nameplate refuses rather than pick one. |
-| **The register** | `nameplated`: your installed base as append-only facts in PostgreSQL 18, on two time axes, the *Stichtag* (when it was true) and the *Kenntnisstand* (when the register learnt it). Corrections cite what they correct; identities are checked, never silently merged. Every device's Frist is re-derived on every fact and stored with the rule version that produced it. |
-| **The desk** | A fast, keyboard-first web UI: the deadline horizon, the due list, a device with its derivation and its life, time travel, ⌘K search. WCAG 2.2 AA, light and dark. |
+| **The register** | `nameplated`: your installed base as append-only facts in PostgreSQL 18, on two time axes, the *Stichtag* (when it was true) and the *Kenntnisstand* (when the register learnt it). Corrections cite what they correct; identities are checked, never silently merged. Every device's Frist is re-derived on every fact and stored with the rule version that produced it. Devices that are no measuring instrument (a Steuerbox, a modem) live there too, without a Frist. |
+| **The import** | Bring your installed base over from the ERP: a CSV export (nameplate's column list, or SAP IS-U's device view as it is) read through a profile, previewed against the register (new, changed, moved, removed, refused, with every refusal's line, column and value), then committed as one change set. The same file twice records nothing; the ERP's own Eichfrist is compared and kept as its claim, never as a Frist. `nameplate import` checks a file offline, `nameplate profile` drafts a profile for a new one. |
+| **The findings** | Eight checks over the whole register, derived on every read and never stored: installed after the Eichfrist ran out, installed after an early end, the ERP states another Frist, no Fristbeginn known, a Bauart without a basis, due within six months, a planned visit after the Frist, a spare in stock past its Frist. Each quotes the rule that makes it a finding and names the first thing to do, gravest first. |
+| **The plans** | What is due, as visits per month: a query, a capacity per month and one visit per building across media. No optimiser, only rules: scenarios side by side, every device that would come too late with its risk days, MsbG § 37 Abs. 2 for an iMSys rollout. A committed plan is frozen and numbered; the register measures its progress. |
+| **The query** | One line that finds devices, the same in the desk, the API, the command line and MCP: `frist:2027 sparte:gas -hersteller:EMH`. A query nameplate cannot read is refused with its position and the nearest word, never guessed. |
+| **The desk** | A fast, keyboard-first web UI: the deadline horizon, the findings inbox, the device query, a device with its derivation and its life, plans with a live preview, time travel, ⌘K search, and the import with drag and drop. WCAG 2.2 AA, light and dark. |
 | **The interfaces** | REST API (OpenAPI 3.1, RFC 9457 problems, idempotent fact writes), events as CloudEvents via a pull feed or signed Standard Webhooks, and a read-only MCP server for AI assistants. |
 
 nameplate computes; **the Eichbehörde decides**. A step that rests on interpretation rather
@@ -34,8 +38,8 @@ than the wording alone is marked as such.
 <td width="50%"><a href="https://hupe1980.github.io/nameplate/docs/register/#korrekturen-statt-uberschreiben"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hupe1980/nameplate/main/site/static/screenshots/device-life-dark.webp"><img alt="A device's life: marking M16 corrected to M17, the original struck through" src="https://raw.githubusercontent.com/hupe1980/nameplate/main/site/static/screenshots/device-life-light.webp"></picture></a></td>
 </tr>
 <tr>
-<td><a href="https://hupe1980.github.io/nameplate/docs/schreibtisch/#falligkeitsliste"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hupe1980/nameplate/main/site/static/screenshots/due-dark.webp"><img alt="The due list, filtered to overdue meters" src="https://raw.githubusercontent.com/hupe1980/nameplate/main/site/static/screenshots/due-light.webp"></picture></a></td>
-<td><a href="https://hupe1980.github.io/nameplate/docs/schreibtisch/#tastatur"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hupe1980/nameplate/main/site/static/screenshots/palette-dark.webp"><img alt="⌘K search by any identity" src="https://raw.githubusercontent.com/hupe1980/nameplate/main/site/static/screenshots/palette-light.webp"></picture></a></td>
+<td><a href="https://hupe1980.github.io/nameplate/docs/befunde/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hupe1980/nameplate/main/site/static/screenshots/findings-dark.webp"><img alt="The findings, gravest first: meters installed after their Eichfrist ran out" src="https://raw.githubusercontent.com/hupe1980/nameplate/main/site/static/screenshots/findings-light.webp"></picture></a></td>
+<td><a href="https://hupe1980.github.io/nameplate/docs/plaene/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hupe1980/nameplate/main/site/static/screenshots/plan-dark.webp"><img alt="A plan: 1,648 gas meters in 1,242 visits over five months, none late, with its scenarios" src="https://raw.githubusercontent.com/hupe1980/nameplate/main/site/static/screenshots/plan-light.webp"></picture></a></td>
 </tr>
 </table>
 
@@ -79,6 +83,8 @@ claude mcp add --transport http nameplate http://127.0.0.1:8080/mcp
 The [documentation](https://hupe1980.github.io/nameplate/docs/) is in German, like the
 desk and the law it implements. Start with [Einstieg](https://hupe1980.github.io/nameplate/docs/einstieg/);
 the [register](https://hupe1980.github.io/nameplate/docs/register/),
+[import](https://hupe1980.github.io/nameplate/docs/abgleich/),
+[plans](https://hupe1980.github.io/nameplate/docs/plaene/),
 [API](https://hupe1980.github.io/nameplate/docs/api/),
 [events](https://hupe1980.github.io/nameplate/docs/ereignisse/),
 [MCP](https://hupe1980.github.io/nameplate/docs/mcp/) and
@@ -90,11 +96,11 @@ Code, identifiers and the wire format are English; statutory terms stay German
 
 | Path | What |
 |---|---|
-| `crates/nameplate-core` | The domain: Eichfrist, Stichprobe, Herleitung, the contracts `nameplate.rule/1` and `nameplate.fact/1`, the register's pure projection. No I/O, wasm-clean. |
+| `crates/nameplate-core` | The domain: Eichfrist, Stichprobe, Herleitung, the contracts `nameplate.rule/1` and `nameplate.fact/1`, the register's pure projection, the import's profiles and staging. No I/O, wasm-clean. |
 | `crates/nameplate` | The `nameplate` command, a thin shell over the core. |
 | `crates/nameplate-events` | The CloudEvents catalogue (`de.nameplate.*`) and its JSON Schemas. |
 | `crates/nameplate-service` | The service shell: settings, probes, shutdown, telemetry, RFC 9457 problems, hardened headers, the SPA host. Domain-free; write a sibling daemon with it. |
-| `services/nameplated` | The register daemon: PostgreSQL store, REST API, MCP, event outbox and webhooks, admin commands, the Musterstadt generator. |
+| `services/nameplated` | The register daemon: PostgreSQL store, the import, REST API, MCP, event outbox and webhooks, admin commands, the Musterstadt generator. |
 | `desk/` | The desk: React 19, React Aria, TanStack Router and Query, a client generated from the OpenAPI document, Playwright and axe tests. |
 | `tools/nameplate-wasm` | The calculator's WebAssembly module: imports nothing, exports three functions. |
 | `site/` | The Zola site: landing page, calculator, documentation. |

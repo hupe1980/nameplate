@@ -1,7 +1,7 @@
 // The README's and the docs' screenshots, light and dark, from Stadtwerke Musterstadt
 // (seed 1, Stichtag 02.11.2026): `just screenshots`. Skipped unless asked for.
 
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 
@@ -18,10 +18,12 @@ async function showcase(request: APIRequestContext): Promise<string> {
     return d.history.some((h: { correction?: unknown }) => h.correction);
   };
   let first: string | undefined;
-  for (const query of ["overdue=true", "year=2027", "year=2028"]) {
+  for (const query of ["befund:überfällig", "frist:2027", "frist:2028"]) {
     let cursor = "";
     for (let page = 0; page < 5; page += 1) {
-      const p = await (await request.get(`/api/v1/due?${query}&limit=200${cursor}`)).json();
+      const p = await (
+        await request.get(`/api/v1/devices?q=${encodeURIComponent(query)}&limit=200${cursor}`)
+      ).json();
       for (const item of p.items) {
         if (!item.place) continue;
         first ??= item.device;
@@ -53,9 +55,32 @@ test("horizon", async ({ page }) => {
   await shoot(page, "horizon");
 });
 
-test("due list, overdue", async ({ page }) => {
-  await page.goto("/faellig?overdue=true");
-  await shoot(page, "due");
+test("findings", async ({ page }) => {
+  await page.goto("/befunde");
+  await shoot(page, "findings");
+});
+
+test("devices, a query", async ({ page }) => {
+  await page.goto(`/geraete?q=${encodeURIComponent("frist:2027 ist:eingebaut -hersteller:EMH")}`);
+  await shoot(page, "devices");
+});
+
+test("devices, a refused query", async ({ page }) => {
+  await page.goto(`/geraete?q=${encodeURIComponent("frsit:2027 sparte:gas")}`);
+  await page.getByRole("button", { name: "Wie frage ich?" }).click();
+  await shoot(page, "devices-refused");
+});
+
+test("a plan, drafted with a second capacity beside it", async ({ page }) => {
+  await page.goto("/plaene/neu");
+  await page.getByLabel("Titel").fill("Gaszähler 2027");
+  await page.getByLabel("Welche Geräte").fill("frist:2027 sparte:gas");
+  await page.getByLabel("Besuche je Monat").fill("250");
+  await page.getByLabel("Zum Vergleich").fill("150");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("row", { name: /150 im Monat/ }).first()).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await shoot(page, "plan");
 });
 
 test("device, and as it was known at its first recording", async ({ page, request }) => {
@@ -91,4 +116,22 @@ test.describe("phone", () => {
     await page.goto(`/geraet/${await showcase(request)}`);
     await shoot(page, "phone-device");
   });
+});
+
+test("import preview", async ({ page }) => {
+  await page.goto("/abgleich");
+  const csv = resolve(
+    import.meta.dirname,
+    "../../crates/nameplate-core/tests/golden/import/standard/input.csv",
+  );
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "zaehlerliste.csv",
+    mimeType: "text/csv",
+    buffer: readFileSync(csv),
+  });
+  await expect(page.getByRole("region", { name: "Abgewiesene Zeilen" })).toBeVisible();
+  await page
+    .locator(".preview")
+    .evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 72));
+  await shoot(page, "import");
 });

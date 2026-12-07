@@ -23,7 +23,8 @@ höchstens 64 KiB groß.
 `{"reverified": {"on": "2024-05-10", "previous_last_day": "2023-12-31", "unused_over_a_year": false}}`.
 Statt `row` geht `"period": {"years": 6, "basis": "PTB-Zulassung …"}` (oder `months`).
 Optional: `early_end` `{on, ground}`, `application` `{applied, checked}`,
-`extension` `{tests_began, years, decided, lot}`.
+`extensions`, eine Liste von `{tests_began, years, decided, lot}` in der Reihenfolge der Bescheide:
+eine Folgeverlängerung verlängert das Ende, das die vorige hinterlassen hat.
 
 ```json
 { "op": "stichprobe", "device": "electricity-induction", "category": "4.1", "size": 4812,
@@ -46,10 +47,10 @@ Jede Antwort trägt `"contract": "nameplate.rule/1"`, ihr `op`, das Ergebnis unt
 ```json
 { "value": "2027-12-31",
   "summary": "Die Eichfrist endet am 31.12.2027.",
-  "steps": [ { "text": "…", "rule": "MessEV § 34 Abs. 2 S. 1", "quote": "…",
+  "steps": [ { "text": "…", "rule": "MessEV § 34 Abs. 2 Satz 1", "quote": "…",
                "source": "de-messev-34", "inputs": { "arithmetic_end": "2027-12-31" },
                "result": "31.12.2027", "date": "2027-12-31", "inference": false } ],
-  "rule_version": { "nameplate": "0.0.1", "metering": "0.32", "MessEG": "2024-10-23",
+  "rule_version": { "nameplate": "0.2.0", "metering": "0.33", "MessEG": "2024-10-23",
                   "MessEV": "2024-12-11", "GM-VA SPV": "2023-11-07" } }
 ```
 

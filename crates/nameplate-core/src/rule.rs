@@ -85,7 +85,8 @@ struct EichfristRequest {
     start: StartRequest,
     early_end: Option<EarlyEndRequest>,
     application: Option<ApplicationRequest>,
-    extension: Option<ExtensionRequest>,
+    #[serde(default)]
+    extensions: Vec<ExtensionRequest>,
 }
 
 #[derive(Deserialize)]
@@ -404,18 +405,19 @@ fn case(a: EichfristRequest) -> Result<Case, Refusal> {
             ))
         })
         .transpose()?;
-    let extension = a
-        .extension
+    let extensions = a
+        .extensions
+        .into_iter()
         .map(|v| {
             Ok::<_, Refusal>(Extension {
                 tests_began: v.tests_began,
                 years: v.years,
-                bescheid: date_opt(v.decided.as_deref(), "extension.decided")?,
+                bescheid: date_opt(v.decided.as_deref(), "extensions.decided")?,
                 lot: v.lot.map(|l| l.trim().to_owned()),
             })
         })
-        .transpose()?;
-    Ok(Case { frist, start, early_end, application, extension })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Case { frist, start, early_end, application, extensions })
 }
 
 fn lot(a: StichprobeRequest) -> Result<Lot, Refusal> {

@@ -51,6 +51,19 @@ nameplate eichfrist 6.3 M19 --early-end 2025-03-03 --ground 4    # MessEG § 37 
 `--json` gibt jede Antwort als JSON aus. Exit-Codes: `0` beantwortet, `1` abgelehnt (die
 Ablehnung nennt Code, Feld und Grund), `2` Aufruf falsch.
 
+Einen ERP-Export prüft `nameplate` ohne Register, und für einen neuen Export schlägt es ein
+Profil vor (siehe [Abgleich](@/docs/abgleich.md)):
+
+```sh
+nameplate import zaehlerliste.csv                        # Profil standard
+nameplate import bestand.csv --profile sap-isu --json
+nameplate profile zaehlerliste.csv > stadtwerke.toml     # Vorschlag auf stdout, Hinweise auf stderr
+nameplate import zaehlerliste.csv --profile stadtwerke.toml
+```
+
+`nameplate import` endet mit `0`, wenn jede Zeile lesbar ist, mit `1`, wenn Zeilen
+abgewiesen sind, und mit `2`, wenn Datei oder Profil nicht lesbar sind.
+
 ## nameplated: das Register
 
 `nameplated` braucht PostgreSQL 18; die Verbindung kommt aus der Umgebung, siehe
@@ -60,18 +73,35 @@ Ablehnung nennt Code, Feld und Grund), `2` Aufruf falsch.
 |---|---|
 | `nameplated schema` | legt das Schema in einer leeren Datenbank an (braucht `NAMEPLATE_OWNER_URL`) |
 | `nameplated seed [--scale N] [--seed S] [--on TAG]` | erzeugt Stadtwerke Musterstadt in einem leeren Register; ×1 sind 48.000 Geräte |
+| `nameplated seed --export DATEI` | schreibt Musterstadt als [Spaltenliste](@/docs/abgleich.md#die-spaltenliste), ohne Datenbank |
+| `nameplated import DATEI [--profile P]` | die [Vorschau](@/docs/abgleich.md#die-vorschau) eines ERP-Exports gegen das Register; schreibt nichts |
+| `nameplated import DATEI --commit --by KÜRZEL` | Vorschau und Übernahme in einem Schritt, als ein Änderungssatz |
 | `nameplated record` | erfasst Fakten von stdin: einen, oder eine Liste von höchstens 10.000, in einer Transaktion |
 | `nameplated device <kennung>` | ein Gerät, über jede seiner Kennungen |
 | `nameplated place <platz>` | was an einem Platz eingebaut ist |
-| `nameplated due` | die Fälligkeitsliste, älteste zuerst |
+| `nameplated find '<abfrage>'` | die Geräte zu einer [Abfrage](@/docs/abfragen.md), nach Fälligkeit |
+| `nameplated findings` | die [Befunde](@/docs/befunde.md), die dringendsten zuerst |
 | `nameplated horizon` | Fristen je Bauart und Jahr |
+| `nameplated plan new --title T --scope '<abfrage>' --start JJJJ-MM --capacity N` | die Vorschau eines [Plans](@/docs/plaene.md); mit `--compare N`, `--separate`, `--target TAG`, `--reason imsys --notice TAG`; mit `--save` als Entwurf gespeichert |
+| `nameplated plans` | alle Pläne |
+| `nameplated plan show <plan>` | ein Plan, über seine Id oder Nummer (`P-3`), mit Wellen und Fortschritt |
+| `nameplated plan commit <id> --by KÜRZEL` | einen Entwurf festschreiben |
+| `nameplated plan withdraw <plan> --by KÜRZEL --why GRUND` | einen festgeschriebenen Plan zurückziehen |
 | `nameplated rederive [--apply]` | jede Frist neu herleiten; ohne `--apply` nur berichten |
 | `nameplated serve [--bind ADR] [--desk DIR] [--today TAG]` | Schreibtisch, API, MCP und Ereignisse ausliefern |
 
 Alle lesenden Befehle nehmen `--on` für den Stichtag; `device` und `place` dazu
-`--known-at` für den Kenntnisstand. `due` filtert mit `--year`, `--until` und `--overdue` und
-blättert mit `--cursor` (der `next_cursor` der vorigen Seite) und `--limit`; `horizon` reicht mit
-`--to` bis zu einem Jahr.
+`--known-at` für den Kenntnisstand. `find` blättert mit `--cursor` (der `next_cursor` der vorigen
+Seite) und `--limit`; `horizon` reicht mit `--to` bis zu einem Jahr. Lehnt nameplate eine
+Abfrage ab, zeigt ein `^` auf die Stelle, und der Befehl endet mit Code 2.
+
+```console
+$ nameplated find 'befund:vorzeitig sparte:strom' --limit 2
+53 Geräte · Befund Eingebaut, Eichfrist vorzeitig beendet · Sparte Strom · Stichtag 02.11.2026
+04.01.2025  E-0009017    XMB Beispielzähler eHZ-B vorzeitig beendet DE9999901234500000000000000007729  [vorzeitig]
+15.01.2025  E-0045371    XMA Musterzähler E3      vorzeitig beendet DE9999901234500000000000000039008  [vorzeitig]
+… weiter mit --cursor 2025-01-15_015678de-8c10-7b26-a20c-e509714002f1.7e1b5fc0
+```
 
 ```console
 $ nameplated record < fakten.json

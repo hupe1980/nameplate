@@ -152,3 +152,7 @@ screenshots:
 # ⏱️ The budgets at Musterstadt ×20 (about a million devices), in their own database
 perf scale="20":
     scripts/perf.sh {{scale}}
+
+# ⏱️ The import's budget: Musterstadt exported, imported into an empty register, imported again
+perf-import scale="1":
+    scripts/perf-import.sh {{scale}}

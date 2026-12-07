@@ -9,10 +9,14 @@ import {
   retainSearchParams,
 } from "@tanstack/react-router";
 import { DeviceView } from "../views/Device.tsx";
-import { DueView } from "../views/Due.tsx";
+import { DevicesView } from "../views/Devices.tsx";
+import { FindingsView } from "../views/Findings.tsx";
 import { HorizonView } from "../views/Horizon.tsx";
+import { ImportView } from "../views/Import.tsx";
 import { NotFound } from "../views/NotFound.tsx";
 import { PlaceView } from "../views/Place.tsx";
+import { PlanView } from "../views/Plan.tsx";
+import { PlansView } from "../views/Plans.tsx";
 import { Shell } from "./Shell.tsx";
 
 /** The two dates: ISO day and RFC 3339 instant, as the API takes them. */
@@ -21,12 +25,9 @@ export interface Dates {
   known_at?: string | undefined;
 }
 
-/** The due list's filters. */
-export interface DueSearch extends Dates {
-  overdue?: boolean | undefined;
-  year?: number | undefined;
-  bauart?: string | undefined;
-  stock?: boolean | undefined;
+/** The device list's query, in the grammar nameplated reads. */
+export interface DevicesSearch extends Dates {
+  q?: string | undefined;
 }
 
 const text = (v: unknown, pattern: RegExp) =>
@@ -41,14 +42,10 @@ function dates(raw: Record<string, unknown>): Dates {
   return out;
 }
 
-function dueSearch(raw: Record<string, unknown>): DueSearch {
-  const out: DueSearch = dates(raw);
-  if (raw.overdue === true || raw.overdue === "true") out.overdue = true;
-  if (raw.stock === true || raw.stock === "true") out.stock = true;
-  const y = Number(raw.year);
-  if (Number.isInteger(y) && y >= 1900 && y <= 2200) out.year = y;
-  const b = text(raw.bauart, /^[0-9a-f-]{36}$/);
-  if (b) out.bauart = b;
+function devicesSearch(raw: Record<string, unknown>): DevicesSearch {
+  const out: DevicesSearch = dates(raw);
+  // The server reads and refuses; the address only bounds what it carries.
+  if (typeof raw.q === "string" && raw.q.trim() !== "") out.q = raw.q.slice(0, 1000);
   return out;
 }
 
@@ -60,11 +57,16 @@ const root = createRootRoute({
 });
 
 const horizon = createRoute({ getParentRoute: () => root, path: "/", component: HorizonView });
-const due = createRoute({
+const devices = createRoute({
   getParentRoute: () => root,
-  path: "/faellig",
-  validateSearch: dueSearch,
-  component: DueView,
+  path: "/geraete",
+  validateSearch: devicesSearch,
+  component: DevicesView,
+});
+const findings = createRoute({
+  getParentRoute: () => root,
+  path: "/befunde",
+  component: FindingsView,
 });
 const device = createRoute({
   getParentRoute: () => root,
@@ -77,8 +79,34 @@ const place = createRoute({
   component: PlaceView,
 });
 
+const plans = createRoute({
+  getParentRoute: () => root,
+  path: "/plaene",
+  component: PlansView,
+});
+const plan = createRoute({
+  getParentRoute: () => root,
+  path: "/plaene/$id",
+  component: PlanView,
+});
+
+const importRoute = createRoute({
+  getParentRoute: () => root,
+  path: "/abgleich",
+  component: ImportView,
+});
+
 export const router = createRouter({
-  routeTree: root.addChildren([horizon, due, device, place]),
+  routeTree: root.addChildren([
+    horizon,
+    findings,
+    devices,
+    device,
+    place,
+    plans,
+    plan,
+    importRoute,
+  ]),
   defaultPreload: "intent",
   scrollRestoration: true,
 });

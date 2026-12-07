@@ -14,52 +14,53 @@ const MESSEV_14_TEXT: &str = "de-messev-14";
 const MESSEG_37: &str = "de-messeg-37";
 const MESSEG_38: &str = "de-messeg-38";
 const GM_VA_SPV: &str = "de-gm-va-spv-2023-11-07-auszug";
+const MSBG_37: &str = "de-msbg-37";
 
-/// MessEV § 34 Abs. 1 S. 1 Nr. 2: a period set by an old PTB approval.
+/// MessEV § 34 Abs. 1 Satz 1 Nr. 2: a period set by an old PTB approval.
 pub const MESSEV_34_1_NR2: Citation = Citation {
-    reference: "MessEV § 34 Abs. 1 S. 1 Nr. 2",
+    reference: "MessEV § 34 Abs. 1 Satz 1 Nr. 2",
     wording: "in einer bis zum Ablauf des 31. Dezember 2014 erteilten Bauartzulassung der Physikalisch-Technischen Bundesanstalt.",
     source: MESSEV_34,
 };
-/// MessEV § 34 Abs. 1 S. 2: the day of Eichung starts the period.
+/// MessEV § 34 Abs. 1 Satz 2: the day of Eichung starts the period.
 pub const MESSEV_34_1_2: Citation = Citation {
-    reference: "MessEV § 34 Abs. 1 S. 2",
+    reference: "MessEV § 34 Abs. 1 Satz 2",
     wording: "Soweit nicht die Eichfrist nach § 37 Absatz 1 Satz 2 des Mess- und Eichgesetzes beginnt, ist für den Fristbeginn auf den Tag der Eichung abzustellen.",
     source: MESSEV_34,
 };
-/// MessEV § 34 Abs. 1 S. 3: a late re-verification chains from the old end.
+/// MessEV § 34 Abs. 1 Satz 3: a late re-verification chains from the old end.
 pub const MESSEV_34_1_3: Citation = Citation {
-    reference: "MessEV § 34 Abs. 1 S. 3",
+    reference: "MessEV § 34 Abs. 1 Satz 3",
     wording: "Wird ein Messgerät nach Ablauf der Eichfrist geeicht, beginnt die neue Eichfrist mit Ablauf der vorausgegangenen Eichfrist.",
     source: MESSEV_34,
 };
-/// MessEV § 34 Abs. 1 S. 4: proven disuse restarts on the day of Eichung.
+/// MessEV § 34 Abs. 1 Satz 4: proven disuse restarts on the day of Eichung.
 pub const MESSEV_34_1_4: Citation = Citation {
-    reference: "MessEV § 34 Abs. 1 S. 4",
+    reference: "MessEV § 34 Abs. 1 Satz 4",
     wording: "Wenn ein Messgerät nach Ablauf der Eichfrist nachweislich länger als ein Jahr nicht verwendet wurde, ist für den erneuten Fristbeginn auf den Tag der Eichung abzustellen.",
     source: MESSEV_34,
 };
-/// MessEV § 34 Abs. 2 S. 1: a period of a year or more ends at the year end.
+/// MessEV § 34 Abs. 2 Satz 1: a period of a year or more ends at the year end.
 pub const MESSEV_34_2_1: Citation = Citation {
-    reference: "MessEV § 34 Abs. 2 S. 1",
+    reference: "MessEV § 34 Abs. 2 Satz 1",
     wording: "Unabhängig von dem nach Absatz 1 sich ergebenden rechnerischen Ende der Eichfrist endet diese bei Eichfristen, die mindestens ein Jahr betragen, erst mit dem Ende des Jahres, in dem die Frist rechnerisch endet.",
     source: MESSEV_34,
 };
-/// MessEV § 34 Abs. 2 S. 2: placing on the market presumed in the marking year.
+/// MessEV § 34 Abs. 2 Satz 2: placing on the market presumed in the marking year.
 pub const MESSEV_34_2_2: Citation = Citation {
-    reference: "MessEV § 34 Abs. 2 S. 2",
+    reference: "MessEV § 34 Abs. 2 Satz 2",
     wording: "Es wird vermutet, dass das Messgerät in dem Jahr in Verkehr gebracht wurde, in dem es nach § 14 gekennzeichnet wurde.",
     source: MESSEV_34,
 };
-/// MessEV § 34 Abs. 3 S. 1: a period under twelve months ends at the month end.
+/// MessEV § 34 Abs. 3 Satz 1: a period under twelve months ends at the month end.
 pub const MESSEV_34_3_1: Citation = Citation {
-    reference: "MessEV § 34 Abs. 3 S. 1",
+    reference: "MessEV § 34 Abs. 3 Satz 1",
     wording: "Unabhängig von dem nach Absatz 1 sich ergebenden rechnerischen Ende der Eichfrist endet diese bei Eichfristen, die weniger als zwölf Monate betragen, mit dem Ablauf des Kalendermonats, in dem die Frist rechnerisch endet.",
     source: MESSEV_34,
 };
-/// MessEV § 34 Abs. 3 S. 2: under twelve months, placed at the end of the marking year.
+/// MessEV § 34 Abs. 3 Satz 2: under twelve months, placed at the end of the marking year.
 pub const MESSEV_34_3_2: Citation = Citation {
-    reference: "MessEV § 34 Abs. 3 S. 2",
+    reference: "MessEV § 34 Abs. 3 Satz 2",
     wording: "Es wird vermutet, dass das Messgerät zum Ende des Jahres in Verkehr gebracht wurde, in dem es nach § 14 gekennzeichnet wurde.",
     source: MESSEV_34,
 };
@@ -69,55 +70,73 @@ pub const MESSEV_14: Citation = Citation {
     wording: "den beiden letzten Ziffern der Jahreszahl des Jahres, in dem die Kennzeichnung angebracht wurde",
     source: MESSEV_14_TEXT,
 };
-/// MessEG § 37 Abs. 1 S. 2: a conformity-assessed device starts with its placing on the market.
+/// MessEG § 37 Abs. 1 Satz 1 Nr. 1: no use after the Eichfrist has run out.
+pub const MESSEG_37_1_1_NR1: Citation = Citation {
+    reference: "MessEG § 37 Abs. 1 Satz 1 Nr. 1",
+    wording: "Messgeräte dürfen nicht ungeeicht verwendet werden, nachdem die in der Rechtsverordnung nach § 41 Absatz 1 Nummer 6 bestimmte Eichfrist abgelaufen ist",
+    source: MESSEG_37,
+};
+/// MessEG § 37 Abs. 1 Satz 1 Nr. 2: no use after an early end.
+pub const MESSEG_37_1_1_NR2: Citation = Citation {
+    reference: "MessEG § 37 Abs. 1 Satz 1 Nr. 2",
+    wording: "Messgeräte dürfen nicht ungeeicht verwendet werden, wenn die Eichfrist nach Absatz 2 vorzeitig endet.",
+    source: MESSEG_37,
+};
+/// MessEV § 34 Abs. 1 Satz 1: two years unless Anlage 7 or an old approval says otherwise.
+pub const MESSEV_34_1_1: Citation = Citation {
+    reference: "MessEV § 34 Abs. 1 Satz 1",
+    wording: "Die Eichfrist eines Messgeräts beträgt zwei Jahre, soweit nicht etwas anderes bestimmt ist",
+    source: MESSEV_34,
+};
+/// MessEG § 37 Abs. 1 Satz 2: a conformity-assessed device starts with its placing on the market.
 pub const MESSEG_37_1_2: Citation = Citation {
-    reference: "MessEG § 37 Abs. 1 S. 2",
+    reference: "MessEG § 37 Abs. 1 Satz 2",
     wording: "Für Messgeräte, die nach den Vorschriften des Abschnitts 2 in Verkehr gebracht wurden, beginnt die Eichfrist mit dem Inverkehrbringen",
     source: MESSEG_37,
 };
-/// MessEG § 37 Abs. 2 S. 1 Nr. 1–5: the grounds for an early end, by number.
+/// MessEG § 37 Abs. 2 Satz 1 Nr. 1–5: the grounds for an early end, by number.
 pub const MESSEG_37_2: [Citation; 5] = [
     Citation {
-        reference: "MessEG § 37 Abs. 2 S. 1 Nr. 1",
+        reference: "MessEG § 37 Abs. 2 Satz 1 Nr. 1",
         wording: "das Messgerät die wesentlichen Anforderungen im Sinne des § 6 Absatz 2 nicht erfüllt",
         source: MESSEG_37,
     },
     Citation {
-        reference: "MessEG § 37 Abs. 2 S. 1 Nr. 2",
+        reference: "MessEG § 37 Abs. 2 Satz 1 Nr. 2",
         wording: "ein Eingriff vorgenommen wird, der Einfluss auf die messtechnischen Eigenschaften des Messgeräts haben kann oder dessen Verwendungsbereich erweitert oder beschränkt",
         source: MESSEG_37,
     },
     Citation {
-        reference: "MessEG § 37 Abs. 2 S. 1 Nr. 3",
+        reference: "MessEG § 37 Abs. 2 Satz 1 Nr. 3",
         wording: "die vorgeschriebene Bezeichnung des Messgeräts geändert oder eine unzulässige Bezeichnung, Aufschrift, Messgröße, Einteilung oder Hervorhebung einer Einteilung angebracht wird",
         source: MESSEG_37,
     },
     Citation {
-        reference: "MessEG § 37 Abs. 2 S. 1 Nr. 4",
+        reference: "MessEG § 37 Abs. 2 Satz 1 Nr. 4",
         wording: "die in einer Rechtsverordnung nach § 30 Nummer 4 oder § 41 Absatz 1 Nummer 6 vorgeschriebenen Kennzeichen unkenntlich, entwertet oder vom Messgerät entfernt sind",
         source: MESSEG_37,
     },
     Citation {
-        reference: "MessEG § 37 Abs. 2 S. 1 Nr. 5",
+        reference: "MessEG § 37 Abs. 2 Satz 1 Nr. 5",
         wording: "das Messgerät mit einer Einrichtung verbunden wird, deren Anfügung nicht zulässig ist",
         source: MESSEG_37,
     },
 ];
-/// MessEG § 38 S. 1: a timely application covers the device until the check.
+/// MessEG § 38 Satz 1: a timely application covers the device until the check.
 pub const MESSEG_38_1: Citation = Citation {
-    reference: "MessEG § 38 S. 1",
+    reference: "MessEG § 38 Satz 1",
     wording: "Hat der Verwender die Eichung mindestens zehn Wochen vor Ablauf der Eichfrist beantragt und das zur Eichung seinerseits Erforderliche getan oder angeboten, steht das Messgerät trotz des Ablaufs der Eichfrist bis zum Zeitpunkt der behördlichen Überprüfung einem geeichten Messgerät gleich.",
     source: MESSEG_38,
 };
-/// MessEV § 35 S. 3 Nr. 7: start early enough to replace the whole lot.
+/// MessEV § 35 Satz 3 Nr. 7: start early enough to replace the whole lot.
 pub const MESSEV_35_NR7: Citation = Citation {
-    reference: "MessEV § 35 S. 3 Nr. 7",
+    reference: "MessEV § 35 Satz 3 Nr. 7",
     wording: "das Stichprobenverfahren so rechtzeitig begonnen wurde, dass alle Messgeräte des Loses vor Beendigung der Eichfrist ersetzt werden könnten, sofern der Nachweis der Messrichtigkeit im Rahmen des Stichprobenverfahrens nicht gelingt.",
     source: MESSEV_35,
 };
-/// MessEV § 35 S. 5: the application window.
+/// MessEV § 35 Satz 5: the application window.
 pub const MESSEV_35_APPLICATION: Citation = Citation {
-    reference: "MessEV § 35 S. 5",
+    reference: "MessEV § 35 Satz 5",
     wording: "Ein Antrag auf Verlängerung kann frühestens zwei Jahre vor Ablauf der Eichfrist gestellt werden.",
     source: MESSEV_35,
 };
@@ -488,6 +507,7 @@ pub(crate) const ANLAGE_7: [(Messgeraet, Citation); 32] = [
 /// Every quote the rule can show.
 pub fn all() -> Vec<Citation> {
     let mut all = vec![
+        MESSEV_34_1_1,
         MESSEV_34_1_NR2,
         MESSEV_34_1_2,
         MESSEV_34_1_3,
@@ -497,6 +517,8 @@ pub fn all() -> Vec<Citation> {
         MESSEV_34_3_1,
         MESSEV_34_3_2,
         MESSEV_14,
+        MESSEG_37_1_1_NR1,
+        MESSEG_37_1_1_NR2,
         MESSEG_37_1_2,
         MESSEG_38_1,
         MESSEV_35_NR7,
@@ -521,3 +543,10 @@ pub fn all() -> Vec<Citation> {
     all.extend(ANLAGE_7.iter().map(|(_, z)| *z));
     all
 }
+
+/// MsbG § 37 Abs. 2: the household is told at least three months before an iMSys.
+pub const MSBG_37_2: Citation = Citation {
+    reference: "MsbG § 37 Abs. 2",
+    wording: "Spätestens drei Monate vor der Ausstattung der Messstelle mit einem intelligenten Messsystem nach § 29 Absatz 1 Nummer 1 und Absatz 2 oder mit einem intelligenten Messsystem und einer Steuerungseinrichtung nach § 29 Absatz 1 Nummer 2 hat der grundzuständige Messstellenbetreiber den betroffenen Anschlussnutzer, Anschlussnehmer, Anlagenbetreiber sowie Messstellenbetreiber zu informieren",
+    source: MSBG_37,
+};

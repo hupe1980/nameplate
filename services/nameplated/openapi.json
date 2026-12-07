@@ -7,7 +7,7 @@
       "name": "MIT OR Apache-2.0",
       "identifier": "MIT OR Apache-2.0"
     },
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "servers": [
     {
@@ -16,6 +16,92 @@
     }
   ],
   "paths": {
+    "/api/v1/devices": {
+      "get": {
+        "tags": [
+          "register"
+        ],
+        "summary": "The devices matching a query, by due day, a page at a time.",
+        "description": "One grammar for the desk's address, this API, `nameplated find` and MCP: terms are\nand, comma-separated values or, a leading `-` negates, a bare word is a device number\nor serial, `*` stands for any run of characters. Keys: `frist`, `status`, `ist`,\n`sparte`, `zeile`, `hersteller`, `bauart`, `platz`, `befund`. The total comes with the\nfirst page; page with `cursor` = the previous page's `next_cursor` and the same query.",
+        "operationId": "listDevices",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "The query (`sparte:gas frist:2027 ist:eingebaut`); empty: every device on the books.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "frist:2027 ist:eingebaut"
+          },
+          {
+            "name": "on",
+            "in": "query",
+            "description": "The Stichtag (`YYYY-MM-DD`; default: today in Berlin).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-11-02"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next_cursor` of the previous page of the same query; absent for the first.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "At most this many devices (1–500, default 50).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1
+            },
+            "example": 50
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the devices matching the query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The query, a date or the cursor is malformed (`query-invalid` with `position` and `hint`, `date-invalid`, `cursor-invalid`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer in time (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/devices/{key}": {
       "get": {
         "tags": [
@@ -78,124 +164,6 @@
           },
           "404": {
             "description": "No device has this key (`device-unknown`), or none was recorded yet at the Kenntnisstand (`device-unknown-then`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The database did not answer (`store-unavailable`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/due": {
-      "get": {
-        "tags": [
-          "register"
-        ],
-        "summary": "The devices that fall due, by due day, a page at a time.",
-        "description": "The twelve months from the Stichtag, a year, or what is overdue; installed devices\nunless `stock`. Page with `cursor` = the previous page's `next_cursor`.",
-        "operationId": "listDue",
-        "parameters": [
-          {
-            "name": "on",
-            "in": "query",
-            "description": "The Stichtag (`YYYY-MM-DD`; default: today in Berlin).",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "example": "2026-11-02"
-          },
-          {
-            "name": "year",
-            "in": "query",
-            "description": "Due in this year (from the Stichtag on). Without `year` and `overdue`: the twelve\nmonths from the Stichtag.",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            },
-            "example": 2027
-          },
-          {
-            "name": "overdue",
-            "in": "query",
-            "description": "Only what is overdue on the Stichtag (`year` is then ignored).",
-            "required": false,
-            "schema": {
-              "type": "boolean"
-            },
-            "example": false
-          },
-          {
-            "name": "bauart",
-            "in": "query",
-            "description": "Only devices of this Bauart.",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "example": "00000000-0000-7000-8000-00000000000b"
-          },
-          {
-            "name": "stock",
-            "in": "query",
-            "description": "Also devices in stock, not only installed ones.",
-            "required": false,
-            "schema": {
-              "type": "boolean"
-            },
-            "example": false
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "description": "The `next_cursor` of the previous page; absent for the first.",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "At most this many lines (1–200, default 50).",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "maximum": 200,
-              "minimum": 1
-            },
-            "example": 50
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A page of the due list",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DuePage"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A date or the cursor is malformed (`date-invalid`, `cursor-invalid`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -425,6 +393,60 @@
         }
       }
     },
+    "/api/v1/findings": {
+      "get": {
+        "tags": [
+          "register"
+        ],
+        "summary": "The Befunde on a Stichtag.",
+        "description": "Derived from the register when asked, never stored: a Befund disappears with its cause,\nand no one can close or edit one. Every check is listed, gravest first, with its rule,\nfirst action, counts, the day the oldest began and up to three of the oldest subjects;\n`query` lists its devices with `GET /api/v1/devices`.",
+        "operationId": "listFindings",
+        "parameters": [
+          {
+            "name": "on",
+            "in": "query",
+            "description": "The Stichtag (`YYYY-MM-DD`; default: today in Berlin).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-11-02"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every check with its Befunde",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Findings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The Stichtag is malformed (`date-invalid`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer in time (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/horizon": {
       "get": {
         "tags": [
@@ -468,6 +490,225 @@
           },
           "400": {
             "description": "A date is malformed (`date-invalid`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/imports": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Commit an import: everything the preview showed, as one change set, or nothing.",
+        "description": "Every fact carries the source `import:<id>`; the import is recorded with the file's\nand the profile's digest and who committed it. Refused rows are left out, never\nhalf-recorded. The same file committed again records nothing.",
+        "operationId": "commitImport",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "query",
+            "description": "A profile's name from `GET /api/v1/profiles` (default `standard`).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "sap-isu"
+          },
+          {
+            "name": "basis",
+            "in": "query",
+            "description": "The preview's `basis`: when a fact was recorded since, the commit is refused.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-12-07T08:00:00.000000Z"
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "description": "Who commits: a handle of 1–64 characters, recorded with the import.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "mk"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Committed; `import` names it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The `Host` does not name this machine (`host-refused`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A fact was recorded since the preview's `basis` (`register-changed`); nothing was recorded",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "More than 64 MiB (`request-too-large`, `file-too-large`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `text/csv` (`media-type-unsupported`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The profile is unknown, the handle invalid or the file unreadable; nothing was recorded",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`); nothing was recorded",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/imports/preview": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Preview an import: what a commit of this file would change. Writes nothing.",
+        "description": "The body is the ERP's export as it is (`text/csv`, UTF-8 or the profile's encoding, at\nmost 64 MiB and 1,000,000 rows). The answer counts the rows by class (new, changed,\nmoved, removed, unchanged, refused), lists the new Bauarten, the refusals grouped by\ncode and value, the changes field by field, and compares the ERP's Eichfrist with\nnameplate's. Send `basis` back with the commit.\n\nLoopback only, as recording facts: `text/csv` keeps a page on another origin from\nposting without a preflight.",
+        "operationId": "previewImport",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "query",
+            "description": "A profile's name from `GET /api/v1/profiles` (default `standard`).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "sap-isu"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              },
+              "example": "flag;designation;serial;number;place;installed\nEMH;eHZ;12345678;Z-1;DE00056266802AO6G56M11SN51G21M24S;2026-03-01\n"
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What a commit would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The `Host` does not name this machine (`host-refused`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "More than 64 MiB (`request-too-large`, `file-too-large`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `text/csv` (`media-type-unsupported`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The profile is unknown or the file unreadable (`profile-unknown`, `encoding-invalid`, `header-missing`, `column-missing`, …)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -563,6 +804,599 @@
         }
       }
     },
+    "/api/v1/plans": {
+      "get": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Every plan: drafts, committed and withdrawn, with each committed plan's progress.",
+        "operationId": "listPlans",
+        "responses": {
+          "200": {
+            "description": "Every plan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanList"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Save a draft. Loopback only.",
+        "operationId": "createPlan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The draft, with its schedule today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A setting is refused; `field` names it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The `Host` does not name this machine (`host-refused`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `application/json` (`media-type-unsupported`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plans/preview": {
+      "post": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "What a plan with these settings would schedule today. Writes nothing.",
+        "description": "The scope is a query in the device list's grammar; the plan visits the devices it names\nthat are installed today. The answer is the schedule: months against the capacity, late\ndevices with their risk days, and the scenarios side by side.",
+        "operationId": "previewPlan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The schedule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A setting is refused (`plan-title`, `plan-reason`, `plan-month`, `plan-capacity`, `plan-notice-missing`, `date-invalid`, `query-invalid` with `position` and `hint`, `body-malformed`); `field` names it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `application/json` (`media-type-unsupported`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The scope names more than 250,000 installed devices (`plan-too-large`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer in time (`store-unavailable`, `query-too-slow`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plans/{id}": {
+      "get": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "One plan, by id or number (`P-3`): a draft with its schedule today, a committed or\nwithdrawn plan with its progress from the facts recorded since the commit.",
+        "operationId": "getPlan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The plan's id or number",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "P-3"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The plan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanAnswer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such plan (`plan-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer in time (`store-unavailable`, `query-too-slow`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Change a draft. Loopback only; a committed plan is not changed.",
+        "operationId": "changePlan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The plan's id or number",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The draft, with its schedule today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A setting is refused; `field` names it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The `Host` does not name this machine (`host-refused`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such plan (`plan-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The plan is committed (`plan-committed`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Delete a draft. Loopback only; a committed plan is withdrawn, never deleted.",
+        "operationId": "deletePlan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The plan's id or number",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "403": {
+            "description": "The `Host` does not name this machine (`host-refused`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such plan (`plan-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The plan is committed (`plan-committed`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plans/{id}/commit": {
+      "post": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Commit a draft: its schedule today frozen into visits by month, with a number, the\nsign and the time. Loopback only. From then on the plan is never changed, only withdrawn.",
+        "operationId": "commitPlan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The plan's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommitBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The committed plan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The sign is refused (`sign-invalid`) or a setting no longer reads",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The `Host` does not name this machine (`host-refused`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such plan (`plan-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The plan is committed already (`plan-committed`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Nothing to visit (`plan-empty`), the start has passed (`plan-start-past`), or too many devices (`plan-too-large`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer in time (`store-unavailable`, `query-too-slow`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plans/{id}/withdraw": {
+      "post": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Withdraw a committed plan, with sign and reason. Loopback only. Its visits stay as\nthey were; its devices are no longer `geplant`.",
+        "operationId": "withdrawPlan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The plan's id or number",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The withdrawn plan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The sign or reason is refused (`sign-invalid`, `plan-why`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The `Host` does not name this machine (`host-refused`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such plan (`plan-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The plan is not committed (`plan-not-committed`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profiles": {
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "List the import profiles.",
+        "operationId": "listProfiles",
+        "responses": {
+          "200": {
+            "description": "The profiles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/search": {
       "get": {
         "tags": [
@@ -638,6 +1472,51 @@
           }
         }
       },
+      "BauartLine": {
+        "type": "object",
+        "description": "A Bauart the file names that is new or differs.",
+        "required": [
+          "flag",
+          "designation",
+          "class"
+        ],
+        "properties": {
+          "flag": {
+            "type": "string",
+            "description": "The manufacturer."
+          },
+          "designation": {
+            "type": "string",
+            "description": "The type designation."
+          },
+          "approval": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The approval."
+          },
+          "class": {
+            "type": "string",
+            "description": "`new`: recorded with the import; `differs`: the register's row stays, the file's is shown.",
+            "example": "new"
+          },
+          "row": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Anlage 7 row the file gives."
+          },
+          "register_row": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The row the register has."
+          }
+        }
+      },
       "BauartRef": {
         "type": "object",
         "description": "A Bauart, briefly.",
@@ -659,6 +1538,75 @@
           "designation": {
             "type": "string",
             "description": "The type designation."
+          }
+        }
+      },
+      "BurndownPoint": {
+        "type": "object",
+        "description": "Open visits at a month's end: as planned, and as the facts say.",
+        "required": [
+          "month",
+          "planned"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "description": "The month (`YYYY-MM`)."
+          },
+          "planned": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Open by plan: the visits of later months.",
+            "minimum": 0
+          },
+          "open": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Open by the facts recorded by the month's end; absent for months not begun.",
+            "minimum": 0
+          }
+        }
+      },
+      "ChangeLine": {
+        "type": "object",
+        "description": "One device that changes.",
+        "required": [
+          "line",
+          "class",
+          "device",
+          "number",
+          "fields"
+        ],
+        "properties": {
+          "line": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The file's line.",
+            "minimum": 0
+          },
+          "class": {
+            "type": "string",
+            "description": "`changed`, `moved` or `removed`.",
+            "example": "moved"
+          },
+          "device": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The device."
+          },
+          "number": {
+            "type": "string",
+            "description": "Its device number per the file."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldChange"
+            },
+            "description": "The fields, before and after."
           }
         }
       },
@@ -723,6 +1671,51 @@
           }
         }
       },
+      "CommitBody": {
+        "type": "object",
+        "description": "Who commits.",
+        "required": [
+          "by"
+        ],
+        "properties": {
+          "by": {
+            "type": "string",
+            "description": "The planner's sign: 1–16 characters.",
+            "example": "mk"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Committed": {
+        "type": "object",
+        "description": "A committed import.",
+        "required": [
+          "id",
+          "at",
+          "by",
+          "facts"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Its id; every fact it recorded has the source `import:<id>`."
+          },
+          "at": {
+            "type": "string",
+            "description": "When."
+          },
+          "by": {
+            "type": "string",
+            "description": "By whom."
+          },
+          "facts": {
+            "type": "integer",
+            "description": "Facts recorded.",
+            "minimum": 0
+          }
+        }
+      },
       "CorrectionEntry": {
         "type": "object",
         "description": "A correction.",
@@ -754,6 +1747,69 @@
           }
         }
       },
+      "Counts": {
+        "type": "object",
+        "description": "Rows by class.",
+        "required": [
+          "rows",
+          "new",
+          "changed",
+          "moved",
+          "removed",
+          "unchanged",
+          "refused",
+          "absent",
+          "facts"
+        ],
+        "properties": {
+          "rows": {
+            "type": "integer",
+            "description": "Data rows.",
+            "minimum": 0
+          },
+          "new": {
+            "type": "integer",
+            "description": "Devices the register does not know.",
+            "minimum": 0
+          },
+          "changed": {
+            "type": "integer",
+            "description": "Devices whose receipt fields or installation day differ.",
+            "minimum": 0
+          },
+          "moved": {
+            "type": "integer",
+            "description": "Devices at another place, or installed from stock.",
+            "minimum": 0
+          },
+          "removed": {
+            "type": "integer",
+            "description": "Devices removed.",
+            "minimum": 0
+          },
+          "unchanged": {
+            "type": "integer",
+            "description": "Devices as the register knows them.",
+            "minimum": 0
+          },
+          "refused": {
+            "type": "integer",
+            "description": "Rows refused.",
+            "minimum": 0
+          },
+          "absent": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Devices on the books the file does not name: left as they are.",
+            "minimum": 0
+          },
+          "facts": {
+            "type": "integer",
+            "description": "Facts a commit records.",
+            "minimum": 0
+          }
+        }
+      },
       "DeviceAnswer": {
         "type": "object",
         "description": "One device on a Stichtag as known at a Kenntnisstand.",
@@ -766,6 +1822,8 @@
           "bauart",
           "received",
           "frist",
+          "findings",
+          "plans",
           "history"
         ],
         "properties": {
@@ -858,12 +1916,165 @@
             ],
             "description": "Whether the stored Frist equals this derivation (only for now)."
           },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeviceFinding"
+            },
+            "description": "Its Befunde on the Stichtag, gravest first."
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DevicePlanVisit"
+            },
+            "description": "Its visits in committed plans, by plan number (only for now)."
+          },
           "history": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/HistoryEntry"
             },
             "description": "What happened, in record order, corrections beside what they correct."
+          }
+        }
+      },
+      "DeviceFinding": {
+        "type": "object",
+        "description": "One Befund of a device.",
+        "required": [
+          "code",
+          "word",
+          "severity",
+          "title",
+          "rule",
+          "action"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The check's code.",
+            "example": "expired-installed"
+          },
+          "word": {
+            "type": "string",
+            "description": "The word after `befund:`."
+          },
+          "severity": {
+            "type": "string",
+            "description": "`illegal`, `data` or `deadline`."
+          },
+          "title": {
+            "type": "string",
+            "description": "What it finds, in German."
+          },
+          "rule": {
+            "$ref": "#/components/schemas/RuleRef",
+            "description": "The rule that makes it a Befund."
+          },
+          "action": {
+            "type": "string",
+            "description": "The first thing to do, in German."
+          },
+          "since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first day it held."
+          }
+        }
+      },
+      "DeviceList": {
+        "type": "object",
+        "description": "A page of devices matching a query.",
+        "required": [
+          "as_of",
+          "query",
+          "terms",
+          "items"
+        ],
+        "properties": {
+          "as_of": {
+            "$ref": "#/components/schemas/AsOf",
+            "description": "As of."
+          },
+          "query": {
+            "type": "string",
+            "description": "The query, canonical: put it in a link.",
+            "example": "frist:2027 ist:eingebaut"
+          },
+          "terms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TermInfo"
+            },
+            "description": "Its terms, in order."
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How many devices match; on the first page only.",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListItem"
+            },
+            "description": "The devices, by due day (none last), then id."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `cursor` with the same query for the next page; absent on the last."
+          }
+        }
+      },
+      "DevicePlanVisit": {
+        "type": "object",
+        "description": "A device's visit in a committed plan, with the plan.",
+        "required": [
+          "id",
+          "plan",
+          "title",
+          "visit",
+          "done"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The plan."
+          },
+          "plan": {
+            "type": "string",
+            "description": "Its number.",
+            "example": "P-3"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its title."
+          },
+          "visit": {
+            "type": "string",
+            "description": "The visit: `building:<key>` or the place."
+          },
+          "month": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The visit's month (`YYYY-MM`); absent when it fit no month."
+          },
+          "done": {
+            "type": "boolean",
+            "description": "A removal, Eichung, retirement or disposal was recorded since the commit."
           }
         }
       },
@@ -878,91 +2089,29 @@
           "no-frist"
         ]
       },
-      "DueItem": {
+      "DraftProblem": {
         "type": "object",
-        "description": "One device on the due list.",
+        "description": "Why a draft has no schedule today.",
         "required": [
-          "device",
-          "number",
-          "bauart",
-          "due",
-          "status"
+          "code",
+          "detail"
         ],
         "properties": {
-          "device": {
+          "code": {
             "type": "string",
-            "format": "uuid",
-            "description": "The device."
+            "description": "The refusal's code.",
+            "example": "plan-too-large"
           },
-          "number": {
+          "detail": {
             "type": "string",
-            "description": "Its device number."
+            "description": "What is wrong, in German."
           },
-          "bauart": {
-            "type": "string",
-            "description": "Its Bauart."
-          },
-          "due": {
-            "type": "string",
-            "description": "The day it is due."
-          },
-          "status": {
-            "$ref": "#/components/schemas/DeviceStatus",
-            "description": "Its state on the Stichtag."
-          },
-          "place": {
+          "field": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Where it is installed on the Stichtag."
-          },
-          "role": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "In which role."
-          }
-        }
-      },
-      "DuePage": {
-        "type": "object",
-        "description": "A page of the due list.",
-        "required": [
-          "as_of",
-          "until",
-          "items"
-        ],
-        "properties": {
-          "as_of": {
-            "$ref": "#/components/schemas/AsOf",
-            "description": "As of."
-          },
-          "from": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Due from this day."
-          },
-          "until": {
-            "type": "string",
-            "description": "Due through this day."
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DueItem"
-            },
-            "description": "The lines, by due day."
-          },
-          "next_cursor": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Pass as `cursor` for the next page; absent on the last."
+            "description": "The setting it is about."
           }
         }
       },
@@ -1060,6 +2209,284 @@
           }
         }
       },
+      "FieldChange": {
+        "type": "object",
+        "description": "A field before and after.",
+        "required": [
+          "field",
+          "label"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "The field.",
+            "example": "number"
+          },
+          "label": {
+            "type": "string",
+            "description": "Its German label.",
+            "example": "Gerätenummer"
+          },
+          "before": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the register knows."
+          },
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the file says."
+          }
+        }
+      },
+      "FiguresAnswer": {
+        "type": "object",
+        "description": "The figures of a schedule or a scenario.",
+        "required": [
+          "label",
+          "bundle",
+          "capacity",
+          "members",
+          "visits",
+          "months_used",
+          "late",
+          "unfit"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "What it is, in German."
+          },
+          "bundle": {
+            "type": "boolean",
+            "description": "One visit per building."
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Visits per month.",
+            "minimum": 0
+          },
+          "members": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Devices.",
+            "minimum": 0
+          },
+          "visits": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Visits.",
+            "minimum": 0
+          },
+          "months_used": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Months with a visit.",
+            "minimum": 0
+          },
+          "late": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Devices whose visit's month ends after their deadline.",
+            "minimum": 0
+          },
+          "unfit": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Visits that fit no month of 120.",
+            "minimum": 0
+          },
+          "largest_risk_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The most days a device's visit falls after its deadline."
+          }
+        }
+      },
+      "FileRef": {
+        "type": "object",
+        "description": "The file by digest.",
+        "required": [
+          "digest",
+          "rows"
+        ],
+        "properties": {
+          "digest": {
+            "type": "string",
+            "description": "SHA-256 of its bytes."
+          },
+          "rows": {
+            "type": "integer",
+            "description": "Data rows.",
+            "minimum": 0
+          }
+        }
+      },
+      "FindingCheck": {
+        "type": "object",
+        "description": "One check with its Befunde on the Stichtag.",
+        "required": [
+          "code",
+          "word",
+          "rank",
+          "severity",
+          "title",
+          "rule",
+          "action",
+          "query",
+          "subject",
+          "subjects",
+          "devices",
+          "oldest"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The stable code.",
+            "example": "expired-installed"
+          },
+          "word": {
+            "type": "string",
+            "description": "The word after `befund:` in a query.",
+            "example": "überfällig"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 for the gravest.",
+            "minimum": 0
+          },
+          "severity": {
+            "type": "string",
+            "description": "`illegal` (a use against MessEG § 37), `data` (a fact is missing) or `deadline`.",
+            "example": "illegal"
+          },
+          "title": {
+            "type": "string",
+            "description": "What it finds, in German."
+          },
+          "rule": {
+            "$ref": "#/components/schemas/RuleRef",
+            "description": "The rule that makes it a Befund."
+          },
+          "action": {
+            "type": "string",
+            "description": "The first thing to do, in German."
+          },
+          "query": {
+            "type": "string",
+            "description": "The query that lists its devices.",
+            "example": "befund:überfällig"
+          },
+          "subject": {
+            "type": "string",
+            "description": "`device` or `bauart`."
+          },
+          "subjects": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many subjects.",
+            "minimum": 0
+          },
+          "devices": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many devices.",
+            "minimum": 0
+          },
+          "since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first day it held for any of them."
+          },
+          "oldest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FindingSubject"
+            },
+            "description": "The oldest subjects, at most three."
+          }
+        }
+      },
+      "FindingSubject": {
+        "type": "object",
+        "description": "One subject of a check: a device, or for `no-basis` a Bauart.",
+        "required": [
+          "label",
+          "detail"
+        ],
+        "properties": {
+          "device": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The device, for a check about devices."
+          },
+          "bauart": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The Bauart, for `no-basis`."
+          },
+          "label": {
+            "type": "string",
+            "description": "What it is, in German: the device number and Bauart, or the Bauart."
+          },
+          "since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first day the check held for it."
+          },
+          "detail": {
+            "type": "string",
+            "description": "What the check saw, in German: the due day, the ERP's claim, the devices."
+          }
+        }
+      },
+      "Findings": {
+        "type": "object",
+        "description": "The Befunde on a Stichtag: every check, gravest first, also those that find nothing.",
+        "required": [
+          "as_of",
+          "total",
+          "checks"
+        ],
+        "properties": {
+          "as_of": {
+            "$ref": "#/components/schemas/AsOf",
+            "description": "As of."
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Subjects over all checks.",
+            "minimum": 0
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FindingCheck"
+            },
+            "description": "Every check, by rank."
+          }
+        }
+      },
       "FristAnswer": {
         "type": "object",
         "description": "The Eichfrist, and the steps that give it.",
@@ -1139,6 +2566,74 @@
           "digest": {
             "type": "string",
             "description": "SHA-256 of the inputs and the rule version."
+          }
+        }
+      },
+      "FristLine": {
+        "type": "object",
+        "description": "One differing Frist.",
+        "required": [
+          "line",
+          "number",
+          "erp"
+        ],
+        "properties": {
+          "line": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The file's line.",
+            "minimum": 0
+          },
+          "number": {
+            "type": "string",
+            "description": "The device number."
+          },
+          "erp": {
+            "type": "string",
+            "description": "The ERP's Frist: a day or a year.",
+            "example": "2028"
+          },
+          "nameplate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "nameplate's due day after the import."
+          },
+          "rule": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "nameplate's Herleitung in one sentence."
+          }
+        }
+      },
+      "Fristen": {
+        "type": "object",
+        "description": "The ERP's Eichfrist against nameplate's (shadow mode): compared, never stored.",
+        "required": [
+          "compared",
+          "differing",
+          "rows"
+        ],
+        "properties": {
+          "compared": {
+            "type": "integer",
+            "description": "Rows with an ERP Frist.",
+            "minimum": 0
+          },
+          "differing": {
+            "type": "integer",
+            "description": "Rows where they differ.",
+            "minimum": 0
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FristLine"
+            },
+            "description": "The differing rows (at most 500)."
           }
         }
       },
@@ -1296,7 +2791,9 @@
           "devices",
           "overdue",
           "without",
-          "due"
+          "due",
+          "planned",
+          "overdue_planned"
         ],
         "properties": {
           "devices": {
@@ -1325,6 +2822,21 @@
               "minimum": 0
             },
             "description": "Devices due per year, aligned with `years`."
+          },
+          "planned": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Of those, the devices with an open visit in a committed plan, aligned with `years`."
+          },
+          "overdue_planned": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of the overdue, the devices with an open visit in a committed plan.",
+            "minimum": 0
           },
           "peak": {
             "oneOf": [
@@ -1367,6 +2879,165 @@
           }
         }
       },
+      "LateDevice": {
+        "type": "object",
+        "description": "A device whose visit falls after its deadline.",
+        "required": [
+          "device",
+          "number",
+          "deadline"
+        ],
+        "properties": {
+          "device": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The device."
+          },
+          "number": {
+            "type": "string",
+            "description": "Its number."
+          },
+          "deadline": {
+            "type": "string",
+            "description": "Its deadline: its due day, or the target day when earlier."
+          },
+          "month": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its visit's month; absent when the visit fit no month."
+          },
+          "risk_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Days from the deadline to the month's end."
+          }
+        }
+      },
+      "ListItem": {
+        "type": "object",
+        "description": "One device of a list.",
+        "required": [
+          "device",
+          "number",
+          "flag",
+          "bauart",
+          "status",
+          "findings"
+        ],
+        "properties": {
+          "device": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The device."
+          },
+          "number": {
+            "type": "string",
+            "description": "Its device number."
+          },
+          "flag": {
+            "type": "string",
+            "description": "The manufacturer."
+          },
+          "bauart": {
+            "type": "string",
+            "description": "Its Bauart."
+          },
+          "row": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Anlage 7 row."
+          },
+          "due": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The day it is due."
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeviceStatus",
+            "description": "Its state on the Stichtag."
+          },
+          "place": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where it is installed on the Stichtag."
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "In which role."
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The codes of its Befunde, gravest first."
+          },
+          "planned": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PlannedVisit",
+                "description": "Its next visit in a committed plan, else its earliest done one."
+              }
+            ]
+          }
+        }
+      },
+      "MonthLoad": {
+        "type": "object",
+        "description": "A month of a schedule.",
+        "required": [
+          "month",
+          "label",
+          "visits",
+          "devices",
+          "late"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "description": "The month (`YYYY-MM`)."
+          },
+          "label": {
+            "type": "string",
+            "description": "In German: „März 2027\"."
+          },
+          "visits": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Visits.",
+            "minimum": 0
+          },
+          "devices": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Devices.",
+            "minimum": 0
+          },
+          "late": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Devices late in it.",
+            "minimum": 0
+          }
+        }
+      },
       "Peak": {
         "type": "object",
         "description": "A year and its count.",
@@ -1395,6 +3066,7 @@
           "as_of",
           "place",
           "kind",
+          "neighbours",
           "now",
           "history"
         ],
@@ -1411,6 +3083,20 @@
             "type": "string",
             "description": "`melo` or `site`."
           },
+          "building": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The house the place is in (its Anschlussobjekt), as last stated; a plan bundles by it."
+          },
+          "neighbours": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The other places in that house, by key (at most 100)."
+          },
           "now": {
             "type": "array",
             "items": {
@@ -1424,6 +3110,413 @@
               "$ref": "#/components/schemas/Slot"
             },
             "description": "Everything that was installed here, newest first."
+          }
+        }
+      },
+      "PlanAnswer": {
+        "type": "object",
+        "description": "A plan: its settings, where it stands, and its schedule (a draft) or its progress.",
+        "required": [
+          "as_of",
+          "id",
+          "state",
+          "settings",
+          "changed_at"
+        ],
+        "properties": {
+          "as_of": {
+            "$ref": "#/components/schemas/AsOf",
+            "description": "As of."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Its id."
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`P-<n>` from the commit on."
+          },
+          "state": {
+            "type": "string",
+            "description": "`draft`, `committed` or `withdrawn`."
+          },
+          "settings": {
+            "$ref": "#/components/schemas/PlanSettingsAnswer",
+            "description": "What the planner stated."
+          },
+          "changed_at": {
+            "type": "string",
+            "description": "When the settings last changed."
+          },
+          "committed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it was committed."
+          },
+          "committed_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who committed it."
+          },
+          "withdrawn_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it was withdrawn."
+          },
+          "withdrawn_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who withdrew it."
+          },
+          "withdrawn_why": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why."
+          },
+          "schedule": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ScheduleAnswer",
+                "description": "A draft's schedule today; absent when its scope no longer reads (see `problem`)."
+              }
+            ]
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DraftProblem",
+                "description": "Why a draft has no schedule today: its scope is refused or matches too much."
+              }
+            ]
+          },
+          "progress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Progress",
+                "description": "A committed or withdrawn plan's progress."
+              }
+            ]
+          }
+        }
+      },
+      "PlanInput": {
+        "type": "object",
+        "description": "A plan's settings as sent: what the planner states.",
+        "required": [
+          "title",
+          "reason",
+          "scope",
+          "start",
+          "capacity"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "What the plan is called: 1–120 characters.",
+            "example": "Turnuswechsel Gas 2027"
+          },
+          "reason": {
+            "type": "string",
+            "description": "`turnuswechsel`, `imsys`, `fernauslesung` or `wartung`.",
+            "example": "turnuswechsel"
+          },
+          "scope": {
+            "type": "string",
+            "description": "Which devices: a query in the device list's grammar; the plan visits those installed.",
+            "example": "sparte:gas frist:2027"
+          },
+          "start": {
+            "type": "string",
+            "description": "The first month a visit may fall in (`YYYY-MM`).",
+            "example": "2027-01"
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Visits per month, 1–100,000.",
+            "example": 400,
+            "minimum": 0
+          },
+          "compare": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "A second capacity to compare, 1–100,000.",
+            "minimum": 0
+          },
+          "bundle": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "One visit per building (default true)."
+          },
+          "target": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Every device's deadline is at most this day (`YYYY-MM-DD`)."
+          },
+          "notice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For `imsys`: the day the notices go out (`YYYY-MM-DD`); MsbG § 37 Abs. 2."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlanItem": {
+        "type": "object",
+        "description": "One plan of the list.",
+        "required": [
+          "id",
+          "title",
+          "reason",
+          "state",
+          "start",
+          "changed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Its id."
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`P-<n>` from the commit on."
+          },
+          "title": {
+            "type": "string",
+            "description": "The title."
+          },
+          "reason": {
+            "type": "string",
+            "description": "The reason in German."
+          },
+          "state": {
+            "type": "string",
+            "description": "`draft`, `committed` or `withdrawn`."
+          },
+          "start": {
+            "type": "string",
+            "description": "The first month (`YYYY-MM`)."
+          },
+          "members": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Devices, when committed.",
+            "minimum": 0
+          },
+          "visits": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Visits, when committed.",
+            "minimum": 0
+          },
+          "done": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Visits done, when committed.",
+            "minimum": 0
+          },
+          "changed_at": {
+            "type": "string",
+            "description": "When the settings last changed."
+          },
+          "committed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it was committed."
+          },
+          "committed_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who committed it."
+          }
+        }
+      },
+      "PlanList": {
+        "type": "object",
+        "description": "Every plan.",
+        "required": [
+          "as_of",
+          "items"
+        ],
+        "properties": {
+          "as_of": {
+            "$ref": "#/components/schemas/AsOf",
+            "description": "As of."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanItem"
+            },
+            "description": "Drafts first, then committed by number descending, then withdrawn."
+          }
+        }
+      },
+      "PlanSettingsAnswer": {
+        "type": "object",
+        "description": "A plan's settings as stored, canonical.",
+        "required": [
+          "title",
+          "reason",
+          "reason_label",
+          "scope",
+          "start",
+          "capacity",
+          "bundle"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "The title."
+          },
+          "reason": {
+            "type": "string",
+            "description": "The reason's code."
+          },
+          "reason_label": {
+            "type": "string",
+            "description": "The reason in German."
+          },
+          "scope": {
+            "type": "string",
+            "description": "The scope, canonical."
+          },
+          "start": {
+            "type": "string",
+            "description": "The first month (`YYYY-MM`)."
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Visits per month.",
+            "minimum": 0
+          },
+          "compare": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "A second capacity to compare.",
+            "minimum": 0
+          },
+          "bundle": {
+            "type": "boolean",
+            "description": "One visit per building."
+          },
+          "target": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The target day."
+          },
+          "notice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The notice day (iMSys)."
+          }
+        }
+      },
+      "PlannedVisit": {
+        "type": "object",
+        "description": "A device's visit in a committed plan.",
+        "required": [
+          "plan",
+          "done"
+        ],
+        "properties": {
+          "plan": {
+            "type": "string",
+            "description": "The plan's number.",
+            "example": "P-3"
+          },
+          "month": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The visit's month (`YYYY-MM`); absent when it fit no month.",
+            "example": "2027-03"
+          },
+          "done": {
+            "type": "boolean",
+            "description": "A removal, Eichung, retirement or disposal was recorded since the commit."
+          }
+        }
+      },
+      "Previously": {
+        "type": "object",
+        "description": "A commit of the same file before.",
+        "required": [
+          "import",
+          "at",
+          "by"
+        ],
+        "properties": {
+          "import": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The import."
+          },
+          "at": {
+            "type": "string",
+            "description": "When."
+          },
+          "by": {
+            "type": "string",
+            "description": "By whom (a handle)."
           }
         }
       },
@@ -1452,6 +3545,224 @@
             "type": "string",
             "description": "What is wrong, in German.",
             "example": "Ein Gerät mit diesem Schlüssel kenne ich nicht."
+          },
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Where the problem starts: the 1-based character in the parameter the code is about.",
+            "example": 1,
+            "minimum": 0
+          },
+          "hint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The nearest valid word, when one is near.",
+            "example": "frist"
+          },
+          "field": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The field of the request body the problem is about, when one.",
+            "example": "capacity"
+          }
+        }
+      },
+      "ProfileField": {
+        "type": "object",
+        "description": "One field of a profile.",
+        "required": [
+          "field",
+          "label",
+          "required"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "The field.",
+            "example": "number"
+          },
+          "label": {
+            "type": "string",
+            "description": "Its German label.",
+            "example": "Gerätenummer"
+          },
+          "column": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The column it is read from; absent for a fixed value.",
+            "example": "EQUNR"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The fixed value, when the profile sets one."
+          },
+          "codes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The code table its values pass through."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Every file must carry it."
+          }
+        }
+      },
+      "ProfileInfo": {
+        "type": "object",
+        "description": "A profile as the desk lists it.",
+        "required": [
+          "name",
+          "title",
+          "encoding",
+          "delimiter",
+          "fields",
+          "digest"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name, as `profile=` takes it.",
+            "example": "sap-isu"
+          },
+          "title": {
+            "type": "string",
+            "description": "What it reads.",
+            "example": "SAP IS-U: Equipment-Liste (EQUI/EGERH)"
+          },
+          "encoding": {
+            "type": "string",
+            "description": "`utf-8` or `windows-1252`.",
+            "example": "windows-1252"
+          },
+          "delimiter": {
+            "type": "string",
+            "description": "The delimiter.",
+            "example": ";"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileField"
+            },
+            "description": "The fields it reads, in the column list's order."
+          },
+          "digest": {
+            "type": "string",
+            "description": "SHA-256 of its text."
+          }
+        }
+      },
+      "ProfileList": {
+        "type": "object",
+        "description": "The import profiles this server offers.",
+        "required": [
+          "profiles"
+        ],
+        "properties": {
+          "profiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileInfo"
+            },
+            "description": "Built-ins first, then those of `NAMEPLATE_PROFILE_DIR`."
+          }
+        }
+      },
+      "ProfileRef": {
+        "type": "object",
+        "description": "A profile by name and digest.",
+        "required": [
+          "name",
+          "title",
+          "digest"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name.",
+            "example": "sap-isu"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its title."
+          },
+          "digest": {
+            "type": "string",
+            "description": "SHA-256 of its text."
+          }
+        }
+      },
+      "Progress": {
+        "type": "object",
+        "description": "How far a committed plan is, from the facts recorded since its commit.",
+        "required": [
+          "members",
+          "done_members",
+          "visits",
+          "done",
+          "waves",
+          "burndown",
+          "next"
+        ],
+        "properties": {
+          "members": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Devices.",
+            "minimum": 0
+          },
+          "done_members": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Devices done.",
+            "minimum": 0
+          },
+          "visits": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Visits.",
+            "minimum": 0
+          },
+          "done": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Visits done.",
+            "minimum": 0
+          },
+          "waves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wave"
+            },
+            "description": "The months, in order; the visits that fit none last."
+          },
+          "burndown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BurndownPoint"
+            },
+            "description": "Open visits at each month's end."
+          },
+          "next": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VisitAnswer"
+            },
+            "description": "The next open visits in schedule order, with their devices (at most 50)."
           }
         }
       },
@@ -1474,6 +3785,214 @@
             "description": "Facts that were already recorded with the same content: left as they were.",
             "example": 0,
             "minimum": 0
+          }
+        }
+      },
+      "RefusalGroup": {
+        "type": "object",
+        "description": "One group of refused rows.",
+        "required": [
+          "code",
+          "column",
+          "value",
+          "message",
+          "count",
+          "lines"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The reason code.",
+            "example": "code-unknown"
+          },
+          "column": {
+            "type": "string",
+            "description": "The file's column."
+          },
+          "value": {
+            "type": "string",
+            "description": "The cell, as text."
+          },
+          "message": {
+            "type": "string",
+            "description": "The first row's message, in German."
+          },
+          "count": {
+            "type": "integer",
+            "description": "How many rows.",
+            "minimum": 0
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "The first lines (the header is line 1)."
+          }
+        }
+      },
+      "Report": {
+        "type": "object",
+        "description": "The import report of one file (`nameplate.import/1`): what a commit records, or recorded.",
+        "required": [
+          "contract",
+          "profile",
+          "file",
+          "basis",
+          "counts",
+          "bauarten",
+          "refusals",
+          "changes",
+          "fristen"
+        ],
+        "properties": {
+          "contract": {
+            "type": "string",
+            "description": "Always `nameplate.import/1`.",
+            "example": "nameplate.import/1"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ProfileRef",
+            "description": "The profile that read the file."
+          },
+          "file": {
+            "$ref": "#/components/schemas/FileRef",
+            "description": "The file."
+          },
+          "basis": {
+            "type": "string",
+            "description": "The register's last record time the report was computed against; a commit sends it back.",
+            "example": "2026-12-07T08:00:00.000000Z"
+          },
+          "previously": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Previously",
+                "description": "The last commit of the same file, if any."
+              }
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/Counts",
+            "description": "Rows by class, and the facts a commit records."
+          },
+          "bauarten": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BauartLine"
+            },
+            "description": "Bauarten the file names that are new or differ from the register."
+          },
+          "refusals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RefusalGroup"
+            },
+            "description": "Refused rows, grouped by code, column and value, largest group first."
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangeLine"
+            },
+            "description": "Changed, moved and removed devices, in file order (at most 500)."
+          },
+          "fristen": {
+            "$ref": "#/components/schemas/Fristen",
+            "description": "The ERP's Eichfrist against nameplate's."
+          },
+          "import": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Committed",
+                "description": "The commit, once committed."
+              }
+            ]
+          }
+        }
+      },
+      "RuleRef": {
+        "type": "object",
+        "description": "A paragraph, quoted.",
+        "required": [
+          "reference",
+          "wording"
+        ],
+        "properties": {
+          "reference": {
+            "type": "string",
+            "description": "The short citation.",
+            "example": "MessEG § 37 Abs. 1 Satz 1 Nr. 1"
+          },
+          "wording": {
+            "type": "string",
+            "description": "The sentence, verbatim."
+          }
+        }
+      },
+      "ScheduleAnswer": {
+        "type": "object",
+        "description": "A schedule: where the visits fall, what is late, and the scenarios.",
+        "required": [
+          "as_of",
+          "figures",
+          "earliest",
+          "months",
+          "late_members",
+          "scenarios"
+        ],
+        "properties": {
+          "as_of": {
+            "$ref": "#/components/schemas/AsOf",
+            "description": "As of."
+          },
+          "figures": {
+            "$ref": "#/components/schemas/FiguresAnswer",
+            "description": "The plan's own figures."
+          },
+          "earliest": {
+            "type": "string",
+            "description": "The first month a visit may fall in (`YYYY-MM`)."
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthLoad"
+            },
+            "description": "Every month with a visit."
+          },
+          "late_members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LateDevice"
+            },
+            "description": "The late devices, gravest first (at most 50)."
+          },
+          "scenarios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FiguresAnswer"
+            },
+            "description": "The plan's setting, the other bundling, and the second capacity when given."
+          },
+          "rule": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RuleRef",
+                "description": "The rule the schedule follows beyond the Fristen (MsbG § 37 Abs. 2 for iMSys)."
+              }
+            ]
           }
         }
       },
@@ -1566,6 +4085,191 @@
             "description": "The step rests on an inference, not on the wording alone."
           }
         }
+      },
+      "TermInfo": {
+        "type": "object",
+        "description": "One term of a query, as read.",
+        "required": [
+          "key",
+          "values",
+          "negated",
+          "text",
+          "label"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The key (`nummer` for a bare word).",
+            "example": "frist"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Its values, canonical; any may hold."
+          },
+          "negated": {
+            "type": "boolean",
+            "description": "From a leading `-`: none may hold."
+          },
+          "text": {
+            "type": "string",
+            "description": "The term as the canonical query writes it.",
+            "example": "frist:2027"
+          },
+          "label": {
+            "type": "string",
+            "description": "The term in German.",
+            "example": "Frist 2027"
+          }
+        }
+      },
+      "VisitAnswer": {
+        "type": "object",
+        "description": "A committed visit.",
+        "required": [
+          "n",
+          "key",
+          "done",
+          "devices"
+        ],
+        "properties": {
+          "n": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1-based in schedule order."
+          },
+          "key": {
+            "type": "string",
+            "description": "`building:<key>` or the place key."
+          },
+          "month": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The month (`YYYY-MM`); absent when it fit no month."
+          },
+          "deadline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The earliest deadline of its devices."
+          },
+          "done": {
+            "type": "boolean",
+            "description": "Every device done."
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VisitDevice"
+            },
+            "description": "Its devices."
+          }
+        }
+      },
+      "VisitDevice": {
+        "type": "object",
+        "description": "A device of a committed visit.",
+        "required": [
+          "device",
+          "number",
+          "done"
+        ],
+        "properties": {
+          "device": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The device."
+          },
+          "number": {
+            "type": "string",
+            "description": "Its number."
+          },
+          "deadline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its deadline at the commit."
+          },
+          "done": {
+            "type": "boolean",
+            "description": "A removal, Eichung, retirement or disposal was recorded since the commit."
+          }
+        }
+      },
+      "Wave": {
+        "type": "object",
+        "description": "A month of a committed plan: its visits and how far they are.",
+        "required": [
+          "label",
+          "visits",
+          "devices",
+          "done",
+          "late"
+        ],
+        "properties": {
+          "month": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The month (`YYYY-MM`); absent for the visits that fit no month."
+          },
+          "label": {
+            "type": "string",
+            "description": "In German."
+          },
+          "visits": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Visits.",
+            "minimum": 0
+          },
+          "devices": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Devices.",
+            "minimum": 0
+          },
+          "done": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Visits done.",
+            "minimum": 0
+          },
+          "late": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Visits whose month ends after their deadline.",
+            "minimum": 0
+          }
+        }
+      },
+      "WithdrawBody": {
+        "type": "object",
+        "description": "Who withdraws, and why.",
+        "required": [
+          "by",
+          "why"
+        ],
+        "properties": {
+          "by": {
+            "type": "string",
+            "description": "The planner's sign: 1–16 characters.",
+            "example": "mk"
+          },
+          "why": {
+            "type": "string",
+            "description": "Why: 1–500 characters.",
+            "example": "Lieferung der Zähler verschoben"
+          }
+        },
+        "additionalProperties": false
       }
     }
   },
@@ -1577,6 +4281,14 @@
     {
       "name": "facts",
       "description": "Recording facts, all or none, safe to retry"
+    },
+    {
+      "name": "imports",
+      "description": "An ERP export read through a profile, previewed against the register, then committed as one change set. A preview writes nothing; the same file twice records nothing."
+    },
+    {
+      "name": "plans",
+      "description": "Pläne: what is due, turned into monthly visits against a capacity, one visit per building when bundled. A draft and a preview write nothing to the register; a commit freezes the schedule, which is then only withdrawn, never changed. Plans are work product, never facts."
     },
     {
       "name": "events",

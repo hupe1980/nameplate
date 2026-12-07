@@ -11,7 +11,7 @@ use serde::ser::{SerializeMap, Serializer};
 /// A paragraph, quoted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Citation {
-    /// The short citation, e.g. „MessEV § 34 Abs. 2 S. 1".
+    /// The short citation, e.g. „MessEV § 34 Abs. 2 Satz 1".
     #[serde(rename = "rule")]
     pub reference: &'static str,
     /// The sentence as it stands in the stored text.
@@ -108,7 +108,7 @@ pub struct RuleVersion {
 /// The rule's version of this build.
 pub const RULE_VERSION: RuleVersion = RuleVersion {
     nameplate: env!("CARGO_PKG_VERSION"),
-    metering: "0.32",
+    metering: "0.33",
     messeg: "2024-10-23",
     messev: "2024-12-11",
     gm_va_spv: "2023-11-07",

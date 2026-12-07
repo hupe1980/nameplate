@@ -1,0 +1,109 @@
+{
+  "bauarten": [
+    {
+      "approval": null,
+      "designation": "eHZ",
+      "flag": "EMH",
+      "row": "6.3"
+    },
+    {
+      "approval": null,
+      "designation": "ACE 3000; Typ 260",
+      "flag": "ITR",
+      "row": "6.3"
+    },
+    {
+      "approval": null,
+      "designation": "E350",
+      "flag": "LGZ",
+      "row": "6.3"
+    }
+  ],
+  "contract": "nameplate.import/1",
+  "counts": {
+    "readable": 4,
+    "refused": 7,
+    "rows": 11
+  },
+  "file": {
+    "digest": "63b911547e4d238f0498379b7466aecac5f6ca411cc1e1d5064473c5f4a4029d",
+    "rows": 11
+  },
+  "profile": {
+    "digest": "6cffa9eafdeb1ab930454ae211002312b68f7bd83bc0d50ee27c22d79c7b22eb",
+    "name": "standard",
+    "title": "nameplate: die veröffentlichte Spaltenliste"
+  },
+  "refusals": [
+    {
+      "code": "removed-before-installed",
+      "column": "removed",
+      "count": 1,
+      "lines": [
+        5
+      ],
+      "message": "Ausgebaut am 01.01.2023 liegt nicht nach dem Einbau am 01.03.2024.",
+      "value": "2023-01-01"
+    },
+    {
+      "code": "marking-unreadable",
+      "column": "marking",
+      "count": 1,
+      "lines": [
+        6
+      ],
+      "message": "„Mxx“ ist keine lesbare Kennzeichnung. Erwartet: M19, DE-M19, 19 oder 2019.",
+      "value": "Mxx"
+    },
+    {
+      "code": "flag-malformed",
+      "column": "flag",
+      "count": 1,
+      "lines": [
+        7
+      ],
+      "message": "„XX“ ist kein FLAG-Kürzel: erwartet sind drei Buchstaben wie EMH.",
+      "value": "XX"
+    },
+    {
+      "code": "number-twice",
+      "column": "number",
+      "count": 1,
+      "lines": [
+        8
+      ],
+      "message": "Diese Gerätenummer steht schon in Zeile 2.",
+      "value": "Z-1"
+    },
+    {
+      "code": "date-invalid",
+      "column": "installed",
+      "count": 1,
+      "lines": [
+        9
+      ],
+      "message": "„31.02.2024“ ist kein Datum (YYYY-MM-DD oder DD.MM.YYYY).",
+      "value": "31.02.2024"
+    },
+    {
+      "code": "installed-missing",
+      "column": "installed",
+      "count": 1,
+      "lines": [
+        10
+      ],
+      "message": "Ein Platz ohne Einbaudatum: wann wurde das Gerät eingebaut?",
+      "value": ""
+    },
+    {
+      "code": "value-missing",
+      "column": "number",
+      "count": 1,
+      "lines": [
+        11
+      ],
+      "message": "Gerätenummer fehlt.",
+      "value": ""
+    }
+  ]
+}

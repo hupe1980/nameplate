@@ -156,12 +156,21 @@ fn text(d: Option<Date>) -> Option<String> {
 #[derive(Debug, Clone)]
 pub struct Store {
     pool: PgPool,
+    /// How long one list or summary statement may run, in milliseconds.
+    pub(crate) read_timeout_ms: u32,
 }
 
 impl Store {
-    /// A store over an existing pool.
+    /// A store over an existing pool; a list or summary statement may run ten seconds.
     pub fn from_pool(pool: PgPool) -> Self {
-        Self { pool }
+        Self { pool, read_timeout_ms: 10_000 }
+    }
+
+    /// The same store with another limit for list and summary statements.
+    #[must_use]
+    pub fn with_read_timeout(mut self, ms: u32) -> Self {
+        self.read_timeout_ms = ms;
+        self
     }
 
     /// The pool.
@@ -288,7 +297,7 @@ pub(crate) enum Of {
 }
 
 /// Record one fact; `false` when it was already recorded with the same content.
-async fn record_one(c: &mut PgConnection, f: &Fact, out: &mut Outbox) -> Result<bool> {
+pub(crate) async fn record_one(c: &mut PgConnection, f: &Fact, out: &mut Outbox) -> Result<bool> {
     // The stored body is `to_json` of the parsed, canonical fact: equal JSON is the same fact.
     if let Some(same) = sqlx::query_scalar::<_, bool>("SELECT body = $2::jsonb FROM fact WHERE id = $1")
         .bind(f.id)
@@ -572,6 +581,13 @@ async fn write_installations(c: &mut PgConnection, d: &Device, at: &str) -> Resu
             continue;
         }
         let place_id = place_id(c, place).await?;
+        if let Some(b) = d.installations.iter().find(|i| i.fact == key.4).and_then(|i| i.building.as_ref()) {
+            sqlx::query("UPDATE place SET building = $2 WHERE id = $1")
+                .bind(place_id)
+                .bind(b)
+                .execute(&mut *c)
+                .await?;
+        }
         sqlx::query(
             "INSERT INTO installation (device_id, place_id, role, valid, recorded, fact_id) \
              VALUES ($1, $2, $3, daterange($4::date, $5::date), tstzrange($6::timestamptz, NULL), $7)",
@@ -640,14 +656,16 @@ async fn place_id(c: &mut PgConnection, place: &PlaceKey) -> Result<i64> {
 pub(crate) async fn write_frist(c: &mut PgConnection, id: Uuid, f: &FristState) -> Result<()> {
     let e = f.eichfrist.as_ref();
     sqlx::query(
-        "INSERT INTO frist (device_id, last_day, ended_early_on, usable_through, due, rule_version, digest, reason, derivation, \
+        "INSERT INTO frist (device_id, last_day, ended_early_on, usable_through, due, rule_version, digest, gap, derivation, \
                             bauart_id, on_books) \
          SELECT $1, $2::date, $3::date, $4::date, $5::date, $6, $7, $8, $9::jsonb, \
                 d.bauart_id, d.retired IS NULL AND d.disposed IS NULL FROM device d WHERE d.id = $1 \
          ON CONFLICT (device_id) DO UPDATE SET last_day = EXCLUDED.last_day, \
          ended_early_on = EXCLUDED.ended_early_on, usable_through = EXCLUDED.usable_through, \
-         due = EXCLUDED.due, rule_version = EXCLUDED.rule_version, digest = EXCLUDED.digest, \
-         reason = EXCLUDED.reason, derivation = EXCLUDED.derivation, \
+         due = EXCLUDED.due, \
+         due_moved = CASE WHEN frist.due IS DISTINCT FROM EXCLUDED.due THEN clock_timestamp() ELSE frist.due_moved END, \
+         rule_version = EXCLUDED.rule_version, digest = EXCLUDED.digest, \
+         gap = EXCLUDED.gap, derivation = EXCLUDED.derivation, \
          bauart_id = EXCLUDED.bauart_id, on_books = EXCLUDED.on_books",
     )
     .bind(id)
@@ -657,7 +675,7 @@ pub(crate) async fn write_frist(c: &mut PgConnection, id: Uuid, f: &FristState) 
     .bind(text(f.due()))
     .bind(rule_version())
     .bind(&f.digest)
-    .bind(&f.reason)
+    .bind(f.gap.map(nameplate_core::register::frist::Gap::as_str))
     .bind(f.derivation.as_ref().map(|d| serde_json::to_string(d).unwrap_or_default()))
     .execute(&mut *c)
     .await?;
@@ -834,42 +852,6 @@ pub struct BauartLine {
     pub devices: u64,
 }
 
-/// One line of the due list.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Due {
-    /// The device.
-    pub device: Uuid,
-    /// Its device number.
-    pub number: String,
-    /// Its Bauart's designation.
-    pub designation: String,
-    /// The day it is due.
-    pub due: Date,
-    /// Its state on the Stichtag.
-    pub status: Status,
-    /// Where it is installed on the Stichtag, and in which role.
-    pub place: Option<(String, Role)>,
-}
-
-/// Which devices the due list shows.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DueQuery {
-    /// The Stichtag: status and place are as of this day.
-    pub on: Date,
-    /// Due on or after this day.
-    pub from: Option<Date>,
-    /// Due on or before this day.
-    pub until: Date,
-    /// Only devices installed on the Stichtag.
-    pub installed: bool,
-    /// Only a Bauart.
-    pub bauart: Option<Uuid>,
-    /// Continue after this (due, device).
-    pub after: Option<(Date, Uuid)>,
-    /// At most this many.
-    pub limit: u32,
-}
-
 /// The Fristen per Bauart and year: when each type's wave comes.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Horizon {
@@ -894,51 +876,6 @@ impl Horizon {
 }
 
 impl Store {
-    /// The due list, oldest first, keyset-paged by (due, device).
-    ///
-    /// The bounds are `coalesce`d, not `$n IS NULL OR …`: a prepared statement goes generic
-    /// after five runs, and only a bound the index can use keeps it at milliseconds.
-    pub async fn due(&self, q: &DueQuery) -> Result<Vec<Due>> {
-        let rows = sqlx::query(
-            "SELECT f.device_id, d.number, b.designation, f.due::text, f.ended_early_on::text, \
-                    coalesce(f.usable_through, f.last_day)::text, coalesce(p.melo, p.site), i.role \
-             FROM frist f JOIN device d ON d.id = f.device_id JOIN bauart b ON b.id = d.bauart_id \
-             LEFT JOIN installation i ON i.device_id = f.device_id AND upper_inf(i.recorded) AND i.valid @> $1::date \
-             LEFT JOIN place p ON p.id = i.place_id \
-             WHERE f.due IS NOT NULL AND d.retired IS NULL AND d.disposed IS NULL \
-               AND f.due >= coalesce($2::date, '-infinity') AND f.due <= $3::date \
-               AND (NOT $4 OR i.id IS NOT NULL) AND ($5::uuid IS NULL OR d.bauart_id = $5) \
-               AND (f.due, f.device_id) > (coalesce($6::date, '-infinity'), coalesce($7::uuid, '00000000-0000-0000-0000-000000000000')) \
-             ORDER BY f.due, f.device_id LIMIT $8",
-        )
-        .bind(q.on.to_string())
-        .bind(text(q.from))
-        .bind(q.until.to_string())
-        .bind(q.installed)
-        .bind(q.bauart)
-        .bind(text(q.after.map(|a| a.0)))
-        .bind(q.after.map(|a| a.1))
-        .bind(i64::from(q.limit.clamp(1, 1000)))
-        .fetch_all(&self.pool)
-        .await?;
-        Ok(rows
-            .iter()
-            .filter_map(|r| {
-                let due = day(r.get(3))?;
-                let place =
-                    r.get::<Option<String>, _>(6).zip(r.get::<Option<&str>, _>(7).and_then(Role::from_code));
-                Some(Due {
-                    device: r.get(0),
-                    number: r.get(1),
-                    designation: r.get(2),
-                    due,
-                    status: Status::on(q.on, day(r.get(4)), day(r.get(5))),
-                    place,
-                })
-            })
-            .collect())
-    }
-
     /// The Fristen per Bauart and year through `until_year`, and what is overdue on `on`.
     pub async fn horizon(&self, on: Date, until_year: i16) -> Result<Horizon> {
         // One index-only scan over the devices on the books: overdue (year NULL), a year up
@@ -1001,6 +938,28 @@ impl Store {
                 ))
             })
             .collect())
+    }
+
+    /// The place's building and the other places in it, by key (at most 100).
+    pub async fn house(&self, place: &PlaceKey) -> Result<(Option<String>, Vec<String>)> {
+        let (melo, site) = place_columns(place);
+        let building: Option<String> =
+            sqlx::query_scalar("SELECT building FROM place WHERE melo = $1 OR site = $2")
+                .bind(melo)
+                .bind(site)
+                .fetch_optional(&self.pool)
+                .await?
+                .flatten();
+        let Some(b) = building else { return Ok((None, Vec::new())) };
+        let me = place.to_string();
+        let neighbours = sqlx::query_scalar(
+            "SELECT coalesce(melo, site) k FROM place WHERE building = $1 AND coalesce(melo, site) <> $2 ORDER BY k LIMIT 100",
+        )
+        .bind(&b)
+        .bind(me)
+        .fetch_all(&self.pool)
+        .await?;
+        Ok((Some(b), neighbours))
     }
 
     /// The Bauarten with how many devices are on the books.

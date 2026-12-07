@@ -2,11 +2,11 @@
 // change the API, bless the document, then `npm run gen`.
 
 export interface paths {
+  "/api/v1/devices": {
+    get: operations["listDevices"];
+  };
   "/api/v1/devices/{key}": {
     get: operations["getDevice"];
-  };
-  "/api/v1/due": {
-    get: operations["listDue"];
   };
   "/api/v1/events": {
     get: operations["listEvents"];
@@ -14,11 +14,41 @@ export interface paths {
   "/api/v1/facts": {
     post: operations["recordFacts"];
   };
+  "/api/v1/findings": {
+    get: operations["listFindings"];
+  };
   "/api/v1/horizon": {
     get: operations["getHorizon"];
   };
+  "/api/v1/imports": {
+    post: operations["commitImport"];
+  };
+  "/api/v1/imports/preview": {
+    post: operations["previewImport"];
+  };
   "/api/v1/places/{key}": {
     get: operations["getPlace"];
+  };
+  "/api/v1/plans": {
+    get: operations["listPlans"];
+    post: operations["createPlan"];
+  };
+  "/api/v1/plans/preview": {
+    post: operations["previewPlan"];
+  };
+  "/api/v1/plans/{id}": {
+    get: operations["getPlan"];
+    put: operations["changePlan"];
+    delete: operations["deletePlan"];
+  };
+  "/api/v1/plans/{id}/commit": {
+    post: operations["commitPlan"];
+  };
+  "/api/v1/plans/{id}/withdraw": {
+    post: operations["withdrawPlan"];
+  };
+  "/api/v1/profiles": {
+    get: operations["listProfiles"];
   };
   "/api/v1/search": {
     get: operations["search"];
@@ -36,6 +66,21 @@ export interface components {
       /** The Kenntnisstand, when the answer is of the past. */
       known_at?: string | null | undefined;
     };
+    /** A Bauart the file names that is new or differs. */
+    BauartLine: {
+      /** The manufacturer. */
+      flag: string;
+      /** The type designation. */
+      designation: string;
+      /** The approval. */
+      approval?: string | null | undefined;
+      /** `new`: recorded with the import; `differs`: the register's row stays, the file's is shown. */
+      class: string;
+      /** The Anlage 7 row the file gives. */
+      row?: string | null | undefined;
+      /** The row the register has. */
+      register_row?: string | null | undefined;
+    };
     /** A Bauart, briefly. */
     BauartRef: {
       /** Its id. */
@@ -44,6 +89,28 @@ export interface components {
       flag: string;
       /** The type designation. */
       designation: string;
+    };
+    /** Open visits at a month's end: as planned, and as the facts say. */
+    BurndownPoint: {
+      /** The month (`YYYY-MM`). */
+      month: string;
+      /** Open by plan: the visits of later months. */
+      planned: number;
+      /** Open by the facts recorded by the month's end; absent for months not begun. */
+      open?: number | null | undefined;
+    };
+    /** One device that changes. */
+    ChangeLine: {
+      /** The file's line. */
+      line: number;
+      /** `changed`, `moved` or `removed`. */
+      class: string;
+      /** The device. */
+      device: string;
+      /** Its device number per the file. */
+      number: string;
+      /** The fields, before and after. */
+      fields: (components["schemas"]["FieldChange"])[];
     };
     /** A CloudEvent 1.0 in structured JSON, as `nameplate-events` defines it. */
     CloudEvent: {
@@ -66,6 +133,22 @@ export interface components {
       /** The payload: a `nameplate.fact/1` fact, or a Frist change. */
       data: Record<string, unknown>;
     };
+    /** Who commits. */
+    CommitBody: {
+      /** The planner's sign: 1–16 characters. */
+      by: string;
+    };
+    /** A committed import. */
+    Committed: {
+      /** Its id; every fact it recorded has the source `import:<id>`. */
+      id: string;
+      /** When. */
+      at: string;
+      /** By whom. */
+      by: string;
+      /** Facts recorded. */
+      facts: number;
+    };
     /** A correction. */
     CorrectionEntry: {
       /** The correcting fact. */
@@ -76,6 +159,27 @@ export interface components {
       source: string;
       /** The content that replaces the original; absent when retracted. */
       replacement?: Record<string, unknown> | null | undefined;
+    };
+    /** Rows by class. */
+    Counts: {
+      /** Data rows. */
+      rows: number;
+      /** Devices the register does not know. */
+      new: number;
+      /** Devices whose receipt fields or installation day differ. */
+      changed: number;
+      /** Devices at another place, or installed from stock. */
+      moved: number;
+      /** Devices removed. */
+      removed: number;
+      /** Devices as the register knows them. */
+      unchanged: number;
+      /** Rows refused. */
+      refused: number;
+      /** Devices on the books the file does not name: left as they are. */
+      absent: number;
+      /** Facts a commit records. */
+      facts: number;
     };
     /** One device on a Stichtag as known at a Kenntnisstand. */
     DeviceAnswer: {
@@ -108,40 +212,70 @@ export interface components {
       frist: components["schemas"]["FristAnswer"];
       /** Whether the stored Frist equals this derivation (only for now). */
       cache_matches?: boolean | null | undefined;
+      /** Its Befunde on the Stichtag, gravest first. */
+      findings: (components["schemas"]["DeviceFinding"])[];
+      /** Its visits in committed plans, by plan number (only for now). */
+      plans: (components["schemas"]["DevicePlanVisit"])[];
       /** What happened, in record order, corrections beside what they correct. */
       history: (components["schemas"]["HistoryEntry"])[];
     };
-    /** A device's state on a day. */
-    DeviceStatus: "valid" | "expiring" | "expired" | "ended-early" | "no-frist";
-    /** One device on the due list. */
-    DueItem: {
-      /** The device. */
-      device: string;
-      /** Its device number. */
-      number: string;
-      /** Its Bauart. */
-      bauart: string;
-      /** The day it is due. */
-      due: string;
-      /** Its state on the Stichtag. */
-      status: components["schemas"]["DeviceStatus"];
-      /** Where it is installed on the Stichtag. */
-      place?: string | null | undefined;
-      /** In which role. */
-      role?: string | null | undefined;
+    /** One Befund of a device. */
+    DeviceFinding: {
+      /** The check's code. */
+      code: string;
+      /** The word after `befund:`. */
+      word: string;
+      /** `illegal`, `data` or `deadline`. */
+      severity: string;
+      /** What it finds, in German. */
+      title: string;
+      /** The rule that makes it a Befund. */
+      rule: components["schemas"]["RuleRef"];
+      /** The first thing to do, in German. */
+      action: string;
+      /** The first day it held. */
+      since?: string | null | undefined;
     };
-    /** A page of the due list. */
-    DuePage: {
+    /** A page of devices matching a query. */
+    DeviceList: {
       /** As of. */
       as_of: components["schemas"]["AsOf"];
-      /** Due from this day. */
-      from?: string | null | undefined;
-      /** Due through this day. */
-      until: string;
-      /** The lines, by due day. */
-      items: (components["schemas"]["DueItem"])[];
-      /** Pass as `cursor` for the next page; absent on the last. */
+      /** The query, canonical: put it in a link. */
+      query: string;
+      /** Its terms, in order. */
+      terms: (components["schemas"]["TermInfo"])[];
+      /** How many devices match; on the first page only. */
+      total?: number | null | undefined;
+      /** The devices, by due day (none last), then id. */
+      items: (components["schemas"]["ListItem"])[];
+      /** Pass as `cursor` with the same query for the next page; absent on the last. */
       next_cursor?: string | null | undefined;
+    };
+    /** A device's visit in a committed plan, with the plan. */
+    DevicePlanVisit: {
+      /** The plan. */
+      id: string;
+      /** Its number. */
+      plan: string;
+      /** Its title. */
+      title: string;
+      /** The visit: `building:<key>` or the place. */
+      visit: string;
+      /** The visit's month (`YYYY-MM`); absent when it fit no month. */
+      month?: string | null | undefined;
+      /** A removal, Eichung, retirement or disposal was recorded since the commit. */
+      done: boolean;
+    };
+    /** A device's state on a day. */
+    DeviceStatus: "valid" | "expiring" | "expired" | "ended-early" | "no-frist";
+    /** Why a draft has no schedule today. */
+    DraftProblem: {
+      /** The refusal's code. */
+      code: string;
+      /** What is wrong, in German. */
+      detail: string;
+      /** The setting it is about. */
+      field?: string | null | undefined;
     };
     /** A page of the event feed. */
     EventPage: {
@@ -164,6 +298,96 @@ export interface components {
       index: number;
       /** The field, dotted; empty when the fact as a whole. */
       field: string;
+    };
+    /** A field before and after. */
+    FieldChange: {
+      /** The field. */
+      field: string;
+      /** Its German label. */
+      label: string;
+      /** What the register knows. */
+      before?: string | null | undefined;
+      /** What the file says. */
+      after?: string | null | undefined;
+    };
+    /** The figures of a schedule or a scenario. */
+    FiguresAnswer: {
+      /** What it is, in German. */
+      label: string;
+      /** One visit per building. */
+      bundle: boolean;
+      /** Visits per month. */
+      capacity: number;
+      /** Devices. */
+      members: number;
+      /** Visits. */
+      visits: number;
+      /** Months with a visit. */
+      months_used: number;
+      /** Devices whose visit's month ends after their deadline. */
+      late: number;
+      /** Visits that fit no month of 120. */
+      unfit: number;
+      /** The most days a device's visit falls after its deadline. */
+      largest_risk_days?: number | null | undefined;
+    };
+    /** The file by digest. */
+    FileRef: {
+      /** SHA-256 of its bytes. */
+      digest: string;
+      /** Data rows. */
+      rows: number;
+    };
+    /** One check with its Befunde on the Stichtag. */
+    FindingCheck: {
+      /** The stable code. */
+      code: string;
+      /** The word after `befund:` in a query. */
+      word: string;
+      /** 1 for the gravest. */
+      rank: number;
+      /** `illegal` (a use against MessEG § 37), `data` (a fact is missing) or `deadline`. */
+      severity: string;
+      /** What it finds, in German. */
+      title: string;
+      /** The rule that makes it a Befund. */
+      rule: components["schemas"]["RuleRef"];
+      /** The first thing to do, in German. */
+      action: string;
+      /** The query that lists its devices. */
+      query: string;
+      /** `device` or `bauart`. */
+      subject: string;
+      /** How many subjects. */
+      subjects: number;
+      /** How many devices. */
+      devices: number;
+      /** The first day it held for any of them. */
+      since?: string | null | undefined;
+      /** The oldest subjects, at most three. */
+      oldest: (components["schemas"]["FindingSubject"])[];
+    };
+    /** One subject of a check: a device, or for `no-basis` a Bauart. */
+    FindingSubject: {
+      /** The device, for a check about devices. */
+      device?: string | null | undefined;
+      /** The Bauart, for `no-basis`. */
+      bauart?: string | null | undefined;
+      /** What it is, in German: the device number and Bauart, or the Bauart. */
+      label: string;
+      /** The first day the check held for it. */
+      since?: string | null | undefined;
+      /** What the check saw, in German: the due day, the ERP's claim, the devices. */
+      detail: string;
+    };
+    /** The Befunde on a Stichtag: every check, gravest first, also those that find nothing. */
+    Findings: {
+      /** As of. */
+      as_of: components["schemas"]["AsOf"];
+      /** Subjects over all checks. */
+      total: number;
+      /** Every check, by rank. */
+      checks: (components["schemas"]["FindingCheck"])[];
     };
     /** The Eichfrist, and the steps that give it. */
     FristAnswer: {
@@ -189,6 +413,28 @@ export interface components {
       steps: (components["schemas"]["StepAnswer"])[];
       /** SHA-256 of the inputs and the rule version. */
       digest: string;
+    };
+    /** One differing Frist. */
+    FristLine: {
+      /** The file's line. */
+      line: number;
+      /** The device number. */
+      number: string;
+      /** The ERP's Frist: a day or a year. */
+      erp: string;
+      /** nameplate's due day after the import. */
+      nameplate?: string | null | undefined;
+      /** nameplate's Herleitung in one sentence. */
+      rule?: string | null | undefined;
+    };
+    /** The ERP's Eichfrist against nameplate's (shadow mode): compared, never stored. */
+    Fristen: {
+      /** Rows with an ERP Frist. */
+      compared: number;
+      /** Rows where they differ. */
+      differing: number;
+      /** The differing rows (at most 500). */
+      rows: (components["schemas"]["FristLine"])[];
     };
     /** One fact in a device's history. */
     HistoryEntry: {
@@ -246,6 +492,10 @@ export interface components {
       without: number;
       /** Devices due per year, aligned with `years`. */
       due: (number)[];
+      /** Of those, the devices with an open visit in a committed plan, aligned with `years`. */
+      planned: (number)[];
+      /** Of the overdue, the devices with an open visit in a committed plan. */
+      overdue_planned: number;
       peak?: null | components["schemas"]["Peak"] | undefined;
     };
     /** An installation on the Stichtag. */
@@ -258,6 +508,56 @@ export interface components {
       role: string;
       /** Installed since. */
       since: string;
+    };
+    /** A device whose visit falls after its deadline. */
+    LateDevice: {
+      /** The device. */
+      device: string;
+      /** Its number. */
+      number: string;
+      /** Its deadline: its due day, or the target day when earlier. */
+      deadline: string;
+      /** Its visit's month; absent when the visit fit no month. */
+      month?: string | null | undefined;
+      /** Days from the deadline to the month's end. */
+      risk_days?: number | null | undefined;
+    };
+    /** One device of a list. */
+    ListItem: {
+      /** The device. */
+      device: string;
+      /** Its device number. */
+      number: string;
+      /** The manufacturer. */
+      flag: string;
+      /** Its Bauart. */
+      bauart: string;
+      /** The Anlage 7 row. */
+      row?: string | null | undefined;
+      /** The day it is due. */
+      due?: string | null | undefined;
+      /** Its state on the Stichtag. */
+      status: components["schemas"]["DeviceStatus"];
+      /** Where it is installed on the Stichtag. */
+      place?: string | null | undefined;
+      /** In which role. */
+      role?: string | null | undefined;
+      /** The codes of its Befunde, gravest first. */
+      findings: (string)[];
+      planned?: null | components["schemas"]["PlannedVisit"] | undefined;
+    };
+    /** A month of a schedule. */
+    MonthLoad: {
+      /** The month (`YYYY-MM`). */
+      month: string;
+      /** In German: „März 2027". */
+      label: string;
+      /** Visits. */
+      visits: number;
+      /** Devices. */
+      devices: number;
+      /** Devices late in it. */
+      late: number;
     };
     /** A year and its count. */
     Peak: {
@@ -274,10 +574,138 @@ export interface components {
       place: string;
       /** `melo` or `site`. */
       kind: string;
+      /** The house the place is in (its Anschlussobjekt), as last stated; a plan bundles by it. */
+      building?: string | null | undefined;
+      /** The other places in that house, by key (at most 100). */
+      neighbours: (string)[];
       /** What is installed on the Stichtag. */
       now: (components["schemas"]["Slot"])[];
       /** Everything that was installed here, newest first. */
       history: (components["schemas"]["Slot"])[];
+    };
+    /** A plan: its settings, where it stands, and its schedule (a draft) or its progress. */
+    PlanAnswer: {
+      /** As of. */
+      as_of: components["schemas"]["AsOf"];
+      /** Its id. */
+      id: string;
+      /** `P-<n>` from the commit on. */
+      number?: string | null | undefined;
+      /** `draft`, `committed` or `withdrawn`. */
+      state: string;
+      /** What the planner stated. */
+      settings: components["schemas"]["PlanSettingsAnswer"];
+      /** When the settings last changed. */
+      changed_at: string;
+      /** When it was committed. */
+      committed_at?: string | null | undefined;
+      /** Who committed it. */
+      committed_by?: string | null | undefined;
+      /** When it was withdrawn. */
+      withdrawn_at?: string | null | undefined;
+      /** Who withdrew it. */
+      withdrawn_by?: string | null | undefined;
+      /** Why. */
+      withdrawn_why?: string | null | undefined;
+      schedule?: null | components["schemas"]["ScheduleAnswer"] | undefined;
+      problem?: null | components["schemas"]["DraftProblem"] | undefined;
+      progress?: null | components["schemas"]["Progress"] | undefined;
+    };
+    /** A plan's settings as sent: what the planner states. */
+    PlanInput: {
+      /** What the plan is called: 1–120 characters. */
+      title: string;
+      /** `turnuswechsel`, `imsys`, `fernauslesung` or `wartung`. */
+      reason: string;
+      /** Which devices: a query in the device list's grammar; the plan visits those installed. */
+      scope: string;
+      /** The first month a visit may fall in (`YYYY-MM`). */
+      start: string;
+      /** Visits per month, 1–100,000. */
+      capacity: number;
+      /** A second capacity to compare, 1–100,000. */
+      compare?: number | null | undefined;
+      /** One visit per building (default true). */
+      bundle?: boolean | null | undefined;
+      /** Every device's deadline is at most this day (`YYYY-MM-DD`). */
+      target?: string | null | undefined;
+      /** For `imsys`: the day the notices go out (`YYYY-MM-DD`); MsbG § 37 Abs. 2. */
+      notice?: string | null | undefined;
+    };
+    /** One plan of the list. */
+    PlanItem: {
+      /** Its id. */
+      id: string;
+      /** `P-<n>` from the commit on. */
+      number?: string | null | undefined;
+      /** The title. */
+      title: string;
+      /** The reason in German. */
+      reason: string;
+      /** `draft`, `committed` or `withdrawn`. */
+      state: string;
+      /** The first month (`YYYY-MM`). */
+      start: string;
+      /** Devices, when committed. */
+      members?: number | null | undefined;
+      /** Visits, when committed. */
+      visits?: number | null | undefined;
+      /** Visits done, when committed. */
+      done?: number | null | undefined;
+      /** When the settings last changed. */
+      changed_at: string;
+      /** When it was committed. */
+      committed_at?: string | null | undefined;
+      /** Who committed it. */
+      committed_by?: string | null | undefined;
+    };
+    /** Every plan. */
+    PlanList: {
+      /** As of. */
+      as_of: components["schemas"]["AsOf"];
+      /** Drafts first, then committed by number descending, then withdrawn. */
+      items: (components["schemas"]["PlanItem"])[];
+    };
+    /** A plan's settings as stored, canonical. */
+    PlanSettingsAnswer: {
+      /** The title. */
+      title: string;
+      /** The reason's code. */
+      reason: string;
+      /** The reason in German. */
+      reason_label: string;
+      /** The scope, canonical. */
+      scope: string;
+      /** The first month (`YYYY-MM`). */
+      start: string;
+      /** Visits per month. */
+      capacity: number;
+      /** A second capacity to compare. */
+      compare?: number | null | undefined;
+      /** One visit per building. */
+      bundle: boolean;
+      /** The target day. */
+      target?: string | null | undefined;
+      /** The notice day (iMSys). */
+      notice?: string | null | undefined;
+    };
+    /** A device's visit in a committed plan. */
+    PlannedVisit: {
+      /** The plan's number. */
+      plan: string;
+      /** The visit's month (`YYYY-MM`); absent when it fit no month. */
+      month?: string | null | undefined;
+      /** A removal, Eichung, retirement or disposal was recorded since the commit. */
+      done: boolean;
+    };
+    /** A commit of the same file before. */
+    Previously: {
+      /** The import. */
+      import: string;
+      /** When. */
+      at: string;
+      /** By whom (a handle). */
+      by: string;
     };
     /** A refusal: a stable code and a German sentence. */
     Problem: {
@@ -287,6 +715,73 @@ export interface components {
       code: string;
       /** What is wrong, in German. */
       detail: string;
+      /** Where the problem starts: the 1-based character in the parameter the code is about. */
+      position?: number | null | undefined;
+      /** The nearest valid word, when one is near. */
+      hint?: string | null | undefined;
+      /** The field of the request body the problem is about, when one. */
+      field?: string | null | undefined;
+    };
+    /** One field of a profile. */
+    ProfileField: {
+      /** The field. */
+      field: string;
+      /** Its German label. */
+      label: string;
+      /** The column it is read from; absent for a fixed value. */
+      column?: string | null | undefined;
+      /** The fixed value, when the profile sets one. */
+      value?: string | null | undefined;
+      /** The code table its values pass through. */
+      codes?: string | null | undefined;
+      /** Every file must carry it. */
+      required: boolean;
+    };
+    /** A profile as the desk lists it. */
+    ProfileInfo: {
+      /** Its name, as `profile=` takes it. */
+      name: string;
+      /** What it reads. */
+      title: string;
+      /** `utf-8` or `windows-1252`. */
+      encoding: string;
+      /** The delimiter. */
+      delimiter: string;
+      /** The fields it reads, in the column list's order. */
+      fields: (components["schemas"]["ProfileField"])[];
+      /** SHA-256 of its text. */
+      digest: string;
+    };
+    /** The import profiles this server offers. */
+    ProfileList: {
+      /** Built-ins first, then those of `NAMEPLATE_PROFILE_DIR`. */
+      profiles: (components["schemas"]["ProfileInfo"])[];
+    };
+    /** A profile by name and digest. */
+    ProfileRef: {
+      /** Its name. */
+      name: string;
+      /** Its title. */
+      title: string;
+      /** SHA-256 of its text. */
+      digest: string;
+    };
+    /** How far a committed plan is, from the facts recorded since its commit. */
+    Progress: {
+      /** Devices. */
+      members: number;
+      /** Devices done. */
+      done_members: number;
+      /** Visits. */
+      visits: number;
+      /** Visits done. */
+      done: number;
+      /** The months, in order; the visits that fit none last. */
+      waves: (components["schemas"]["Wave"])[];
+      /** Open visits at each month's end. */
+      burndown: (components["schemas"]["BurndownPoint"])[];
+      /** The next open visits in schedule order, with their devices (at most 50). */
+      next: (components["schemas"]["VisitAnswer"])[];
     };
     /** What a write did. */
     Recorded: {
@@ -294,6 +789,67 @@ export interface components {
       recorded: number;
       /** Facts that were already recorded with the same content: left as they were. */
       already_recorded: number;
+    };
+    /** One group of refused rows. */
+    RefusalGroup: {
+      /** The reason code. */
+      code: string;
+      /** The file's column. */
+      column: string;
+      /** The cell, as text. */
+      value: string;
+      /** The first row's message, in German. */
+      message: string;
+      /** How many rows. */
+      count: number;
+      /** The first lines (the header is line 1). */
+      lines: (number)[];
+    };
+    /** The import report of one file (`nameplate.import/1`): what a commit records, or recorded. */
+    Report: {
+      /** Always `nameplate.import/1`. */
+      contract: string;
+      /** The profile that read the file. */
+      profile: components["schemas"]["ProfileRef"];
+      /** The file. */
+      file: components["schemas"]["FileRef"];
+      /** The register's last record time the report was computed against; a commit sends it back. */
+      basis: string;
+      previously?: null | components["schemas"]["Previously"] | undefined;
+      /** Rows by class, and the facts a commit records. */
+      counts: components["schemas"]["Counts"];
+      /** Bauarten the file names that are new or differ from the register. */
+      bauarten: (components["schemas"]["BauartLine"])[];
+      /** Refused rows, grouped by code, column and value, largest group first. */
+      refusals: (components["schemas"]["RefusalGroup"])[];
+      /** Changed, moved and removed devices, in file order (at most 500). */
+      changes: (components["schemas"]["ChangeLine"])[];
+      /** The ERP's Eichfrist against nameplate's. */
+      fristen: components["schemas"]["Fristen"];
+      import?: null | components["schemas"]["Committed"] | undefined;
+    };
+    /** A paragraph, quoted. */
+    RuleRef: {
+      /** The short citation. */
+      reference: string;
+      /** The sentence, verbatim. */
+      wording: string;
+    };
+    /** A schedule: where the visits fall, what is late, and the scenarios. */
+    ScheduleAnswer: {
+      /** As of. */
+      as_of: components["schemas"]["AsOf"];
+      /** The plan's own figures. */
+      figures: components["schemas"]["FiguresAnswer"];
+      /** The first month a visit may fall in (`YYYY-MM`). */
+      earliest: string;
+      /** Every month with a visit. */
+      months: (components["schemas"]["MonthLoad"])[];
+      /** The late devices, gravest first (at most 50). */
+      late_members: (components["schemas"]["LateDevice"])[];
+      /** The plan's setting, the other bundling, and the second capacity when given. */
+      scenarios: (components["schemas"]["FiguresAnswer"])[];
+      rule?: null | components["schemas"]["RuleRef"] | undefined;
     };
     /** What a key names. */
     SearchAnswer: {
@@ -328,10 +884,99 @@ export interface components {
       /** The step rests on an inference, not on the wording alone. */
       inference: boolean;
     };
+    /** One term of a query, as read. */
+    TermInfo: {
+      /** The key (`nummer` for a bare word). */
+      key: string;
+      /** Its values, canonical; any may hold. */
+      values: (string)[];
+      /** From a leading `-`: none may hold. */
+      negated: boolean;
+      /** The term as the canonical query writes it. */
+      text: string;
+      /** The term in German. */
+      label: string;
+    };
+    /** A committed visit. */
+    VisitAnswer: {
+      /** 1-based in schedule order. */
+      n: number;
+      /** `building:<key>` or the place key. */
+      key: string;
+      /** The month (`YYYY-MM`); absent when it fit no month. */
+      month?: string | null | undefined;
+      /** The earliest deadline of its devices. */
+      deadline?: string | null | undefined;
+      /** Every device done. */
+      done: boolean;
+      /** Its devices. */
+      devices: (components["schemas"]["VisitDevice"])[];
+    };
+    /** A device of a committed visit. */
+    VisitDevice: {
+      /** The device. */
+      device: string;
+      /** Its number. */
+      number: string;
+      /** Its deadline at the commit. */
+      deadline?: string | null | undefined;
+      /** A removal, Eichung, retirement or disposal was recorded since the commit. */
+      done: boolean;
+    };
+    /** A month of a committed plan: its visits and how far they are. */
+    Wave: {
+      /** The month (`YYYY-MM`); absent for the visits that fit no month. */
+      month?: string | null | undefined;
+      /** In German. */
+      label: string;
+      /** Visits. */
+      visits: number;
+      /** Devices. */
+      devices: number;
+      /** Visits done. */
+      done: number;
+      /** Visits whose month ends after their deadline. */
+      late: number;
+    };
+    /** Who withdraws, and why. */
+    WithdrawBody: {
+      /** The planner's sign: 1–16 characters. */
+      by: string;
+      /** Why: 1–500 characters. */
+      why: string;
+    };
   };
 }
 
 export interface operations {
+  listDevices: {
+    parameters: {
+      query?: {
+        q?: string | undefined;
+        on?: string | undefined;
+        cursor?: string | undefined;
+        limit?: number | undefined;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["DeviceList"] };
+      };
+      400: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
   getDevice: {
     parameters: {
       query?: {
@@ -355,37 +1000,6 @@ export interface operations {
         content: { "application/problem+json": components["schemas"]["Problem"] };
       };
       404: {
-        headers: { [name: string]: unknown };
-        content: { "application/problem+json": components["schemas"]["Problem"] };
-      };
-      503: {
-        headers: { [name: string]: unknown };
-        content: { "application/problem+json": components["schemas"]["Problem"] };
-      };
-    };
-  };
-  listDue: {
-    parameters: {
-      query?: {
-        on?: string | undefined;
-        year?: number | undefined;
-        overdue?: boolean | undefined;
-        bauart?: string | undefined;
-        stock?: boolean | undefined;
-        cursor?: string | undefined;
-        limit?: number | undefined;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: { [name: string]: unknown };
-        content: { "application/json": components["schemas"]["DuePage"] };
-      };
-      400: {
         headers: { [name: string]: unknown };
         content: { "application/problem+json": components["schemas"]["Problem"] };
       };
@@ -466,6 +1080,31 @@ export interface operations {
       };
     };
   };
+  listFindings: {
+    parameters: {
+      query?: {
+        on?: string | undefined;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["Findings"] };
+      };
+      400: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
   getHorizon: {
     parameters: {
       query?: {
@@ -483,6 +1122,90 @@ export interface operations {
         content: { "application/json": components["schemas"]["HorizonAnswer"] };
       };
       400: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  commitImport: {
+    parameters: {
+      query?: {
+        profile?: string | undefined;
+        basis?: string | undefined;
+        by?: string | undefined;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: { "text/csv": string };
+    };
+    responses: {
+      201: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["Report"] };
+      };
+      403: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      409: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      413: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      415: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      422: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  previewImport: {
+    parameters: {
+      query?: {
+        profile?: string | undefined;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: { "text/csv": string };
+    };
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["Report"] };
+      };
+      403: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      413: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      415: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      422: {
         headers: { [name: string]: unknown };
         content: { "application/problem+json": components["schemas"]["Problem"] };
       };
@@ -517,6 +1240,285 @@ export interface operations {
       503: {
         headers: { [name: string]: unknown };
         content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  listPlans: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["PlanList"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  createPlan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["PlanInput"] };
+    };
+    responses: {
+      201: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["PlanAnswer"] };
+      };
+      400: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      403: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      415: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  previewPlan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["PlanInput"] };
+    };
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["ScheduleAnswer"] };
+      };
+      400: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      415: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      422: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  getPlan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["PlanAnswer"] };
+      };
+      404: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  changePlan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["PlanInput"] };
+    };
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["PlanAnswer"] };
+      };
+      400: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      403: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      404: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      409: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  deletePlan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": unknown };
+      };
+      403: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      404: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      409: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  commitPlan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["CommitBody"] };
+    };
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["PlanAnswer"] };
+      };
+      400: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      403: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      404: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      409: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      422: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  withdrawPlan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: { "application/json": components["schemas"]["WithdrawBody"] };
+    };
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["PlanAnswer"] };
+      };
+      400: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      403: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      404: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      409: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  listProfiles: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["ProfileList"] };
       };
     };
   };

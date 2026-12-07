@@ -12,6 +12,7 @@ use super::ids::{PlaceKey, Role};
 use super::{Content, Fact, Subject};
 use crate::Refusal;
 use crate::derivation::de;
+use crate::query::Entry;
 
 /// Every fact recorded, in record order.
 #[derive(Debug, Clone, Default)]
@@ -29,6 +30,8 @@ pub struct View {
     pub devices: BTreeMap<Uuid, Device>,
     /// Each device's Eichfrist.
     pub fristen: BTreeMap<Uuid, FristState>,
+    /// Each place's building: the latest recorded installation that states one.
+    pub buildings: BTreeMap<PlaceKey, String>,
 }
 
 impl Register {
@@ -86,7 +89,14 @@ impl Register {
         let subjects: HashMap<Uuid, Subject> = known.iter().map(|f| (f.id, f.content.subject())).collect();
         let mut by_device: BTreeMap<Uuid, Vec<Fact>> = BTreeMap::new();
         let mut view = View::default();
-        for f in effective_facts(known.iter().copied()) {
+        let mut effective = effective_facts(known.iter().copied());
+        effective.sort_by_key(|f| (f.recorded_at, f.id));
+        for f in &effective {
+            if let Content::Installed { place, building: Some(b), .. } = &f.content {
+                view.buildings.insert(place.clone(), b.clone());
+            }
+        }
+        for f in effective {
             match subject_of(&f, |id| subjects.get(&id).copied()) {
                 Some(Subject::Bauart(_)) => view.add_bauart(&f.content)?,
                 Some(Subject::Device(d)) => by_device.entry(d).or_default().push(f),
@@ -219,6 +229,17 @@ impl View {
                 || id.external_ids.iter().any(|e| format!("{}/{}/{}", e.owner, e.kind, e.id) == key);
             hit.then_some(d.id)
         })
+    }
+
+    /// Every device as a query sees it on `on`, by id. The ERP's claim is not a fact, so a
+    /// store adds it.
+    pub fn entries(&self, on: Date) -> Vec<Entry> {
+        self.devices
+            .values()
+            .filter_map(|d| {
+                Some(Entry::of(d, self.bauarten.get(&d.identity.bauart)?, self.fristen.get(&d.id), on))
+            })
+            .collect()
     }
 
     /// What is installed at a place on `day`, by role.

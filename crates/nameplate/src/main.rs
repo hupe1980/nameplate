@@ -3,6 +3,10 @@
 //! Every subcommand builds a `nameplate.rule/1` request and prints the answer: the
 //! Herleitung as German text, or with `--json` the contract's bytes, identical to what
 //! the browser module returns. `nameplate rule` reads a request from stdin.
+//! `nameplate import` checks an ERP export offline, `nameplate profile` drafts a profile
+//! for one ([`import`]).
+
+mod import;
 
 use std::fmt::Write as _;
 use std::io::{IsTerminal, Read, Write};
@@ -40,6 +44,22 @@ enum Command {
     },
     /// Eine Anfrage nameplate.rule/1 von stdin beantworten (JSON hinein, JSON hinaus).
     Rule,
+    /// Einen ERP-Export offline prüfen: was liest das Profil, was weist es ab?
+    Import {
+        /// Die Datei (CSV).
+        file: std::path::PathBuf,
+        /// Das Profil: standard, sap-isu oder eine .toml-Datei.
+        #[arg(long, default_value = "standard")]
+        profile: String,
+        /// Die Antwort als JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Ein Profil für einen ERP-Export vorschlagen: TOML auf stdout, Hinweise auf stderr.
+    Profile {
+        /// Die Datei (CSV).
+        file: std::path::PathBuf,
+    },
 }
 
 #[derive(Args)]
@@ -164,6 +184,8 @@ fn main() -> ExitCode {
             let _ = std::io::stdout().write_all(answer.as_bytes());
             return if answer.contains(r#""refused":"#) { ExitCode::from(1) } else { ExitCode::SUCCESS };
         }
+        Command::Import { file, profile, json } => return import::check(&file, &profile, json),
+        Command::Profile { file } => return import::propose_profile(&file),
         Command::Eichfrist(a) => {
             let json = a.json;
             match eichfrist(a) {
@@ -231,8 +253,8 @@ fn eichfrist(a: EichfristArgs) -> Result<Value, String> {
     }
     if let (Some(p), Some(j)) = (a.tests_began, a.extended) {
         r.insert(
-            "extension".into(),
-            json!({"tests_began": p, "years": j, "decided": a.bescheid, "lot": a.lot}),
+            "extensions".into(),
+            json!([{"tests_began": p, "years": j, "decided": a.bescheid, "lot": a.lot}]),
         );
     }
     Ok(Value::Object(r))

@@ -1,6 +1,6 @@
 {
  "id": "H04-fristen",
- "about": "Eichfristen aus Fakten: Kennzeichnung, Nacheichung, vorzeitiges Ende, Los, Antrag",
+ "about": "Eichfristen aus Fakten: Kennzeichnung, Nacheichung, vorzeitiges Ende, Los und Folgelos, Antrag, erste Eichung nach Erfassung",
  "steps": [
   {
    "id": "00000000-0000-7000-8000-0f0000000001",
@@ -175,6 +175,37 @@
    "source": "golden",
    "kind": "eichung",
    "device": "00000000-0000-7000-8000-0d0000000001"
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000011",
+   "recorded_at": "2028-06-01T08:00:00Z",
+   "effective": "2022-03-01",
+   "source": "golden",
+   "kind": "device-received",
+   "device": "00000000-0000-7000-8000-0d0000000007",
+   "bauart": "00000000-0000-7000-8000-0b0000000003",
+   "serial": "10000007",
+   "number": "W-7"
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000012",
+   "recorded_at": "2028-06-01T08:01:00Z",
+   "effective": "2024-05-15",
+   "source": "golden",
+   "kind": "eichung",
+   "device": "00000000-0000-7000-8000-0d0000000007"
+  },
+  {
+   "id": "00000000-0000-7000-8000-0f0000000013",
+   "recorded_at": "2030-09-01T08:00:00Z",
+   "effective": "2030-09-01",
+   "source": "golden",
+   "kind": "lot-extended",
+   "device": "00000000-0000-7000-8000-0d0000000003",
+   "tests_began": 2030,
+   "years": 2,
+   "decided": "2030-08-20",
+   "lot": "E10-00042-01-02"
   }
  ],
  "expect": [
@@ -227,8 +258,15 @@
   {
    "device": "00000000-0000-7000-8000-0d0000000003",
    "on": "2027-01-01",
+   "known_at": "2030-08-31T00:00:00Z",
    "last_day": "2030-12-31",
    "status": "valid"
+  },
+  {
+   "device": "00000000-0000-7000-8000-0d0000000003",
+   "on": "2031-01-01",
+   "last_day": "2032-12-31",
+   "status": "expiring"
   },
   {
    "device": "00000000-0000-7000-8000-0d0000000004",
@@ -245,6 +283,18 @@
   {
    "device": "00000000-0000-7000-8000-0d0000000006",
    "on": "2025-03-01",
+   "status": "valid"
+  },
+  {
+   "device": "00000000-0000-7000-8000-0d0000000007",
+   "on": "2024-06-01",
+   "known_at": "2028-06-01T08:00:30Z",
+   "status": "no-frist"
+  },
+  {
+   "device": "00000000-0000-7000-8000-0d0000000007",
+   "on": "2024-06-01",
+   "last_day": "2030-12-31",
    "status": "valid"
   }
  ]

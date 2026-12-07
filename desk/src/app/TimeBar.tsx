@@ -28,7 +28,7 @@ import { t } from "../i18n/de.ts";
 
 const BERLIN = "Europe/Berlin";
 
-function Picker<T extends DateValue>(props: {
+export function Picker<T extends DateValue>(props: {
   label: string;
   value: T | null;
   onChange: (v: T | null) => void;

@@ -56,6 +56,8 @@ CREATE TABLE bauart (
     designation text NOT NULL,
     approval    text,
     content     jsonb NOT NULL,
+    -- The Anlage 7 row, for `zeile:` and `sparte:` in a query.
+    row         text GENERATED ALWAYS AS (content ->> 'row') STORED,
     CONSTRAINT bauart_known UNIQUE NULLS NOT DISTINCT (flag, designation, approval)
 );
 
@@ -88,8 +90,12 @@ CREATE TABLE place (
     id   bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     melo text UNIQUE,
     site text UNIQUE,
+    -- The house the place is in (the ERP's Anschlussobjekt), as the latest installed fact
+    -- or import stated it: an opaque key, never an address. A plan bundles by it.
+    building text CHECK (building ~ '^[A-Za-z0-9._/-]{1,64}$'),
     CHECK ((melo IS NULL) <> (site IS NULL))
 );
+CREATE INDEX place_building ON place (building) WHERE building IS NOT NULL;
 
 CREATE TABLE installation (
     id        bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -133,14 +139,56 @@ CREATE TABLE frist (
     due            date,
     rule_version   text NOT NULL,
     digest         char(64) NOT NULL,
-    reason         text,
+    -- Why there is no Frist, as a code: what the checks `no-basis` and `no-start` read.
+    gap            text CHECK (gap IN ('no-basis', 'no-start', 'exempt')),
     derivation     jsonb,
     -- Copied from the device, so that the horizon counts one index and joins nothing.
     bauart_id      uuid NOT NULL REFERENCES bauart (id),
-    on_books       boolean NOT NULL
-);
-CREATE INDEX frist_due ON frist (due, device_id);
+    on_books       boolean NOT NULL,
+    -- When `due` last changed, under the writers' clock lock: a plan's late visits are those
+    -- late at its commit and those whose Frist moved since.
+    due_moved      timestamptz NOT NULL DEFAULT clock_timestamp()
+)
+-- The derivation (about 1.4 KB) goes out of line: lists and counts scan narrow rows, and
+-- only the device page reads it. Inline, it made the table seven times larger.
+WITH (toast_tuple_target = 128);
+-- The order of every device list: by due day, none last, then id (keyset paging).
+CREATE INDEX frist_due ON frist ((coalesce(due, 'infinity'::date)), device_id);
 CREATE INDEX frist_horizon ON frist (bauart_id, due) WHERE on_books;
+-- The few devices the checks find beyond the due order: an early end or no Frist at all.
+CREATE INDEX frist_unusual ON frist (device_id) WHERE on_books AND (ended_early_on IS NOT NULL OR gap IN ('no-basis', 'no-start'));
+CREATE INDEX frist_moved ON frist (due_moved);
+
+-- One row per committed Abgleich: which file, read by which profile, committed by whom.
+-- Every fact it recorded has the source `import:<id>`. Digests and counts only: no cell of
+-- the file is kept here. History like `fact`.
+CREATE TABLE import (
+    id             uuid PRIMARY KEY,
+    committed_at   timestamptz NOT NULL,
+    committed_by   text NOT NULL CHECK (length(committed_by) BETWEEN 1 AND 64),
+    profile        text NOT NULL,
+    profile_digest char(64) NOT NULL,
+    file_digest    char(64) NOT NULL,
+    rows           integer NOT NULL CHECK (rows >= 0),
+    facts          integer NOT NULL CHECK (facts >= 0),
+    counts         jsonb NOT NULL
+);
+CREATE INDEX import_file ON import (file_digest, committed_at);
+CREATE TRIGGER import_append_only BEFORE UPDATE OR DELETE ON import
+    FOR EACH ROW EXECUTE FUNCTION fact_is_history();
+CREATE TRIGGER import_no_truncate BEFORE TRUNCATE ON import
+    FOR EACH STATEMENT EXECUTE FUNCTION fact_is_history();
+
+-- The ERP's last stated Eichfrist per device, from the last committed import whose row gave
+-- one: a day or a year. It is the ERP's claim, compared with the derived Frist (the Befund
+-- `erp-differs`) and never an input to the derivation. A later import replaces it.
+CREATE TABLE erp_claim (
+    device_id uuid PRIMARY KEY REFERENCES device (id),
+    day       date,
+    year      int2,
+    import_id uuid NOT NULL REFERENCES import (id),
+    CHECK ((day IS NULL) <> (year IS NULL))
+);
 
 -- The events the register emits (CloudEvents 1.0, `nameplate-events`), appended in the
 -- transaction that records their cause: a transactional outbox. `seq` orders them and is
@@ -186,6 +234,100 @@ BEGIN
 END $$;
 CREATE TRIGGER webhook_forward BEFORE UPDATE ON webhook_delivery FOR EACH ROW EXECUTE FUNCTION webhook_forward();
 
+-- Pläne: nameplate's own work product, never facts (ADR-10). A draft holds its settings
+-- only; its schedule is computed when read. A commit freezes the schedule into visits and
+-- members, gives the plan its number and records sign and time; from then on the plan is
+-- never changed, only withdrawn beside it (SR-002 of 005).
+CREATE SEQUENCE plan_number AS integer;
+CREATE TABLE plan (
+    id            uuid PRIMARY KEY,
+    number        integer UNIQUE,
+    title         text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 120 AND title !~ '[[:cntrl:]]'),
+    reason        text NOT NULL CHECK (reason IN ('turnuswechsel', 'imsys', 'fernauslesung', 'wartung')),
+    scope         text NOT NULL CHECK (char_length(scope) <= 1000),
+    start         date NOT NULL CHECK (extract(day FROM start) = 1),
+    capacity      integer NOT NULL CHECK (capacity BETWEEN 1 AND 100000),
+    compare       integer CHECK (compare BETWEEN 1 AND 100000),
+    bundle        boolean NOT NULL,
+    target        date,
+    notice        date CHECK (reason <> 'imsys' OR notice IS NOT NULL),
+    state         text NOT NULL CHECK (state IN ('draft', 'committed', 'withdrawn')),
+    changed_at    timestamptz NOT NULL,
+    committed_at  timestamptz,
+    committed_by  text CHECK (char_length(committed_by) BETWEEN 1 AND 16 AND committed_by !~ '[[:cntrl:]]'),
+    withdrawn_at  timestamptz,
+    withdrawn_by  text CHECK (char_length(withdrawn_by) BETWEEN 1 AND 16 AND withdrawn_by !~ '[[:cntrl:]]'),
+    withdrawn_why text CHECK (char_length(withdrawn_why) BETWEEN 1 AND 500 AND withdrawn_why !~ '[[:cntrl:]]'),
+    CHECK ((state = 'draft') = (number IS NULL)),
+    CHECK ((state = 'draft') = (committed_at IS NULL) AND (committed_at IS NULL) = (committed_by IS NULL)),
+    CHECK ((state = 'withdrawn') = (withdrawn_at IS NOT NULL)
+           AND (withdrawn_at IS NULL) = (withdrawn_by IS NULL)
+           AND (withdrawn_at IS NULL) = (withdrawn_why IS NULL))
+);
+
+-- A committed plan's visits in schedule order: a month, or none when it did not fit.
+CREATE TABLE plan_visit (
+    plan_id  uuid NOT NULL REFERENCES plan (id),
+    n        integer NOT NULL CHECK (n >= 1),
+    month    date CHECK (extract(day FROM month) = 1),
+    key      text NOT NULL,
+    deadline date,
+    PRIMARY KEY (plan_id, n)
+);
+
+-- The devices a committed plan visits, each once, with its deadline then.
+CREATE TABLE plan_member (
+    plan_id   uuid NOT NULL,
+    visit     integer NOT NULL,
+    device_id uuid NOT NULL,
+    deadline  date,
+    -- Its Frist at the commit: what the horizon counts unless `frist.due_moved` says otherwise.
+    due       date,
+    PRIMARY KEY (plan_id, device_id),
+    FOREIGN KEY (plan_id, visit) REFERENCES plan_visit (plan_id, n)
+);
+CREATE INDEX plan_member_device ON plan_member (device_id, plan_id);
+
+-- What the runtime role may do with a plan: change and delete a draft; commit it once;
+-- withdraw a committed one once. Visits and members are written only into a draft (the
+-- commit's own transaction, before the state turns) and never changed after.
+CREATE FUNCTION plan_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_TABLE_NAME = 'plan' THEN
+        IF TG_OP = 'DELETE' THEN
+            IF OLD.state <> 'draft' THEN
+                RAISE EXCEPTION 'plan %: only a draft can be deleted', OLD.id USING ERRCODE = 'insufficient_privilege';
+            END IF;
+            RETURN OLD;
+        END IF;
+        IF OLD.state = 'draft' AND NEW.state IN ('draft', 'committed') THEN
+            RETURN NEW;
+        END IF;
+        IF OLD.state = 'committed' AND NEW.state = 'withdrawn'
+           AND (NEW.id, NEW.number, NEW.title, NEW.reason, NEW.scope, NEW.start, NEW.capacity, NEW.compare,
+                NEW.bundle, NEW.target, NEW.notice, NEW.changed_at, NEW.committed_at, NEW.committed_by)
+               IS NOT DISTINCT FROM
+               (OLD.id, OLD.number, OLD.title, OLD.reason, OLD.scope, OLD.start, OLD.capacity, OLD.compare,
+                OLD.bundle, OLD.target, OLD.notice, OLD.changed_at, OLD.committed_at, OLD.committed_by) THEN
+            RETURN NEW;
+        END IF;
+        RAISE EXCEPTION 'plan %: a % plan is not changed', OLD.id, OLD.state USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF TG_OP = 'INSERT' THEN
+        IF (SELECT state FROM plan WHERE id = NEW.plan_id) IS DISTINCT FROM 'draft' THEN
+            RAISE EXCEPTION 'plan %: visits are written only at the commit', NEW.plan_id USING ERRCODE = 'insufficient_privilege';
+        END IF;
+        RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'a committed plan is frozen: % refused', TG_OP USING ERRCODE = 'insufficient_privilege';
+END $$;
+CREATE TRIGGER plan_guard BEFORE UPDATE OR DELETE ON plan FOR EACH ROW EXECUTE FUNCTION plan_guard();
+CREATE TRIGGER plan_visit_frozen BEFORE INSERT OR UPDATE OR DELETE ON plan_visit FOR EACH ROW EXECUTE FUNCTION plan_guard();
+CREATE TRIGGER plan_member_frozen BEFORE INSERT OR UPDATE OR DELETE ON plan_member FOR EACH ROW EXECUTE FUNCTION plan_guard();
+CREATE TRIGGER plan_no_truncate BEFORE TRUNCATE ON plan FOR EACH STATEMENT EXECUTE FUNCTION fact_is_history();
+CREATE TRIGGER plan_visit_no_truncate BEFORE TRUNCATE ON plan_visit FOR EACH STATEMENT EXECUTE FUNCTION fact_is_history();
+CREATE TRIGGER plan_member_no_truncate BEFORE TRUNCATE ON plan_member FOR EACH STATEMENT EXECUTE FUNCTION fact_is_history();
+
 -- The runtime role: history (facts, events) is insert-only, installations may only be
 -- closed, the webhook cursor only moves forward.
 GRANT USAGE ON SCHEMA public TO nameplate_app;
@@ -193,9 +335,16 @@ GRANT SELECT, UPDATE ON clock TO nameplate_app;
 GRANT SELECT, INSERT ON fact TO nameplate_app;
 GRANT SELECT, INSERT, UPDATE ON installation TO nameplate_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON bauart, device, external_id, frist TO nameplate_app;
-GRANT SELECT, INSERT ON place TO nameplate_app;
+GRANT SELECT, INSERT, UPDATE (building) ON place TO nameplate_app;
 GRANT SELECT, INSERT ON event_outbox TO nameplate_app;
+GRANT SELECT, INSERT ON import TO nameplate_app;
+GRANT SELECT, INSERT, UPDATE ON erp_claim TO nameplate_app;
 GRANT SELECT, UPDATE ON webhook_delivery TO nameplate_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON plan TO nameplate_app;
+GRANT SELECT, INSERT ON plan_visit, plan_member TO nameplate_app;
+GRANT USAGE ON SEQUENCE plan_number TO nameplate_app;
+-- A commit analyses the plan tables at once (MAINTAIN: VACUUM, ANALYZE, REINDEX; never a change of rows).
+GRANT MAINTAIN ON plan, plan_visit, plan_member TO nameplate_app;
 -- Statistics after a bulk load (`seed`): MAINTAIN lets it ANALYZE, and changes no row.
 -- Without it ANALYZE skips every table and the planner guesses on an empty one.
 GRANT MAINTAIN ON ALL TABLES IN SCHEMA public TO nameplate_app;

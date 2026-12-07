@@ -56,7 +56,7 @@ async fn tools(app: &axum::Router) -> Vec<Value> {
 
 #[tokio::test]
 async fn the_handshake_and_the_tools_are_read_only_and_typed() {
-    let app = nameplated::mcp::router(Api { store: lazy_store(), today: None });
+    let app = nameplated::mcp::router(Api::new(lazy_store()));
     let init = call(
         "initialize",
         &json!({"protocolVersion": REVISION, "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}}),
@@ -70,7 +70,10 @@ async fn the_handshake_and_the_tools_are_read_only_and_typed() {
     let tools = tools(&app).await;
     let mut names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
     names.sort_unstable();
-    assert_eq!(names, ["device", "due", "horizon", "place", "search"]);
+    assert_eq!(
+        names,
+        ["device", "find_devices", "get_plan", "horizon", "list_findings", "list_plans", "place", "search"]
+    );
     for t in &tools {
         assert_eq!(t["annotations"]["readOnlyHint"], true, "{}", t["name"]);
         assert_eq!(t["inputSchema"]["type"], "object", "{}", t["name"]);
@@ -92,15 +95,41 @@ async fn a_tool_answers_what_rest_answers_in_its_declared_shape() {
     )
     .expect("facts");
     db.store.record(&facts).await.map_err(|(_, e)| e.to_string()).expect("recorded");
-    let a = Api { store: db.store.clone(), today: Some("2026-11-02".parse().unwrap()) };
+    let draft = db
+        .store
+        .save_plan(
+            None,
+            nameplate_core::plan::PlanSettings {
+                title: "Strom 2027".into(),
+                reason: nameplate_core::plan::Reason::Turnuswechsel,
+                scope: "hersteller:EMH".into(),
+                start: nameplate_core::plan::Month::parse("2026-12").unwrap(),
+                capacity: 10,
+                compare: None,
+                bundle: true,
+                target: None,
+                notice: None,
+            },
+        )
+        .await
+        .expect("draft");
+    let plan_path = format!("/api/v1/plans/{}", draft.id);
+    let a = Api { today: Some("2026-11-02".parse().unwrap()), ..Api::new(db.store.clone()) };
     let (mcp, rest) = (nameplated::mcp::router(a.clone()), api::router(a));
     let tools = tools(&mcp).await;
 
     for (tool, args, path) in [
         ("device", json!({"key": "Z-1"}), "/api/v1/devices/Z-1"),
         ("horizon", json!({}), "/api/v1/horizon"),
-        ("due", json!({"stock": true, "year": 2032}), "/api/v1/due?stock=true&year=2032"),
+        (
+            "find_devices",
+            json!({"q": "hersteller:EMH ist:lager", "limit": 5}),
+            "/api/v1/devices?q=hersteller%3AEMH%20ist%3Alager&limit=5",
+        ),
+        ("list_findings", json!({}), "/api/v1/findings"),
         ("search", json!({"q": "EMH:12345678"}), "/api/v1/search?q=EMH:12345678"),
+        ("list_plans", json!({}), "/api/v1/plans"),
+        ("get_plan", json!({"id": draft.id}), plan_path.as_str()),
     ] {
         let (status, answer) =
             rpc(&mcp, "127.0.0.1", &call("tools/call", &json!({"name": tool, "arguments": args}))).await;
@@ -136,4 +165,14 @@ async fn a_tool_answers_what_rest_answers_in_its_declared_shape() {
         answer["result"]["content"][0]["text"].as_str().is_some_and(|t| t.starts_with("device-unknown:")),
         "{answer}"
     );
+    // A malformed query is a tool error with its position. [004-befunde/SR-001]
+    let (_, answer) = rpc(
+        &mcp,
+        "127.0.0.1",
+        &call("tools/call", &json!({"name": "find_devices", "arguments": {"q": "frsit:2027"}})),
+    )
+    .await;
+    assert_eq!(answer["result"]["isError"], true, "{answer}");
+    let text = answer["result"]["content"][0]["text"].as_str().unwrap_or_default();
+    assert!(text.starts_with("query-invalid (Stelle 1):") && text.contains("frist"), "{text}");
 }

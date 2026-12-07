@@ -38,8 +38,17 @@ export function Shell() {
           <Link to="/" activeOptions={{ exact: true, includeSearch: false }}>
             {t.nav.horizon}
           </Link>
-          <Link to="/faellig" activeOptions={{ includeSearch: false }}>
-            {t.nav.due}
+          <Link to="/befunde" activeOptions={{ includeSearch: false }}>
+            {t.nav.findings}
+          </Link>
+          <Link to="/geraete" activeOptions={{ includeSearch: false }}>
+            {t.nav.devices}
+          </Link>
+          <Link to="/plaene" activeOptions={{ includeSearch: false }}>
+            {t.nav.plans}
+          </Link>
+          <Link to="/abgleich" activeOptions={{ includeSearch: false }}>
+            {t.nav.import}
           </Link>
         </nav>
         <button type="button" className="search-open" onClick={() => setSearching(true)}>

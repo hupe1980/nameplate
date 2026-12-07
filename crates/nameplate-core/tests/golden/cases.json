@@ -131,14 +131,41 @@
    "start": {
     "marking": "M18"
    },
-   "extension": {
-    "tests_began": 2026,
-    "years": 2
-   }
+   "extensions": [
+    {
+     "tests_began": 2026,
+     "years": 2
+    }
+   ]
   },
   "expect": {
    "/eichfrist/last_day": "2028-12-31",
    "/derivation/value": "2028-12-31"
+  }
+ },
+ {
+  "id": "W6b",
+  "source": "worked 6 (follow-up extension)",
+  "request": {
+   "op": "eichfrist",
+   "row": "6.3",
+   "start": {
+    "marking": "M18"
+   },
+   "extensions": [
+    {
+     "tests_began": 2026,
+     "years": 2
+    },
+    {
+     "tests_began": 2028,
+     "years": 2
+    }
+   ]
+  },
+  "expect": {
+   "/eichfrist/last_day": "2030-12-31",
+   "/derivation/value": "2030-12-31"
   }
  },
  {
@@ -611,10 +638,12 @@
    "start": {
     "marking": "2018"
    },
-   "extension": {
-    "tests_began": 2026,
-    "years": 2
-   }
+   "extensions": [
+    {
+     "tests_began": 2026,
+     "years": 2
+    }
+   ]
   },
   "expect": {
    "/eichfrist/last_day": "2028-12-31"
@@ -629,10 +658,12 @@
    "start": {
     "marking": "2016"
    },
-   "extension": {
-    "tests_began": 2024,
-    "years": 4
-   }
+   "extensions": [
+    {
+     "tests_began": 2024,
+     "years": 4
+    }
+   ]
   },
   "expect": {
    "/eichfrist/last_day": "2028-12-31"
@@ -647,10 +678,12 @@
    "start": {
     "marking": "2010"
    },
-   "extension": {
-    "tests_began": 2025,
-    "years": 5
-   }
+   "extensions": [
+    {
+     "tests_began": 2025,
+     "years": 5
+    }
+   ]
   },
   "expect": {
    "/eichfrist/last_day": "2030-12-31"

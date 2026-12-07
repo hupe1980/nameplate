@@ -202,15 +202,15 @@ pub struct Case {
     pub early_end: Option<(Date, u8)>,
     /// An application for Eichung: the day, and the day of the authority's check.
     pub application: Option<(Date, Option<Date>)>,
-    /// A lot decision.
-    pub extension: Option<Extension>,
+    /// Lot decisions, in the order they were made; a follow-up extends the previous one.
+    pub extensions: Vec<Extension>,
 }
 
 impl Case {
     /// A case with a period and a start only.
     #[must_use]
     pub fn new(frist: Frist, start: Start) -> Self {
-        Self { frist, start, early_end: None, application: None, extension: None }
+        Self { frist, start, early_end: None, application: None, extensions: Vec::new() }
     }
 }
 
@@ -229,7 +229,7 @@ pub struct Eichfrist {
     /// The day the Eichfrist ended early (MessEG § 37 Abs. 2).
     #[serde(rename = "ended_early_on", serialize_with = "crate::derivation::iso_opt")]
     pub ended_early_on: Option<Date>,
-    /// Whether an application was timely under MessEG § 38 S. 1; `None` without one.
+    /// Whether an application was timely under MessEG § 38 Satz 1; `None` without one.
     #[serde(rename = "timely_application")]
     pub timely: Option<bool>,
     /// The last day the device may be used; `None` when no end is set.
@@ -361,6 +361,11 @@ pub fn derive(case: &Case) -> Result<(Eichfrist, Derivation), Refusal> {
             }
             _ => (citations::MESSEV_34_2_1, "endet erst mit dem Ende dieses Jahres"),
         };
+        debug_assert_eq!(
+            g.end_rule().map(Endregel::citation),
+            Some(citation.reference),
+            "the quoted sentence is metering's"
+        );
         let arithmetic_text = match &case.start {
             Start::Marking(_) if duration.at_least_a_year() => {
                 format!("im Jahr {}", arithmetic.year())
@@ -375,29 +380,43 @@ pub fn derive(case: &Case) -> Result<(Eichfrist, Derivation), Refusal> {
     }
     result.last_day = g.last_day();
 
-    // 4. A lot decision.
-    if let Some(v) = &case.extension {
+    // 4. Lot decisions, each extending the end the previous one left.
+    for v in &case.extensions {
         let Some(last) = g.last_day() else {
             return Err(Refusal::new(
                 "extension-invalid",
-                "extension",
+                "extensions",
                 "Ein nicht befristetes Gerät kann nicht verlängert werden.",
             ));
         };
-        check_year(v.tests_began, "extension.tests_began")?;
+        check_year(v.tests_began, "extensions.tests_began")?;
         if v.years == 0 || v.tests_began > last.year() {
             return Err(Refusal::new(
                 "extension-invalid",
-                "extension",
+                "extensions",
                 format!(
                     "Eine Verlängerung braucht mindestens ein Jahr und einen Prüfbeginn spätestens im Jahr {}.",
                     last.year()
                 ),
             ));
         }
-        let expiry = Date::new(v.tests_began, 12, 31).map_err(|_| calendar())?;
-        g = Gueltigkeit::new(MFrist::Jahre(v.years), Fristbeginn::Eichung(expiry)).map_err(|_| calendar())?;
-        let new = g.last_day().ok_or_else(calendar)?;
+        // GM-VA SPV: the years count from the end of the year the tests began. metering
+        // records it as the authority's extension (MessEV § 35 Satz 1): end rule and the § 38
+        // deadline follow the new end.
+        let new =
+            Date::new(v.tests_began.saturating_add(i16::from(v.years)), 12, 31).map_err(|_| calendar())?;
+        g = g.with_extension(new).map_err(|e| match e {
+            EichfristError::ExtensionNotLater { last_day } => Refusal::new(
+                "extension-invalid",
+                "extensions",
+                format!(
+                    "Die Verlängerung bis {} endet nicht nach der Eichfrist ({}).",
+                    de(Some(new)),
+                    de(Some(last_day))
+                ),
+            ),
+            _ => calendar(),
+        })?;
         let mut s = Step::new(
             citations::GMVA_1_EXTENSION,
             format!(
@@ -418,7 +437,7 @@ pub fn derive(case: &Case) -> Result<(Eichfrist, Derivation), Refusal> {
         result.last_day = Some(new);
     }
 
-    // 5. An application (MessEG § 38 S. 1).
+    // 5. An application (MessEG § 38 Satz 1).
     if let Some((applied, checked)) = case.application {
         let applied = check_date(applied, "application.applied")?;
         if result.last_day.is_some() {
@@ -431,7 +450,7 @@ pub fn derive(case: &Case) -> Result<(Eichfrist, Derivation), Refusal> {
                 None => None,
             };
             g = g.with_application(applied, check_ts);
-            // MessEG § 38 S. 1: metering decides timeliness (ten weeks before the last day).
+            // MessEG § 38 Satz 1: metering decides timeliness (ten weeks before the last day).
             let latest = g.latest_application_day().ok_or_else(calendar)?;
             let timely = g.application_timely().unwrap_or(false);
             result.timely = Some(timely);
@@ -603,11 +622,7 @@ fn start_step(start: &Start, beginn: Beginn) -> Result<Step, Refusal> {
             ));
         }
     };
-    debug_assert_eq!(
-        citation.reference.replace(" S. ", " Satz "),
-        beginn.rule.citation(),
-        "the quoted sentence is metering's"
-    );
+    debug_assert_eq!(citation.reference, beginn.rule.citation(), "the quoted sentence is metering's");
     let result = match start {
         Start::Marking(k) if beginn.rule == Beginnregel::Kennzeichnungsjahr => {
             format!("Fristbeginn {}", k.year)

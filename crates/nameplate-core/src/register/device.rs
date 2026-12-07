@@ -29,12 +29,15 @@ pub struct Bauart {
     pub approval: Option<String>,
     /// Where its devices' period comes from; `None` when the Bauart sets none.
     pub frist: Option<Frist>,
+    /// Why it is no measuring instrument under the Eichrecht, if it is none.
+    pub exempt: Option<String>,
 }
 
 impl Bauart {
     /// The Bauart a checked `bauart-recorded` content describes.
     pub fn from_content(content: &Content) -> Option<Self> {
-        let Content::BauartRecorded { bauart, flag, designation, approval, row, period } = content else {
+        let Content::BauartRecorded { bauart, flag, designation, approval, row, period, exempt } = content
+        else {
             return None;
         };
         let frist = match (row, period) {
@@ -55,6 +58,7 @@ impl Bauart {
             designation: designation.clone(),
             approval: approval.clone(),
             frist,
+            exempt: exempt.clone(),
         })
     }
 }
@@ -85,6 +89,9 @@ pub struct Identity {
     /// The day of receipt.
     #[serde(serialize_with = "crate::derivation::iso")]
     pub received: Date,
+    /// The `device-received` fact, which a correction of the receipt cites.
+    #[serde(skip)]
+    pub fact: Uuid,
 }
 
 /// An installation over `[from, until)` in days.
@@ -102,6 +109,9 @@ pub struct Installation {
     pub until: Option<Date>,
     /// The `installed` fact.
     pub fact: Uuid,
+    /// The place's building as that fact stated it (its Anschlussobjekt).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub building: Option<String>,
 }
 
 impl Installation {
@@ -298,6 +308,7 @@ impl Device {
                 placed_on_market: *placed_on_market,
                 external_ids: external_ids.clone(),
                 received: first.effective,
+                fact: first.id,
             },
             installations: Vec::new(),
             eichungen: Vec::new(),
@@ -329,7 +340,7 @@ impl Device {
                         format!("Das Gerät {id} ist schon erfasst."),
                     ));
                 }
-                Content::Installed { place, role, .. } => {
+                Content::Installed { place, role, building, .. } => {
                     if let Some(r) = dev.retired {
                         return Err(refuse(
                             "device-retired",
@@ -357,6 +368,7 @@ impl Device {
                         from: f.effective,
                         until: None,
                         fact: f.id,
+                        building: building.clone(),
                     });
                 }
                 Content::Removed { .. } => {

@@ -38,7 +38,7 @@ Gerät, dessen Frist sie verschiebt, mit `"cause": {"kind": "rederive"}`.
     "device": "0126ad18-c250-71a8-8612-173bf5d1682b", "number": "E-0015034", "on": "2026-11-02",
     "before": { "due": "2026-12-31", "last_day": "2026-12-31", "status": "expiring" },
     "after":  { "due": "2031-12-31", "last_day": "2031-12-31", "status": "valid" },
-    "rule_version": { "nameplate": "0.0.1", "metering": "0.32", "MessEG": "2024-10-23",
+    "rule_version": { "nameplate": "0.2.0", "metering": "0.33", "MessEG": "2024-10-23",
                       "MessEV": "2024-12-11", "GM-VA SPV": "2023-11-07" },
     "cause": { "kind": "fact", "fact": "0193f1d2-7c4a-7b21-9e3a-5c1d2e3f4a5b" } } }
 ```

@@ -26,6 +26,7 @@ erscheinen in keinem Log.
 | `NAMEPLATE_DESK_DIR` | der gebaute Schreibtisch | `desk/dist` |
 | `NAMEPLATE_LOG` | Filter im `tracing`-Format, z. B. `info,nameplated=debug` | `info` |
 | `NAMEPLATE_LOG_FORMAT` | `json` oder `text` | `json`, außer im Terminal |
+| `NAMEPLATE_PROFILE_DIR` | Verzeichnis mit eigenen [Profilen](@/docs/abgleich.md#profile) (`*.toml`) für den Abgleich | – |
 | `NAMEPLATE_WEBHOOK_URL` | Empfänger der [Ereignisse](@/docs/ereignisse.md#zugestellt-webhooks) | aus |
 | `NAMEPLATE_WEBHOOK_SECRET` / `_FILE` | Schlüssel `whsec_…` zum Signieren | – |
 
@@ -37,8 +38,8 @@ nameplate braucht PostgreSQL 18 und zwei Rollen:
   so, einmal, bei einer leeren Datenbank.
 - **`nameplate_app`** ist die Rolle im Betrieb. Sie darf lesen und Fakten anhängen, aber keinen
   Fakt ändern oder löschen und kein Schema anfassen. Das Register ist auch dann nur
-  anhängend, wenn jemand im Code einen Fehler macht. Statistiken pflegen darf sie
-  (`MAINTAIN`), damit der Planer nach `nameplated seed` nicht raten muss.
+  anhängend, wenn jemand im Code einen Fehler macht. Die Statistiken der Pläne pflegen
+  darf sie (`MAINTAIN`), damit PostgreSQL nach dem Festschreiben nicht raten muss.
 
 `deploy/postgres/init.sql` legt die Laufzeitrolle an; `compose.yaml` zeigt ein vollständiges
 Setup für die Entwicklung. Ausschlussbedingungen in der Datenbank stellen sicher, dass nie zwei
@@ -51,7 +52,7 @@ erreicht keine Probe, eine Probe keinen Schreibtisch.
 
 | Pfad | Antwort |
 |---|---|
-| `GET /livez` | `200 {"name": "nameplated", "version": "0.0.1"}`, solange der Prozess lebt |
+| `GET /livez` | `200 {"name": "nameplated", "version": "0.2.0"}`, solange der Prozess lebt |
 | `GET /readyz` | `200 {"ready": true, "probes": {"postgres": {"state": "up"}}, "info": {…}}`, sonst `503` mit dem, worauf es wartet; `info.webhook` zeigt den Stand der Zustellung |
 
 Die Datenbank wird alle fünf Sekunden geprüft. Fällt sie aus, wird `/readyz` `503`, und
@@ -81,18 +82,26 @@ als `application/problem+json` (RFC 9457) mit `status`, `code` und einem deutsch
 
 ## Leistung
 
-Musterstadt ×20 sind 1.117.539 Geräte und 2.710.604 Fakten. `just perf` lädt sie in eine
+Musterstadt ×20 sind 1.117.261 Geräte und 2.711.259 Fakten. `just perf` lädt sie in eine
 eigene Datenbank, fragt jede Frage 21-mal über HTTP und nimmt den Median; eine Antwort, die
 nicht 200 ist, zählt als Fehler. Gemessen am 07.12.2026 auf einem Laptop (Apple M4 Pro,
 PostgreSQL 18 in Docker):
 
 | Frage | Budget | gemessen |
 |---|---|---|
-| eine Geräteseite | < 100 ms | 2 ms |
+| eine Geräteseite | < 100 ms | 4 ms |
 | Suche nach einer Kennung | < 100 ms | 1 ms |
-| eine Seite der Fälligkeitsliste | < 500 ms | 4 ms (die nächsten), 18 ms (ein Jahr) |
-| der Fristenhorizont | < 300 ms | 143 ms |
-| alle Fristen neu herleiten | < 10 min | 21 s |
+| die erste Seite aller Geräte, mit Gesamtzahl | < 500 ms | 30 ms |
+| `frist:2030` | < 500 ms | 58 ms |
+| `befund:überfällig sparte:gas` | < 500 ms | 146 ms |
+| `bauart:Muster* -hersteller:XMA ist:eingebaut` | < 500 ms | 395 ms |
+| alle acht Befunde mit den ältesten Fällen | < 500 ms | 336 ms |
+| der Fristenhorizont | < 300 ms | 151 ms |
+| ein Plan über 188.411 Geräte, Vorschau | < 2 s | 656 ms |
+| `plan:P-1`, mit Gesamtzahl | < 500 ms | 252 ms |
+| alle Befunde, mit diesem Plan | < 500 ms | 417 ms |
+| der Fristenhorizont, mit diesem Plan | < 300 ms | 160 ms |
+| alle Fristen neu herleiten | < 10 min | 43 s |
 
 Zwei Dinge halten das so: `nameplated seed` lässt danach `VACUUM (ANALYZE)` laufen, damit der
 Planer nicht auf leere Statistiken baut, und PostgreSQL in Docker braucht mehr als die

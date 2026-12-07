@@ -1,0 +1,51 @@
+# SAP IS-U / S/4HANA Utilities: the device view V_EGER (EGERS with EQUI and EGERH), exported
+# under its technical field names, as a GUI download (SE16, SQVI) or a background extract.
+#
+# Copy this profile and fill the two code tables: HERST is the manufacturer's name in your
+# system, MATNR the material number, which in IS-U decides the device category. Every value
+# that is not in a table is refused with the value, grouped, so the preview names the
+# entries still missing.
+profile = "nameplate.profile/1"
+name = "sap-isu"
+title = "SAP IS-U: Geräteexport (V_EGER)"
+
+[file]
+delimiter = ";"
+encoding = "windows-1252"
+dates = ["DD.MM.YYYY", "YYYYMMDD"]
+# SAP writes an empty date as 00000000 and an open time slice as 31.12.9999.
+empty = ["00000000", "99991231", "31.12.9999"]
+
+[fields]
+number = { column = "EQUNR", trim_zeros = true }
+serial = "GERAET"
+flag = { column = "HERST", codes = "hersteller" }
+designation = "TYPBZ"
+row = { column = "MATNR", codes = "anlage7" }
+marking = "BGLJAHR"
+place = "DEVLOC"
+# The connection object (Anschlussobjekt) of the device location, joined from EGPL; one visit
+# serves every place in it.
+building = { column = "HAUS", optional = true, trim_zeros = true }
+installed = "EINBDAT"
+removed = "AUSBDAT"
+
+[[external]]
+owner = "sap"
+kind = "equipment"
+column = "EQUNR"
+trim_zeros = true
+
+# Manufacturer as in HERST → FLAG code (DIN 43863-5, the FLAG association's list).
+[codes.hersteller]
+"EMH metering" = "EMH"
+"Itron" = "ITR"
+"Landis+Gyr" = "LGZ"
+"Elster" = "ELS"
+"Diehl Metering" = "HYD"
+"Kamstrup" = "KAM"
+"ZENNER" = "ZRI"
+"Sensus" = "SEN"
+
+# Material number → row of Anlage 7 (`nameplate anlage7` lists them). Your materials.
+[codes.anlage7]

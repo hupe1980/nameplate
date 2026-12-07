@@ -92,6 +92,10 @@ pub enum Content {
         /// A period set by an approval up to 2014, instead of a row.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         period: Option<ApprovalPeriod>,
+        /// Why the Bauart is no measuring instrument under the Eichrecht (a Steuerbox, a
+        /// modem), instead of a row or period: its devices have no Frist and no `no-basis`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        exempt: Option<String>,
     },
     /// A device is received; `effective` is the day of receipt.
     DeviceReceived {
@@ -137,6 +141,10 @@ pub enum Content {
         place: PlaceKey,
         /// The role.
         role: Role,
+        /// The place's building: an opaque key such as the ERP's Anschlussobjekt, never an
+        /// address. Stated, it is the place's building from now on.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        building: Option<String>,
     },
     /// Removed; `effective` is the first day no longer installed.
     Removed {
@@ -147,7 +155,7 @@ pub enum Content {
     Eichung {
         /// The device.
         device: Uuid,
-        /// Proven unused for more than a year after the previous end (MessEG § 37 Abs. 1 S. 3).
+        /// Proven unused for more than a year after the previous end (MessEG § 37 Abs. 1 Satz 3).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         unused_over_a_year: bool,
     },
@@ -164,7 +172,7 @@ pub enum Content {
         )]
         checked: Option<Date>,
     },
-    /// The Eichfrist ended early (MessEG § 37 Abs. 2 S. 1 Nr. 1–5).
+    /// The Eichfrist ended early (MessEG § 37 Abs. 2 Satz 1 Nr. 1–5).
     EarlyEnd {
         /// The device.
         device: Uuid,
@@ -271,16 +279,26 @@ impl Content {
     }
 
     /// Check every field and bring it to canonical form; `prefix` precedes field names.
-    fn check(&mut self, prefix: &str) -> Result<(), Refusal> {
+    pub(crate) fn check(&mut self, prefix: &str) -> Result<(), Refusal> {
         let f = |name: &str| format!("{prefix}{name}");
         match self {
-            Self::BauartRecorded { flag, designation, approval, row, period, .. } => {
+            Self::BauartRecorded { flag, designation, approval, row, period, exempt, .. } => {
                 *flag = Flag::parse(flag, &f("flag"))?.to_string();
                 *designation = free_text(designation, 64, &f("designation"), "Typ")?;
                 if let Some(a) = approval {
                     *a = free_text(a, 64, &f("approval"), "Zulassung")?;
                 }
                 check_period(row.as_deref(), period.as_mut(), &f)?;
+                if let Some(x) = exempt {
+                    if row.is_some() || period.is_some() {
+                        return Err(Refusal::new(
+                            "bauart-period",
+                            &f("exempt"),
+                            "Eine nicht eichpflichtige Bauart hat weder eine Zeile der Anlage 7 noch eine Frist.",
+                        ));
+                    }
+                    *x = free_text(x, 64, &f("exempt"), "Grund")?;
+                }
             }
             Self::DeviceReceived { serial, number, din, marking, external_ids, .. } => {
                 *serial = short_text(serial, 32, "serial-malformed", &f("serial"), "Seriennummer")?;
@@ -309,7 +327,10 @@ impl Content {
                 external_ids.sort();
                 external_ids.dedup();
             }
-            Self::Installed { place, .. } => {
+            Self::Installed { place, building, .. } => {
+                if let Some(b) = building {
+                    *b = building_key(b, &f("building"))?;
+                }
                 if let PlaceKey::Site(s) = place {
                     *place = PlaceKey::parse(s, &f("place.site"))?;
                     if matches!(place, PlaceKey::Melo(_)) {
@@ -527,6 +548,26 @@ fn ts_out<S: Serializer>(t: &Timestamp, s: S) -> Result<S::Ok, S::Error> {
     s.collect_str(t)
 }
 
+/// The longest building key.
+pub const MAX_BUILDING: usize = 64;
+
+/// A building key: 1–64 letters, digits and `-_./`. An address does not fit through: it
+/// has spaces, and nameplate keeps no addresses.
+pub fn building_key(s: &str, field: &str) -> Result<String, Refusal> {
+    let ok = (1..=MAX_BUILDING).contains(&s.chars().count())
+        && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/'));
+    if ok {
+        Ok(s.to_owned())
+    } else {
+        Err(Refusal::new(
+            "building-malformed",
+            field,
+            format!(
+                "Ein Gebäude ist ein Schlüssel aus 1 bis {MAX_BUILDING} Buchstaben, Ziffern und -_./, etwa die Nummer des Anschlussobjekts; keine Anschrift."
+            ),
+        ))
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -553,6 +594,8 @@ mod tests {
             (format!(r#""kind":"removed",{DEVICE},"name":"Erika""#), "fact-malformed", "name"),
             (format!(r#""kind":"installed",{DEVICE},"place":{{"melo":"DE1"}},"role":"meter""#), "place-malformed", "place.melo"),
             (format!(r#""kind":"installed",{DEVICE},"place":{{"site":""}},"role":"meter""#), "place-malformed", "place.site"),
+            (format!(r#""kind":"installed",{DEVICE},"place":{{"site":"WS-7"}},"role":"meter","building":"Hauptstraße 5""#), "building-malformed", "building"),
+            (format!(r#""kind":"installed",{DEVICE},"place":{{"site":"WS-7"}},"role":"meter","building":"""#), "building-malformed", "building"),
             (format!(r#""kind":"early-end",{DEVICE},"ground":6"#), "ground-unknown", "ground"),
             (format!(r#""kind":"eichung-applied",{DEVICE},"checked":"2024-02-30""#), "date-invalid", ""),
             (format!(r#""kind":"secret",{DEVICE}"#), "fact-malformed", "kind"),
@@ -575,5 +618,20 @@ mod tests {
         let (i, r) = parse_batch(&format!(r#"[{one},{{"kind":"x"}}]"#)).unwrap_err();
         assert_eq!((i, r.code), (1, "fact-malformed"));
         assert_eq!(parse_batch(&" ".repeat(MAX_BATCH + 1)).unwrap_err().1.code, "request-too-large");
+    }
+
+    #[test]
+    fn an_exempt_bauart_has_a_reason_and_nothing_else() {
+        let fact = |extra: &str| {
+            Fact::parse(&format!(
+                r#"{{"id":"00000000-0000-7000-8000-000000000001","recorded_at":"2026-11-02T08:00:00Z","effective":"2026-11-02","source":"t","kind":"bauart-recorded","bauart":"00000000-0000-7000-8000-000000000002","flag":"XMC","designation":"Steuerbox S1"{extra}}}"#
+            ))
+        };
+        let f = fact(r#","exempt":"  Steuerbox, kein Messgerät ""#).unwrap();
+        let b = crate::register::device::Bauart::from_content(&f.content).unwrap();
+        assert_eq!(b.exempt.as_deref(), Some("Steuerbox, kein Messgerät"));
+        assert!(b.frist.is_none());
+        let both = fact(r#","exempt":"Steuerbox","row":"6.3""#).unwrap_err();
+        assert_eq!((both.code, both.field.as_str()), ("bauart-period", "exempt"));
     }
 }

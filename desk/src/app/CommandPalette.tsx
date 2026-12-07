@@ -17,6 +17,7 @@ import {
 } from "react-aria-components";
 import { api, read } from "../api/client.ts";
 import { year } from "../format/format.ts";
+import { dueIn, overdue } from "../format/query.ts";
 import { t } from "../i18n/de.ts";
 
 export function CommandPalette(props: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -35,9 +36,18 @@ export function CommandPalette(props: { open: boolean; onOpenChange: (open: bool
     setNote(t.search.hint);
   };
 
+  // A colon or a leading minus is the query grammar: that is a list, not one identity.
+  const isQuery = (q: string) => /:/.test(q) || q.trim().startsWith("-");
+
+  async function find(q: string) {
+    close();
+    await navigate({ to: "/geraete", search: (p) => ({ ...p, q: q.trim() }) });
+  }
+
   async function open(q: string) {
     const key = q.trim();
     if (!key) return;
+    if (isQuery(key)) return find(key);
     setNote(t.search.searching);
     try {
       const found = await read(api.GET("/api/v1/search", { params: { query: { q: key } } }));
@@ -57,15 +67,18 @@ export function CommandPalette(props: { open: boolean; onOpenChange: (open: bool
 
   const jumps = [
     { id: "horizon", label: t.nav.horizon, go: () => navigate({ to: "/" }) },
+    { id: "findings", label: t.nav.findings, go: () => navigate({ to: "/befunde" }) },
+    { id: "devices", label: t.nav.devices, go: () => navigate({ to: "/geraete" }) },
+    { id: "import", label: t.nav.import, go: () => navigate({ to: "/abgleich" }) },
     {
       id: "overdue",
       label: t.search.overdue,
-      go: () => navigate({ to: "/faellig", search: { overdue: true } }),
+      go: () => navigate({ to: "/geraete", search: (p) => ({ ...p, q: overdue }) }),
     },
     {
       id: "year",
       label: t.search.thisYear(Number(thisYear)),
-      go: () => navigate({ to: "/faellig", search: { year: Number(thisYear) } }),
+      go: () => navigate({ to: "/geraete", search: (p) => ({ ...p, q: dueIn(Number(thisYear)) }) }),
     },
     {
       id: "now",
@@ -97,6 +110,7 @@ export function CommandPalette(props: { open: boolean; onOpenChange: (open: bool
             <Menu
               onAction={(id) => {
                 if (id === "open") return void open(query);
+                if (id === "find") return void find(query);
                 const j = jumps.find((x) => x.id === id);
                 if (j) {
                   close();
@@ -106,12 +120,21 @@ export function CommandPalette(props: { open: boolean; onOpenChange: (open: bool
             >
               {query.trim() !== "" && (
                 <MenuSection>
-                  <MenuItem id="open" textValue={query}>
-                    <span>
-                      {t.search.go}: <strong>{query}</strong>
-                    </span>
-                    <kbd>↵</kbd>
-                  </MenuItem>
+                  {isQuery(query) ? (
+                    <MenuItem id="find" textValue={query}>
+                      <span>
+                        {t.search.find}: <strong className="mono">{query}</strong>
+                      </span>
+                      <kbd>↵</kbd>
+                    </MenuItem>
+                  ) : (
+                    <MenuItem id="open" textValue={query}>
+                      <span>
+                        {t.search.go}: <strong>{query}</strong>
+                      </span>
+                      <kbd>↵</kbd>
+                    </MenuItem>
+                  )}
                 </MenuSection>
               )}
               <MenuSection>
@@ -125,7 +148,7 @@ export function CommandPalette(props: { open: boolean; onOpenChange: (open: bool
             </Menu>
           </Autocomplete>
           <p className="palette-note" role="status">
-            {note}
+            {note === t.search.hint && isQuery(query) ? t.search.findHint : note}
           </p>
         </Dialog>
       </Modal>

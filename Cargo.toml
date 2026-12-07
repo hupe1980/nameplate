@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/nameplate", "crates/nameplate-core", "crates/nameplate-events", "crates/nameplate-service", "services/nameplated", "tools/nameplate-wasm"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 authors = ["hupe1980"]
 edition = "2024"
 # sqlx 0.9 (the register and the service shell) needs 1.94; `metering` 0.32 needs 1.88.
@@ -13,11 +13,11 @@ repository = "https://github.com/hupe1980/nameplate"
 homepage = "https://hupe1980.github.io/nameplate"
 
 [workspace.dependencies]
-nameplate-core = { path = "crates/nameplate-core", version = "0.1.0" }
-nameplate-service = { path = "crates/nameplate-service", version = "0.1.0" }
-nameplate-events = { path = "crates/nameplate-events", version = "0.1.0" }
+nameplate-core = { path = "crates/nameplate-core", version = "0.2.0" }
+nameplate-service = { path = "crates/nameplate-service", version = "0.2.0" }
+nameplate-events = { path = "crates/nameplate-events", version = "0.2.0" }
 # The Eichfrist rule (MessEV § 34, Anlage 7), the Berlin calendar and the holidays.
-metering = { version = "0.32", features = ["serde"] }
+metering = { version = "0.33", features = ["serde"] }
 jiff = { version = "1.0.3", default-features = false, features = ["std", "serde"] }
 serde = { version = "1.0.221", features = ["derive"] }
 serde_json = "1.0.100"
@@ -27,6 +27,9 @@ proptest = "1.6"
 uuid = { version = "1.18", default-features = false, features = ["serde", "std"] }
 # The Frist cache digest.
 sha2 = "0.11"
+# The import: CSV files read through a TOML profile.
+csv = "1.4"
+toml = { version = "1.2", default-features = false, features = ["parse", "serde", "std"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

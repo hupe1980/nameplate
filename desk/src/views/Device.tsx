@@ -16,8 +16,8 @@ import {
   SliderTrack,
 } from "react-aria-components";
 import { api, Problem, read, type Schemas } from "../api/client.ts";
-import { Head, Pending, toneOf } from "../design/parts.tsx";
-import { day, instant } from "../format/format.ts";
+import { Head, Pending, SeverityBadge, toneOf } from "../design/parts.tsx";
+import { day, instant, month } from "../format/format.ts";
 import { t } from "../i18n/de.ts";
 import { details, kindOf } from "./describe.ts";
 
@@ -105,12 +105,67 @@ function Overview({ d }: { d: Device }) {
           )}
         </div>
       </section>
+      {d.findings.length > 0 && <DeviceFindings findings={d.findings} />}
+      {d.plans.length > 0 && <Planned plans={d.plans} />}
       <div className="split">
         <Plate d={d} />
         <Where d={d} />
       </div>
       {f.steps.length > 0 && <Why steps={f.steps} />}
     </>
+  );
+}
+
+/** The committed plans this device is a member of, with its visit. */
+function Planned({ plans }: { plans: Schemas["DevicePlanVisit"][] }) {
+  return (
+    <section className="card" aria-labelledby="planned">
+      <h2 id="planned">{t.plans.deviceTitle}</h2>
+      <ul className="plain">
+        {plans.map((p) => (
+          <li key={p.id}>
+            <Link to="/plaene/$id" params={{ id: p.plan }}>
+              {t.plans.deviceVisit(p.plan, p.month ? month(p.month) : t.plans.noMonth)}
+            </Link>
+            <span className="meta"> · {p.title}</span>
+            {p.done && <span className="badge tone-good"> ✓ {t.plans.deviceDone}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** What the checks find on this device on the Stichtag, gravest first, each with its rule. */
+function DeviceFindings({ findings }: { findings: Schemas["DeviceFinding"][] }) {
+  return (
+    <section className="card findings" aria-labelledby="findings">
+      <h2 id="findings">{t.findings.device}</h2>
+      <ul>
+        {findings.map((f) => (
+          <li key={f.code}>
+            <div className="check-head">
+              <SeverityBadge severity={f.severity} />
+              <span className="finding-title">{f.title}</span>
+              {f.since && <span className="meta">{t.findings.since(day(f.since))}</span>}
+            </div>
+            <p className="check-action">
+              <strong>{t.findings.next}:</strong> {f.action}
+            </p>
+            <Disclosure className="react-aria-Disclosure rule">
+              <Heading>
+                <Button slot="trigger">
+                  {t.findings.rule}: {f.rule.reference}
+                </Button>
+              </Heading>
+              <DisclosurePanel>
+                <blockquote lang="de">{f.rule.wording}</blockquote>
+              </DisclosurePanel>
+            </Disclosure>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

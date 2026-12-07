@@ -3,8 +3,8 @@
 mod common;
 
 use jiff::civil::Date;
+use nameplate_core::query::Query;
 use nameplated::musterstadt::{Plan, generate, load};
-use nameplated::store::DueQuery;
 use sha2_free::digest;
 
 /// A dependency-free fingerprint of every fact's JSON (FNV-1a, 64 bit).
@@ -44,6 +44,17 @@ fn the_same_seed_gives_the_same_estate() {
         nameplate_core::register::Fact::parse(&f.to_json())
             .unwrap_or_else(|r| panic!("{}: {}", r.code, f.to_json()));
     }
+    // A device is received before anything else about it is recorded, at any scale: the
+    // store replays each device in record order.
+    for unit in &a.devices {
+        let receipt = unit
+            .iter()
+            .find(|f| matches!(f.content, nameplate_core::register::Content::DeviceReceived { .. }))
+            .expect("a receipt");
+        for f in unit.iter().filter(|f| f.id != receipt.id) {
+            assert!(receipt.recorded_at < f.recorded_at, "{} before {}", f.to_json(), receipt.to_json());
+        }
+    }
     let devices = a.devices.len();
     assert!((50_000..58_000).contains(&devices), "{devices} devices");
 }
@@ -77,14 +88,13 @@ async fn musterstadt_loads_and_its_cache_holds() {
     assert!(overdue > 0 && overdue * 10 < books, "{h:?}");
     assert!(without > 0, "gateways have no Frist");
 
-    let page =
-        DueQuery { on: on(), from: None, until: on(), installed: true, bauart: None, after: None, limit: 50 };
-    let first = db.store.due(&page).await.unwrap();
+    let q = Query::parse("status:abgelaufen ist:eingebaut").unwrap();
+    let first = db.store.matching(&q, on(), None, 50).await.unwrap();
     assert_eq!(first.len(), 50);
-    assert!(first.windows(2).all(|w| (w[0].due, w[0].device) < (w[1].due, w[1].device)));
-    let last = first.last().unwrap();
-    let next = db.store.due(&DueQuery { after: Some((last.due, last.device)), ..page }).await.unwrap();
-    assert!((next[0].due, next[0].device) > (last.due, last.device));
+    assert!(first.windows(2).all(|w| w[0].entry.order() < w[1].entry.order()));
+    let last = &first.last().unwrap().entry;
+    let next = db.store.matching(&q, on(), Some((last.due, last.id)), 50).await.unwrap();
+    assert!(next[0].entry.order() > last.order());
 
     // A recorded fact afterwards goes through the same store, and nothing drifted.
     let r = db.store.rederive(false).await.unwrap();

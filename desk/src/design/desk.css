@@ -65,6 +65,12 @@ a {
   color: var(--ink-faint);
   font-size: var(--text-s);
 }
+/* On a raised panel the faint ink is too light to read. */
+.commit .meta,
+.profile .meta,
+.drop .meta {
+  color: var(--ink-soft);
+}
 .num {
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -659,6 +665,7 @@ tfoot td {
   cursor: pointer;
 }
 .react-aria-Switch .indicator {
+  flex-shrink: 0;
   width: 2.25rem;
   height: 1.3rem;
   border-radius: var(--radius-pill);
@@ -947,7 +954,7 @@ tfoot td {
   cursor: pointer;
 }
 .react-aria-Disclosure .react-aria-Button::before {
-  content: "›";
+  content: "›" / "";
   transition: rotate 0.15s;
 }
 .react-aria-Disclosure[data-expanded] .react-aria-Button::before {
@@ -1196,7 +1203,7 @@ h1.mono {
   letter-spacing: 0;
 }
 /* A closed step is one line; the heading wrapper adds no margin. */
-.steps .react-aria-Disclosure :is(h3, h4, [role="heading"]) {
+.react-aria-Disclosure :is(h2, h3, h4, [role="heading"]) {
   margin: var(--space-1) 0 0;
   font-size: inherit;
 }
@@ -1211,4 +1218,658 @@ h1.mono {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* ── Abgleich ── */
+.import-setup {
+  display: grid;
+  gap: var(--space-4);
+}
+.profiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+.profiles > .field-label {
+  grid-column: 1 / -1;
+}
+.profile {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.profile[data-hovered] {
+  background: var(--surface);
+}
+.profile[data-selected] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.profile-mark {
+  margin-inline-end: var(--space-1);
+  color: var(--ink-faint);
+}
+.profile[data-selected] .profile-mark {
+  color: var(--accent-ink);
+}
+.profile-title {
+  font-weight: 600;
+}
+.drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  border: 2px dashed var(--line);
+  border-radius: var(--radius);
+  background: var(--sunk);
+  text-align: center;
+}
+.drop[data-drop-target] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.drop-title {
+  font-weight: 600;
+}
+.drop-file {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.preview {
+  margin-top: var(--space-6);
+}
+.notice.boxed {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in oklch, var(--tone) 35%, var(--line));
+  border-bottom-width: 1px;
+  border-radius: var(--radius);
+}
+.commit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-5);
+  padding: var(--space-4);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.commit > .notice,
+.commit > .empty,
+.commit > .insight {
+  flex-basis: 100%;
+}
+.commit .react-aria-Input {
+  min-height: 2.5rem;
+  min-width: 12rem;
+  padding: 0 var(--space-3);
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg, var(--raised));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+.commit .react-aria-Input[data-focused] {
+  border-color: var(--accent);
+}
+.bauarten {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--text-s);
+}
+.change {
+  display: block;
+}
+.columns {
+  margin: 0;
+}
+.columns-head {
+  margin: 0;
+  font-size: var(--text-s);
+}
+
+/* ── Geräte: one line of query ── */
+.query {
+  margin: 0 0 var(--space-3);
+}
+.query-field > .react-aria-Label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-s);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.query-row {
+  display: flex;
+  gap: var(--space-2);
+}
+.query-row .react-aria-Input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  font-family: var(--mono);
+  font-size: var(--text-m);
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+.query-row .react-aria-Input[data-focused] {
+  border-color: var(--accent);
+  outline: var(--ring) solid color-mix(in oklch, var(--accent) 35%, transparent);
+}
+.query-field[data-invalid] .react-aria-Input {
+  border-color: var(--no);
+}
+.query-row .button {
+  min-height: 2.75rem;
+}
+.react-aria-Tag.not {
+  background: var(--no-soft);
+  border-color: color-mix(in oklch, var(--no) 35%, transparent);
+}
+.refusal {
+  margin: 0 0 var(--space-4);
+  border: 1px solid color-mix(in oklch, var(--no) 35%, transparent);
+  border-radius: var(--radius);
+  flex-wrap: nowrap;
+}
+.refusal > div {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+.refusal-title {
+  font-weight: 700;
+}
+.refusal-query {
+  padding: var(--space-2) var(--space-3);
+  background: var(--raised);
+  border-radius: var(--radius-s);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.refusal-query mark {
+  background: transparent;
+  color: var(--no);
+  text-decoration: underline wavy var(--no);
+  text-underline-offset: 0.2em;
+  font-weight: 700;
+}
+.help {
+  margin: 0 0 var(--space-5);
+}
+.help p {
+  max-width: 60ch;
+}
+.grammar {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-3) 0;
+  font-size: var(--text-s);
+}
+.grammar > div {
+  display: contents;
+}
+.grammar dt {
+  color: var(--accent-ink);
+}
+.grammar dd {
+  margin: 0;
+}
+.examples {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-s);
+}
+.example {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+}
+.marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.finding {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+.finding .icon {
+  color: var(--tone);
+}
+
+/* ── Befunde: an inbox, gravest first ── */
+.button.quiet {
+  color: var(--accent-ink);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+  gap: var(--space-2);
+}
+.button.quiet:hover {
+  background: var(--accent-soft);
+}
+.inbox {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.check {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--space-4) var(--space-5);
+}
+.check.zero {
+  background: transparent;
+  border-style: dashed;
+  padding-block: var(--space-3);
+}
+.check-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+.check-title {
+  margin: 0;
+  font-size: var(--text-l);
+}
+.check.zero .check-title {
+  color: var(--ink-soft);
+}
+.check-n {
+  margin: 0 0 0 auto;
+}
+.check-n .n {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.check-action {
+  margin: var(--space-2) 0 0;
+}
+.check-oldest h3 {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-s);
+  color: var(--ink-soft);
+}
+.check-oldest ul {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
+.check-oldest li {
+  padding-block: 2px;
+}
+.check-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-3);
+}
+.query-text {
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+.rule blockquote,
+.findings blockquote {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--line);
+  color: var(--ink-soft);
+  font-size: var(--text-s);
+  max-width: 70ch;
+}
+.findings ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.finding-title {
+  font-weight: 600;
+}
+.findings {
+  margin-bottom: var(--space-5);
+}
+
+/* The Horizont's line of Befunde: what to do first, above the numbers. */
+.strip ul {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.strip-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target);
+  color: var(--ink);
+  text-decoration: none;
+}
+.strip-link:hover {
+  text-decoration: underline;
+}
+.strip .icon {
+  color: var(--tone);
+}
+.strip .n {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.strip-all {
+  color: var(--accent-ink);
+}
+
+/* ── Pläne ── */
+.head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.plan-list {
+  list-style: none;
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.plan-list .plan-row > a {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) minmax(8rem, 14rem);
+  grid-template-areas: "n title progress" "n meta progress";
+  align-items: center;
+  gap: 2px var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.plan-list .plan-row > a:hover {
+  border-color: var(--accent);
+}
+.plan-row .plan-number {
+  grid-area: n;
+  font-weight: 600;
+}
+.plan-row .plan-title {
+  grid-area: title;
+  font-weight: 600;
+}
+.plan-list .plan-row > a > .meta {
+  grid-area: meta;
+}
+.plan-row .plan-progress {
+  grid-area: progress;
+  display: grid;
+  gap: 2px;
+}
+.plan-row.state-withdrawn {
+  opacity: 0.75;
+}
+.plan-row meter,
+.list meter {
+  width: 100%;
+  height: 0.5rem;
+}
+.list meter {
+  width: 4rem;
+  vertical-align: middle;
+}
+@media (max-width: 40rem) {
+  .plan-list .plan-row > a {
+    grid-template-columns: 1fr;
+    grid-template-areas: "n" "title" "meta" "progress";
+  }
+}
+.plan-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+@media (max-width: 60rem) {
+  .plan-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.plan-form,
+.commit-form {
+  display: grid;
+  gap: var(--space-4);
+}
+.plan-form .field .react-aria-Input,
+.commit-form .field .react-aria-Input {
+  min-height: 2.5rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0 var(--space-3);
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+.plan-form .field .react-aria-Input[data-focused],
+.commit-form .field .react-aria-Input[data-focused] {
+  border-color: var(--accent);
+}
+.plan-form [data-invalid] .react-aria-Input {
+  border-color: var(--no);
+}
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.field-error {
+  margin: 0;
+  color: var(--no);
+  font-size: var(--text-s);
+}
+.reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.reasons > .react-aria-Label {
+  flex-basis: 100%;
+}
+.chip-radio {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 var(--space-3);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.chip-radio[data-selected] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 600;
+}
+.chip-radio[data-selected]::before {
+  content: "● ";
+  color: var(--accent-ink);
+  white-space: pre;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.plan-grid .plan-preview > h2 {
+  margin-top: 0;
+}
+.tiles.compact {
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+}
+.tiles.compact .tile-n {
+  font-size: var(--text-l);
+}
+td.late {
+  color: var(--no);
+  font-weight: 600;
+}
+.bars-figure {
+  margin: var(--space-4) 0;
+}
+.bars {
+  position: relative;
+  display: flex;
+  align-items: end;
+  gap: 6px;
+  height: 10rem;
+  min-width: max-content;
+  margin: 0;
+  padding: 0 0 1.5rem;
+  list-style: none;
+}
+/* The capacity: a dashed line at --cap (0–1) of the bars' height. */
+.bars::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 calc(1.5rem + (100% - 1.5rem) * var(--cap, 1)) 0;
+  border-top: 2px dashed var(--ink-soft);
+  pointer-events: none;
+  z-index: 1;
+}
+.bars > li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  width: 2.75rem;
+  height: 100%;
+}
+.bars .bar {
+  display: block;
+  min-height: 1px;
+  background: var(--accent);
+  border-radius: 2px 2px 0 0;
+}
+.bars > li.late .bar {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--no),
+    var(--no) 3px,
+    var(--no-soft) 3px,
+    var(--no-soft) 6px
+  );
+}
+.bars .bar-label {
+  position: absolute;
+  bottom: -1.5rem;
+  left: 50%;
+  translate: -50% 0;
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+.legend .cap-key {
+  display: inline-block;
+  width: 1.5rem;
+  border-top: 2px dashed var(--ink-soft);
+  vertical-align: middle;
+}
+.plan-commit {
+  margin-top: var(--space-5);
+}
+.burndown {
+  margin: var(--space-5) 0;
+}
+.burndown svg {
+  display: block;
+  width: 100%;
+  height: 10rem;
+  background: var(--sunk);
+  border-radius: var(--radius-s);
+}
+.burndown polyline {
+  fill: none;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.burndown .planned {
+  stroke: var(--ink-soft);
+  stroke-dasharray: 6 4;
+}
+.burndown .open {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.burndown-axis {
+  max-width: none;
+  display: flex;
+  justify-content: space-between;
+  margin: var(--space-1) 0 0;
+}
+.visits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-3);
+}
+.visits .card p {
+  margin: 0 0 var(--space-1);
+}
+.visit-devices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-s);
+}
+.visit-devices .badge {
+  margin-inline-start: var(--space-2);
+}
+.withdraw {
+  margin-top: var(--space-6);
+}
+.neighbours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

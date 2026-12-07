@@ -29,7 +29,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::api::{
-    self, Answer, Api, Dates, DeviceAnswer, DuePage, DueParams, HorizonAnswer, PlaceAnswer, SearchAnswer,
+    self, Answer, Api, Dates, DeviceAnswer, DeviceList, Findings, HorizonAnswer, ListParams, OnParam,
+    PlaceAnswer, SearchAnswer,
 };
 
 /// The path the server is mounted at.
@@ -66,6 +67,17 @@ pub struct SearchArgs {
     pub q: String,
 }
 
+/// A plan's id or number.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct PlanArgs {
+    /// The plan's id, or its number such as `P-3`.
+    pub id: String,
+}
+
+/// No arguments.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct NoArgs {}
+
 /// The register's MCP server.
 #[derive(Debug, Clone)]
 pub struct Register {
@@ -92,7 +104,10 @@ fn answer<T: Serialize>(
         Err(p) if p.status >= 500 => {
             Err(ErrorData::internal_error(format!("{}: {}", p.code, p.detail), None))
         }
-        Err(p) => Ok(CallToolResult::error(vec![ContentBlock::text(format!("{}: {}", p.code, p.detail))])),
+        Err(p) => {
+            let at = p.position.map_or_else(String::new, |n| format!(" (Stelle {n})"));
+            Ok(CallToolResult::error(vec![ContentBlock::text(format!("{}{at}: {}", p.code, p.detail))]))
+        }
     }
 }
 
@@ -133,20 +148,38 @@ impl Register {
     }
 
     #[tool(
-        description = "The meters that fall due, by due day, one page at a time: the twelve months from the Stichtag, or a given `year`, or what is `overdue`; installed devices unless `stock`; optionally one `bauart`. Page with `cursor` = the previous page's `next_cursor` (absent on the last page). Twin of GET /api/v1/due.",
-        annotations(title = "Due list", read_only_hint = true, open_world_hint = false),
-        output_schema = schema_for_output::<DuePage>()
+        description = "The meters matching a query, by due day (none last), one page at a time. The query grammar: terms separated by spaces must all hold; `key:a,b` means a or b; a leading `-` negates a term; a bare word is a device number or serial; `*` stands for any run of characters. Keys: `frist:` (2027, 2027..2029, ..2027, 31.12.2027, 12m = within 12 months of the Stichtag, keine), `status:` (gültig, läuft-ab, abgelaufen, vorzeitig, ohne-frist), `ist:` (eingebaut, lager), `sparte:` (strom, gas, wasser, wärme), `zeile:` (Anlage 7 row, 5.6 covers 5.6.x), `hersteller:` (FLAG), `bauart:` (designation), `platz:` (MeLo-ID or site key), `befund:` (überfällig, vorzeitig, erp, ohne-beginn, ohne-grundlage, bald). Example: `befund:überfällig sparte:gas`. The total comes with the first page; page with `cursor` = `next_cursor` and the same `q`. A malformed query is refused with its position. Twin of GET /api/v1/devices.",
+        annotations(title = "Find devices", read_only_hint = true, open_world_hint = false),
+        output_schema = schema_for_output::<DeviceList>()
     )]
-    async fn due(&self, Parameters(p): Parameters<DueParams>) -> Result<CallToolResult, ErrorData> {
-        answer(api::read_due(&self.api, &p).await, |d| {
-            let from = d.from.as_ref().map_or_else(|| "überfällig".to_owned(), |f| format!("vom {f}"));
+    async fn find_devices(&self, Parameters(p): Parameters<ListParams>) -> Result<CallToolResult, ErrorData> {
+        answer(api::read_devices(&self.api, &p).await, |d| {
+            let total = d.total.map_or_else(String::new, |t| format!(" von {t}"));
             let more = if d.next_cursor.is_some() { "; es gibt weitere Seiten" } else { "" };
-            format!(
-                "{} Geräte fällig ({from} bis {}), Stichtag {}{more}.",
-                d.items.len(),
-                d.until,
-                d.as_of.on
-            )
+            let query =
+                if d.query.is_empty() { "alle Geräte im Bestand".to_owned() } else { d.query.clone() };
+            format!("{}{total} Geräte für „{query}“, Stichtag {}{more}.", d.items.len(), d.as_of.on)
+        })
+    }
+
+    #[tool(
+        description = "What someone must act on: the Befunde on the Stichtag, derived from the register and never stored. Every check, gravest first: installed after the Eichfrist ran out (`überfällig`), installed after an early end (`vorzeitig`), the ERP states another Frist (`erp`), no Fristbeginn known (`ohne-beginn`), a Bauart without a basis for a Frist (`ohne-grundlage`), installed and due within six months (`bald`), its next visit in a committed plan falls after its due day (`nach-frist`); each with the rule it cites, its first action, counts and the oldest subjects. List a check's devices with `find_devices` and its `query`. Twin of GET /api/v1/findings.",
+        annotations(title = "Befunde", read_only_hint = true, open_world_hint = false),
+        output_schema = schema_for_output::<Findings>()
+    )]
+    async fn list_findings(&self, Parameters(p): Parameters<OnParam>) -> Result<CallToolResult, ErrorData> {
+        answer(api::read_findings(&self.api, &p).await, |f| {
+            let found: Vec<String> = f
+                .checks
+                .iter()
+                .filter(|c| c.subjects > 0)
+                .map(|c| format!("{} {}", c.subjects, c.title))
+                .collect();
+            if found.is_empty() {
+                format!("Stichtag {}: keine Befunde.", f.as_of.on)
+            } else {
+                format!("Stichtag {}: {}.", f.as_of.on, found.join("; "))
+            }
         })
     }
 
@@ -192,6 +225,44 @@ impl Register {
     }
 
     #[tool(
+        description = "Every plan (Plan): drafts, committed and withdrawn, with each committed plan's devices, visits and visits done. A plan turns due devices into monthly visits against a capacity, one visit per building when bundled. Read-only: plans are made and committed on the desk or over REST. Twin of GET /api/v1/plans.",
+        annotations(title = "Pläne", read_only_hint = true, open_world_hint = false),
+        output_schema = schema_for_output::<api::plans::PlanList>()
+    )]
+    async fn list_plans(&self, Parameters(_): Parameters<NoArgs>) -> Result<CallToolResult, ErrorData> {
+        answer(api::plans::read_plans(&self.api).await, |l| {
+            let committed = l.items.iter().filter(|i| i.state == "committed").count();
+            format!("{} Pläne, davon {committed} festgeschrieben.", l.items.len())
+        })
+    }
+
+    #[tool(
+        description = "One plan by id or number (`P-3`): its settings; a draft with its schedule today (months against the capacity, devices whose visit falls after their Frist, scenarios bundled against separate); a committed plan with its waves by month, a burndown of open visits, and the next open visits with their devices. List a plan's devices with `find_devices` and `plan:P-3`. Twin of GET /api/v1/plans/{id}.",
+        annotations(title = "Plan", read_only_hint = true, open_world_hint = false),
+        output_schema = schema_for_output::<api::plans::PlanAnswer>()
+    )]
+    async fn get_plan(&self, Parameters(p): Parameters<PlanArgs>) -> Result<CallToolResult, ErrorData> {
+        answer(api::plans::read_plan(&self.api, &p.id).await, |a| {
+            let name = a.number.clone().unwrap_or_else(|| "Entwurf".to_owned());
+            match (&a.schedule, &a.progress) {
+                (Some(s), _) => format!(
+                    "{name} „{}“: {} Geräte in {} Besuchen über {} Monate, {} nach Frist.",
+                    a.settings.title,
+                    s.figures.members,
+                    s.figures.visits,
+                    s.figures.months_used,
+                    s.figures.late
+                ),
+                (_, Some(p)) => format!(
+                    "{name} „{}“ ({}): {} von {} Besuchen erledigt.",
+                    a.settings.title, a.state, p.done, p.visits
+                ),
+                _ => format!("{name} „{}“: kein Zeitplan.", a.settings.title),
+            }
+        })
+    }
+
+    #[tool(
         description = "What a key names: a meter (any identity) or a place (a MeLo-ID or site key that has had something installed), or nothing. Exact lookup, not fuzzy; a device wins over a place. Use the result with `device` or `place`. Twin of GET /api/v1/search.",
         annotations(title = "Search", read_only_hint = true, open_world_hint = false),
         output_schema = schema_for_output::<SearchAnswer>()
@@ -216,8 +287,9 @@ impl ServerHandler for Register {
                 "nameplate: the asset register for German utility meters and their Eichfrist (the legal \
                  calibration deadline under MessEV), derived from recorded facts. Read-only. Every answer is \
                  for a Stichtag (`on`, default today in Berlin) and optionally a Kenntnisstand (`known_at`, \
-                 what the register knew then). Start with `search` for a key, `horizon` for the overview, \
-                 `due` for the work list; `device` explains a Frist step by step.",
+                 what the register knew then). Start with `list_findings` for what needs acting on, `search` \
+                 for a key, `horizon` for the overview, `find_devices` for a list by query; `device` explains a \
+                 Frist step by step; `list_plans` and `get_plan` show the plans of visits.",
             )
     }
 }

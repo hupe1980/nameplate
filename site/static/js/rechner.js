@@ -101,8 +101,9 @@ function eichfristRequest(f) {
     if (val(f, "checked")) cli.push("--checked", val(f, "checked"));
   }
   if (val(f, "tests_began") || val(f, "ext_years")) {
-    req.extension = { tests_began: int(f, "tests_began"), years: int(f, "ext_years") };
-    cli.push("--tests-began", req.extension.tests_began, "--extended", req.extension.years);
+    const ext = { tests_began: int(f, "tests_began"), years: int(f, "ext_years") };
+    req.extensions = [ext];
+    cli.push("--tests-began", ext.tests_began, "--extended", ext.years);
   }
   if (val(f, "early_on")) {
     req.early_end = { on: val(f, "early_on"), ground: Number(val(f, "ground")) };
@@ -163,9 +164,10 @@ const fieldInput = {
   "start.reverified.unused_over_a_year": "on",
   "application.applied": "applied",
   "application.checked": "checked",
-  "extension.tests_began": "tests_began",
-  "extension.years": "ext_years",
-  "extension.decided": "tests_began",
+  extensions: "tests_began",
+  "extensions.tests_began": "tests_began",
+  "extensions.years": "ext_years",
+  "extensions.decided": "tests_began",
   "early_end.on": "early_on",
   "early_end.ground": "early_on",
   "period.basis": "row",

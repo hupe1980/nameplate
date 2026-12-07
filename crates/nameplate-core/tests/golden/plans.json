@@ -1,0 +1,301 @@
+[
+ {
+  "id": "P01-hausbuendel",
+  "about": "Strom, Gas und Wasser in einem Haus sind ein Besuch; ein Platz ohne Gebäude ist einer für sich",
+  "settings": {
+   "title": "Golden",
+   "reason": "turnuswechsel",
+   "scope": "ist:eingebaut",
+   "start": "2027-01",
+   "capacity": 10,
+   "bundle": true
+  },
+  "members": [
+   [
+    "E1",
+    "AO-1",
+    "2027-12-31"
+   ],
+   [
+    "G1",
+    "AO-1",
+    "2027-06-30"
+   ],
+   [
+    "W1",
+    "AO-1",
+    "2028-12-31"
+   ],
+   [
+    "E2",
+    null,
+    "2027-12-31"
+   ]
+  ],
+  "expect": {
+   "/visits": 2,
+   "/members": 4,
+   "/months_used": 1,
+   "/late": 0,
+   "/scenarios/1/visits": 4,
+   "/scenarios/1/label": "getrennt, 10 im Monat"
+  }
+ },
+ {
+  "id": "P02-kapazitaet",
+  "about": "Sechs Besuche, Frist Ende Februar, zwei im Monat: der März kommt 31 Tage zu spät",
+  "settings": {
+   "title": "Golden",
+   "reason": "turnuswechsel",
+   "scope": "ist:eingebaut",
+   "start": "2027-01",
+   "capacity": 2,
+   "bundle": true
+  },
+  "members": [
+   [
+    "P0",
+    null,
+    "2027-02-28"
+   ],
+   [
+    "P1",
+    null,
+    "2027-02-28"
+   ],
+   [
+    "P2",
+    null,
+    "2027-02-28"
+   ],
+   [
+    "P3",
+    null,
+    "2027-02-28"
+   ],
+   [
+    "P4",
+    null,
+    "2027-02-28"
+   ],
+   [
+    "P5",
+    null,
+    "2027-02-28"
+   ]
+  ],
+  "expect": {
+   "/months_used": 3,
+   "/months/2/month": "2027-03",
+   "/months/2/late": 2,
+   "/late": 2,
+   "/largest_risk_days": 31
+  }
+ },
+ {
+  "id": "P03-imsys-ankuendigung",
+  "about": "Ankündigung am 01.02.2027: der erste Besuch frühestens im Mai (MsbG § 37 Abs. 2)",
+  "settings": {
+   "title": "Golden",
+   "reason": "imsys",
+   "scope": "ist:eingebaut",
+   "start": "2027-01",
+   "capacity": 1,
+   "bundle": true,
+   "notice": "2027-02-01",
+   "target": "2027-06-30"
+  },
+  "members": [
+   [
+    "DE1",
+    null,
+    null
+   ],
+   [
+    "DE2",
+    null,
+    null
+   ]
+  ],
+  "expect": {
+   "/earliest": "2027-05",
+   "/months/0/month": "2027-05",
+   "/months/1/month": "2027-06",
+   "/late": 0,
+   "/rule/rule": "MsbG § 37 Abs. 2"
+  }
+ },
+ {
+  "id": "P04-zieltag",
+  "about": "Der Zieltag 31.03.2027 ist die Frist des Plans, auch wenn die Eichfrist erst 2029 endet",
+  "settings": {
+   "title": "Golden",
+   "reason": "turnuswechsel",
+   "scope": "ist:eingebaut",
+   "start": "2027-04",
+   "capacity": 5,
+   "bundle": true,
+   "target": "2027-03-31"
+  },
+  "members": [
+   [
+    "E1",
+    null,
+    "2029-12-31"
+   ]
+  ],
+  "expect": {
+   "/late": 1,
+   "/largest_risk_days": 30,
+   "/late_members/0/deadline": "2027-03-31",
+   "/late_members/0/month": "2027-04"
+  }
+ },
+ {
+  "id": "P05-ohne-frist",
+  "about": "Geräte ohne Frist kommen zuletzt und sind nie zu spät",
+  "settings": {
+   "title": "Golden",
+   "reason": "turnuswechsel",
+   "scope": "ist:eingebaut",
+   "start": "2027-01",
+   "capacity": 1,
+   "bundle": true
+  },
+  "members": [
+   [
+    "A",
+    null,
+    null
+   ],
+   [
+    "B",
+    null,
+    null
+   ],
+   [
+    "C",
+    null,
+    "2027-01-31"
+   ]
+  ],
+  "expect": {
+   "/months/0/month": "2027-01",
+   "/months_used": 3,
+   "/late": 0,
+   "/late_members": []
+  }
+ },
+ {
+  "id": "P06-zehn-jahre",
+  "about": "122 Besuche, einer im Monat: 120 passen in zehn Jahre, zwei nicht und zählen als zu spät",
+  "settings": {
+   "title": "Golden",
+   "reason": "turnuswechsel",
+   "scope": "ist:eingebaut",
+   "start": "2027-01",
+   "capacity": 1,
+   "bundle": true
+  },
+  "members": [
+   [
+    "P",
+    null,
+    "2040-12-31",
+    122
+   ]
+  ],
+  "expect": {
+   "/months_used": 120,
+   "/unfit": 2,
+   "/late": 2,
+   "/months/119/month": "2036-12",
+   "/late_members/0/month": null
+  }
+ },
+ {
+  "id": "P07-grosses-haus",
+  "about": "200 Zähler in einem Block sind ein Besuch; die Kapazität zählt Besuche, nicht Geräte",
+  "settings": {
+   "title": "Golden",
+   "reason": "turnuswechsel",
+   "scope": "ist:eingebaut",
+   "start": "2027-01",
+   "capacity": 1,
+   "bundle": true
+  },
+  "members": [
+   [
+    "W",
+    "AO-9",
+    "2027-12-31",
+    200
+   ],
+   [
+    "E1",
+    null,
+    "2027-06-30"
+   ]
+  ],
+  "expect": {
+   "/visits": 2,
+   "/months/0/devices": 1,
+   "/months/1/devices": 200,
+   "/late": 0
+  }
+ },
+ {
+  "id": "P08-zwei-fristen",
+  "about": "Ein Haus mit Fristen im Januar und Dezember: der Besuch im Februar ist für den Januar-Zähler 28 Tage zu spät",
+  "settings": {
+   "title": "Golden",
+   "reason": "turnuswechsel",
+   "scope": "ist:eingebaut",
+   "start": "2027-02",
+   "capacity": 5,
+   "bundle": true
+  },
+  "members": [
+   [
+    "E1",
+    "AO-2",
+    "2027-01-31"
+   ],
+   [
+    "G1",
+    "AO-2",
+    "2027-12-31"
+   ]
+  ],
+  "expect": {
+   "/visits": 1,
+   "/late": 1,
+   "/largest_risk_days": 28,
+   "/late_members/0/deadline": "2027-01-31"
+  }
+ },
+ {
+  "id": "P09-ankuendigung-am-ersten",
+  "about": "Ankündigung am 01.01.2027: drei Monate später beginnt der April, er ist der erste Monat",
+  "settings": {
+   "title": "Golden",
+   "reason": "imsys",
+   "scope": "ist:eingebaut",
+   "start": "2027-01",
+   "capacity": 1,
+   "bundle": true,
+   "notice": "2027-01-01"
+  },
+  "members": [
+   [
+    "DE1",
+    null,
+    "2030-12-31"
+   ]
+  ],
+  "expect": {
+   "/earliest": "2027-04",
+   "/months/0/month": "2027-04"
+  }
+ }
+]

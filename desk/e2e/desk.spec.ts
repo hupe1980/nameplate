@@ -37,10 +37,10 @@ test("the horizon leads to the overdue devices and to one of them", async ({ pag
     .getByRole("link", { name: /überfällig/ })
     .first()
     .click();
-  await expect(page).toHaveURL(/\/faellig\?overdue=true/);
-  await expect(page.getByRole("heading", { level: 1, name: "Überfällig" })).toBeVisible();
+  await expect(page).toHaveURL(/\/geraete\?q=status%3Aabgelaufen%2Cvorzeitig/);
+  await expect(page.getByRole("heading", { level: 1, name: "Geräte" })).toBeVisible();
   await axe(page);
-  await page.getByRole("region", { name: "Fällige Geräte" }).getByRole("link").first().click();
+  await page.getByRole("region", { name: "Gefundene Geräte" }).getByRole("link").first().click();
   await expect(page).toHaveURL(/\/geraet\//);
   await expect(page.getByRole("heading", { name: "Warum?" })).toBeVisible();
   await axe(page);
@@ -55,7 +55,7 @@ test("the heat table is walked with the arrow keys", async ({ page }) => {
 });
 
 test("⌘K finds a device by its number", async ({ page, request }) => {
-  const due = await (await request.get("/api/v1/due?limit=1")).json();
+  const due = await (await request.get("/api/v1/devices?limit=1")).json();
   await page.goto("/");
   await page.keyboard.press("Control+k");
   await page.getByRole("searchbox").fill(due.items[0].number);
@@ -68,7 +68,9 @@ test("the scrubber travels back to the first recording and the page says so", as
   page,
   request,
 }) => {
-  const due = await (await request.get("/api/v1/due?overdue=true&limit=1")).json();
+  const due = await (
+    await request.get(`/api/v1/devices?q=${encodeURIComponent("befund:überfällig")}&limit=1`)
+  ).json();
   await page.goto(`/geraet/${due.items[0].device}`);
   const slider = page.getByRole("slider");
   await slider.focus();

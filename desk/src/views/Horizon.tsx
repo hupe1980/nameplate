@@ -8,7 +8,9 @@ import type { KeyboardEvent } from "react";
 import { api, read, type Schemas } from "../api/client.ts";
 import { Head, Pending, ScrollRegion } from "../design/parts.tsx";
 import { count, day, share, year } from "../format/format.ts";
+import { and, bauart, dueIn, overdue } from "../format/query.ts";
 import { t } from "../i18n/de.ts";
+import { FindingsStrip } from "./Findings.tsx";
 
 /** One of six intensity steps; the number is always printed too. */
 export function step(n: number, max: number): number {
@@ -54,12 +56,15 @@ export function Horizon({ h }: { h: Schemas["HorizonAnswer"] }) {
   const max = Math.max(0, ...h.rows.flatMap((r) => [r.overdue, ...r.due]));
   const first = h.years[0] ?? year(h.as_of.on);
   const peak = h.totals.peak;
+  // The first year has begun: its column counts from the Stichtag on.
+  const yearQuery = (y: number) => dueIn(y, y === year(h.as_of.on) ? h.as_of.on : undefined);
   return (
     <>
       <Head title={t.horizon.title} lead={t.horizon.lead(day(h.as_of.on))} />
+      <FindingsStrip />
       <ul className="tiles">
         <li className="tile tone-bad">
-          <Link to="/faellig" search={{ overdue: true }}>
+          <Link to="/geraete" search={(p) => ({ ...p, q: overdue })}>
             <span className="tile-n">{count(h.totals.overdue)}</span>
             <span className="tile-l">
               <span className="icon" aria-hidden="true">
@@ -70,7 +75,7 @@ export function Horizon({ h }: { h: Schemas["HorizonAnswer"] }) {
           </Link>
         </li>
         <li className="tile tone-warn">
-          <Link to="/faellig" search={{ year: first }}>
+          <Link to="/geraete" search={(p) => ({ ...p, q: yearQuery(first) })}>
             <span className="tile-n">{count(h.totals.due[0] ?? 0)}</span>
             <span className="tile-l">
               <span className="icon" aria-hidden="true">
@@ -130,7 +135,7 @@ export function Horizon({ h }: { h: Schemas["HorizonAnswer"] }) {
                   max={max}
                   past
                   label={t.horizon.cellOverdue(r.designation, count(r.overdue))}
-                  search={{ bauart: r.bauart, overdue: true }}
+                  q={and(bauart(r.flag, r.designation), overdue)}
                 />
                 {h.years.map((y, i) => {
                   const n = r.due[i] ?? 0;
@@ -140,7 +145,7 @@ export function Horizon({ h }: { h: Schemas["HorizonAnswer"] }) {
                       n={n}
                       max={max}
                       label={t.horizon.cell(r.designation, count(n), y)}
-                      search={{ bauart: r.bauart, year: y }}
+                      q={and(bauart(r.flag, r.designation), yearQuery(y))}
                     />
                   );
                 })}
@@ -159,6 +164,22 @@ export function Horizon({ h }: { h: Schemas["HorizonAnswer"] }) {
               ))}
               <td className="num total">{count(h.totals.devices)}</td>
             </tr>
+            {h.totals.planned.some((n) => n > 0) || h.totals.overdue_planned > 0 ? (
+              <tr className="planned">
+                <th scope="row">{t.plans.planned}</th>
+                <td className="num past">
+                  <PlannedLink n={h.totals.overdue_planned} q={and(overdue, "plan:ja")} />
+                </td>
+                {h.years.map((y, i) => (
+                  <td className="num" key={y}>
+                    <PlannedLink n={h.totals.planned[i] ?? 0} q={and(yearQuery(y), "plan:ja")} />
+                  </td>
+                ))}
+                <td className="num total">
+                  {count(h.totals.overdue_planned + h.totals.planned.reduce((a, b) => a + b, 0))}
+                </td>
+              </tr>
+            ) : null}
           </tfoot>
         </table>
       </ScrollRegion>
@@ -173,20 +194,24 @@ export function Horizon({ h }: { h: Schemas["HorizonAnswer"] }) {
   );
 }
 
-function Cell(props: {
-  n: number;
-  max: number;
-  past?: boolean;
-  label: string;
-  search: { bauart: string; year?: number; overdue?: boolean };
-}) {
+function PlannedLink({ n, q }: { n: number; q: string }) {
+  return n === 0 ? (
+    <span className="meta">0</span>
+  ) : (
+    <Link to="/geraete" search={(p) => ({ ...p, q })}>
+      {count(n)}
+    </Link>
+  );
+}
+
+function Cell(props: { n: number; max: number; past?: boolean; label: string; q: string }) {
   const cls = `num h${step(props.n, props.max)}${props.past ? " past" : ""}`;
   return (
     <td className={cls}>
       {props.n === 0 ? (
         <span>·</span>
       ) : (
-        <Link to="/faellig" search={props.search} aria-label={props.label}>
+        <Link to="/geraete" search={(p) => ({ ...p, q: props.q })} aria-label={props.label}>
           {count(props.n)}
         </Link>
       )}

@@ -13,19 +13,17 @@
 //! landing in the register. It emits no events: a seed is a starting state, not news,
 //! and 48,000 `fact.recorded` per scale step would bury a receiver.
 
-use std::collections::{BTreeSet, HashMap};
-use std::fmt::Write as _;
+use std::collections::HashMap;
 
 use jiff::civil::Date;
 use jiff::{Timestamp, ToSpan as _};
-use nameplate_core::register::device::{Bauart, Device, effective_facts};
-use nameplate_core::register::frist::frist_of;
+use nameplate_core::register::device::Bauart;
 use nameplate_core::register::ids::{ExternalId, PlaceKey, Role};
 use nameplate_core::register::{Content, Fact};
-use sqlx::PgConnection;
 use uuid::Uuid;
 
-use crate::store::{Error, Result, Store, rule_version};
+use crate::bulk::{copy, push_fact, refused, row, write_devices};
+use crate::store::{Result, Store};
 
 /// Devices per scale step.
 pub const DEVICES: u32 = 48_000;
@@ -112,6 +110,90 @@ impl Estate {
     pub fn facts(&self) -> impl Iterator<Item = &Fact> {
         self.bauarten.iter().chain(self.devices.iter().flatten())
     }
+
+    /// The estate as an ERP would export it on `on`, in the published column list (profile
+    /// `standard`): one row per device on the books, its current place, and in `eichfrist`
+    /// the due day the full history gives. The export carries no re-verification, lot
+    /// extension or early end, so importing it shows those devices' Fristen as differing:
+    /// shadow mode, with a known cause.
+    pub fn export(&self, on: Date) -> Vec<u8> {
+        let bauarten: HashMap<Uuid, Bauart> = self
+            .bauarten
+            .iter()
+            .filter_map(|f| Bauart::from_content(&f.content))
+            .map(|b| (b.id, b))
+            .collect();
+        let rows: HashMap<Uuid, &str> = self
+            .bauarten
+            .iter()
+            .filter_map(|f| match &f.content {
+                Content::BauartRecorded { bauart, row: Some(r), .. } => Some((*bauart, r.as_str())),
+                _ => None,
+            })
+            .collect();
+        let mut w = csv::WriterBuilder::new().delimiter(b';').from_writer(Vec::new());
+        let _ = w.write_record([
+            "flag",
+            "designation",
+            "row",
+            "serial",
+            "number",
+            "din",
+            "marking",
+            "verified",
+            "received",
+            "place",
+            "building",
+            "role",
+            "installed",
+            "eichfrist",
+        ]);
+        for unit in &self.devices {
+            let Some(id) = unit.iter().find_map(|f| match &f.content {
+                Content::DeviceReceived { device, .. } => Some(*device),
+                _ => None,
+            }) else {
+                continue;
+            };
+            let effective = nameplate_core::register::device::effective_facts(unit);
+            let Ok(d) =
+                nameplate_core::register::device::Device::replay(id, &effective, |b| bauarten.get(&b))
+            else {
+                continue;
+            };
+            if d.retired.is_some_and(|r| r <= on) || d.disposed.is_some() {
+                continue;
+            }
+            let Some(b) = bauarten.get(&d.identity.bauart) else { continue };
+            let due = nameplate_core::register::frist::frist_of(&d, b).ok().and_then(|f| f.due());
+            let i = &d.identity;
+            let here = d.installation_on(on);
+            let building = here.and_then(|h| {
+                unit.iter().rev().find_map(|f| match &f.content {
+                    Content::Installed { place, building, .. } if *place == h.place => building.as_deref(),
+                    _ => None,
+                })
+            });
+            let s = |x: Option<Date>| x.map(|d| d.to_string()).unwrap_or_default();
+            let _ = w.write_record([
+                b.flag.as_str(),
+                &b.designation,
+                rows.get(&b.id).copied().unwrap_or_default(),
+                &i.serial,
+                &i.number,
+                i.din.as_deref().unwrap_or_default(),
+                i.marking.as_deref().unwrap_or_default(),
+                &s(i.verified),
+                &i.received.to_string(),
+                &here.map(|h| h.place.to_string()).unwrap_or_default(),
+                building.unwrap_or_default(),
+                here.map(|h| h.role.as_str()).unwrap_or_default(),
+                &s(here.map(|h| h.from)),
+                &s(due),
+            ]);
+        }
+        w.into_inner().unwrap_or_default()
+    }
 }
 
 struct Gen {
@@ -121,6 +203,8 @@ struct Gen {
     serial: u64,
     bauart: HashMap<&'static str, Uuid>,
     out: Estate,
+    /// The house of the place being generated (its Anschlussobjekt), if the ERP names one.
+    building: Option<String>,
 }
 
 fn day_in(rng: &mut Rng, year: i16) -> Date {
@@ -144,12 +228,14 @@ impl Gen {
         uuid::Builder::from_unix_timestamp_millis(ms, &bytes).into_uuid()
     }
 
-    /// A record time on the day after `effective`: offices record the next morning.
+    /// A record time on the day after `effective`: offices record the next morning, from
+    /// six, a millisecond per fact. Strictly increasing within a day at any scale, so a
+    /// device's receipt is always recorded before what follows it on the same day.
     fn at(&mut self, effective: Date) -> Timestamp {
         self.seq += 1;
         let day = effective.saturating_add(1.day()).min(self.on);
-        let seconds = 6 * 3600 + i64::try_from(self.seq % 36_000).unwrap_or(0);
-        midnight(day).saturating_add(seconds.seconds()).unwrap_or(Timestamp::UNIX_EPOCH)
+        let ms = 6 * 3_600_000 + i64::try_from(self.seq).unwrap_or(i64::MAX / 2);
+        midnight(day).saturating_add(ms.milliseconds()).unwrap_or(Timestamp::UNIX_EPOCH)
     }
 
     fn fact(&mut self, effective: Date, content: Content) -> Fact {
@@ -179,6 +265,7 @@ impl Gen {
                 approval: None,
                 row: Some(row.into()),
                 period: None,
+                exempt: None,
             };
             let f = self.fact(start, content);
             self.bauart.insert(designation, id);
@@ -209,7 +296,10 @@ impl Gen {
         let din = matches!(kind, Kind::Electronic | Kind::Ferraris).then(|| format!("1{flag}00{serial}"));
         let at = self.at(received);
         let device = self.id(at);
+        // One in a thousand came without a known start: neither marking nor Eichung on
+        // record, as old stock often does (the Befund `no-start`).
         let (marking, verified) = match start {
+            _ if kind != Kind::Gateway && self.rng.chance(1) => (None, None),
             Start::Marking(y) => (Some(format!("M{:02}", y % 100)), None),
             Start::Verified(d) => (None, Some(d)),
         };
@@ -257,7 +347,11 @@ pub fn generate(plan: Plan) -> Estate {
         serial: 0,
         bauart: HashMap::new(),
         out: Estate::default(),
+        building: None,
     };
+    // Houses draw from their own stream, so the devices are the same with or without them.
+    let mut houses = Rng(plan.seed ^ 0x4155_5345);
+    let (mut left, mut house) = (0u64, 0u64);
     g.bauarten();
     let year = plan.on.year();
     let places = u64::from(DEVICES) * u64::from(plan.scale.max(1));
@@ -271,6 +365,14 @@ pub fn generate(plan: Plan) -> Estate {
             _ => Kind::Heat,
         };
         let at = place(kind, n);
+        if left == 0 {
+            // Four in ten are a family house with one or two places; the rest are blocks
+            // of three to thirty. One house in twenty has no Anschlussobjekt in the ERP.
+            left = if houses.chance(400) { 1 + houses.below(2) } else { 3 + houses.below(28) };
+            house += 1;
+            g.building = (!houses.chance(50)).then(|| format!("MS-{house:06}"));
+        }
+        left -= 1;
         // About one place in ten had a device before this one.
         let exchanged = g.rng.chance(100);
         let current_start = start_for(&mut g.rng, kind, year);
@@ -339,7 +441,10 @@ fn old_device(g: &mut Gen, kind: Kind, start: Start, installed: Date, removed: D
     let received = installed.saturating_sub(7.days()).max(first_day(start));
     let (device, receipt) = g.receive(kind, received, start);
     let mut facts = vec![receipt];
-    facts.push(g.fact(installed, Content::Installed { device, place: at.clone(), role: role(kind) }));
+    facts.push(g.fact(
+        installed,
+        Content::Installed { device, place: at.clone(), role: role(kind), building: g.building.clone() },
+    ));
     facts.push(g.fact(removed, Content::Removed { device }));
     if g.rng.chance(500) {
         let on = g.clamp(removed.saturating_add(60.days()));
@@ -368,7 +473,10 @@ fn current_device(g: &mut Gen, kind: Kind, start: Start, from: Date, at: &PlaceK
     };
     let (device, receipt) = g.receive(kind, received, recorded);
     let mut facts = vec![receipt.clone()];
-    facts.push(g.fact(from, Content::Installed { device, place: at.clone(), role: role(kind) }));
+    facts.push(g.fact(
+        from,
+        Content::Installed { device, place: at.clone(), role: role(kind), building: g.building.clone() },
+    ));
     let year = g.on.year();
     // Meters past their period stay on through a lot extension (Stichprobe), mostly;
     // water and heat meters are exchanged instead, which is the horizon's wave.
@@ -423,48 +531,6 @@ fn current_device(g: &mut Gen, kind: Kind, start: Start, from: Date, at: &PlaceK
     g.out.devices.push(facts);
 }
 
-/// Text-format COPY: escape a field.
-fn field(out: &mut String, value: Option<&str>) {
-    match value {
-        None => out.push_str("\\N"),
-        Some(v) => {
-            for c in v.chars() {
-                match c {
-                    '\\' => out.push_str("\\\\"),
-                    '\t' => out.push_str("\\t"),
-                    '\n' => out.push_str("\\n"),
-                    '\r' => out.push_str("\\r"),
-                    c => out.push(c),
-                }
-            }
-        }
-    }
-}
-
-fn row(out: &mut String, fields: &[Option<&str>]) {
-    for (i, f) in fields.iter().enumerate() {
-        if i > 0 {
-            out.push('\t');
-        }
-        field(out, *f);
-    }
-    out.push('\n');
-}
-
-async fn copy(c: &mut PgConnection, statement: &'static str, data: String) -> Result<()> {
-    if data.is_empty() {
-        return Ok(());
-    }
-    let mut copy = c.copy_in_raw(statement).await?;
-    copy.send(data.into_bytes()).await?;
-    copy.finish().await?;
-    Ok(())
-}
-
-fn refused(code: &'static str, message: String) -> Error {
-    Error::Refused(nameplate_core::Refusal::new(code, "", message))
-}
-
 /// How many devices and facts a load wrote.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Loaded {
@@ -513,7 +579,9 @@ pub async fn load(store: &Store, estate: &Estate) -> Result<Loaded> {
     let mut places: HashMap<PlaceKey, i64> = HashMap::new();
     let mut loaded = Loaded { devices: 0, facts: estate.bauarten.len() as u64 };
     for chunk in estate.devices.chunks(CHUNK) {
-        load_chunk(&mut tx, chunk, &bauarten, &mut places, &mut loaded).await?;
+        let w = write_devices(&mut tx, chunk, &bauarten, &mut places, "musterstadt-invalid", None).await?;
+        loaded.devices += w.devices;
+        loaded.facts += w.facts;
     }
     let last = estate.facts().map(|f| f.recorded_at).max().unwrap_or(Timestamp::UNIX_EPOCH);
     sqlx::query("UPDATE clock SET last_recorded = $1::timestamptz")
@@ -529,181 +597,33 @@ pub async fn load(store: &Store, estate: &Estate) -> Result<Loaded> {
     Ok(loaded)
 }
 
-fn push_fact(out: &mut String, f: &Fact, device: Option<Uuid>, bauart: Option<Uuid>, corrects: Option<Uuid>) {
-    let ids = [device, bauart, corrects].map(|x| x.map(|u| u.to_string()));
-    row(
-        out,
-        &[
-            Some(&f.id.to_string()),
-            Some(&f.recorded_at.to_string()),
-            Some(&f.effective.to_string()),
-            Some(&f.source),
-            Some(f.content.kind()),
-            ids[0].as_deref(),
-            ids[1].as_deref(),
-            ids[2].as_deref(),
-            Some(&f.to_json()),
-        ],
-    );
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-type Open = (PlaceKey, Role, Date, Option<Date>, Uuid);
-
-#[allow(clippy::too_many_lines)]
-async fn load_chunk(
-    c: &mut PgConnection,
-    chunk: &[Vec<Fact>],
-    bauarten: &HashMap<Uuid, Bauart>,
-    places: &mut HashMap<PlaceKey, i64>,
-    loaded: &mut Loaded,
-) -> Result<()> {
-    let (mut facts, mut devices, mut external, mut fristen) =
-        (String::new(), String::new(), String::new(), String::new());
-    // Installations as known over time: (device, open row, recorded from, recorded until).
-    let mut history: Vec<(Uuid, Open, Timestamp, Option<Timestamp>)> = Vec::new();
-    let version = rule_version();
-    for unit in chunk {
-        let Some(id) = unit.iter().find_map(|f| match &f.content {
-            Content::DeviceReceived { device, .. } => Some(*device),
-            _ => None,
-        }) else {
-            continue;
-        };
-        let lookup = |b: Uuid| bauarten.get(&b);
-        // Replay each prefix: the installations as known after each fact.
-        let mut open: Vec<(Open, Timestamp)> = Vec::new();
-        let mut device = None;
-        for k in 1..=unit.len() {
-            let known = effective_facts(&unit[..k]);
-            let d = Device::replay(id, &known, lookup)
-                .map_err(|r| refused("musterstadt-invalid", format!("{id}: {} {}", r.code, r.message)))?;
-            let now: BTreeSet<Open> =
-                d.installations.iter().map(|i| (i.place.clone(), i.role, i.from, i.until, i.fact)).collect();
-            let t = unit[k - 1].recorded_at;
-            let mut still = Vec::new();
-            for (o, since) in open.drain(..) {
-                if now.contains(&o) {
-                    still.push((o, since));
-                } else {
-                    history.push((id, o, since, Some(t)));
-                }
-            }
-            for o in &now {
-                if !still.iter().any(|(s, _)| s == o) {
-                    still.push((o.clone(), t));
-                }
-            }
-            open = still;
-            device = Some(d);
-        }
-        history.extend(open.into_iter().map(|(o, since)| (id, o, since, None)));
-        let Some(d) = device else { continue };
-        let b = &bauarten[&d.identity.bauart];
-        let frist =
-            frist_of(&d, b).map_err(|r| refused("musterstadt-invalid", format!("{id}: {}", r.message)))?;
-
-        for f in unit {
-            let corrects = match &f.content {
-                Content::Corrected { corrects, .. } => Some(*corrects),
-                _ => None,
+    #[test]
+    fn record_times_never_run_backwards_within_a_day() {
+        // Musterstadt ×20 records millions of facts; a counter that wraps would record an
+        // installation before the receipt it follows.
+        let on: Date = "2026-11-02".parse().unwrap();
+        let d: Date = "2024-03-01".parse().unwrap();
+        for start in [0, 35_998, 1_000_000, 5_000_000] {
+            let mut g = Gen {
+                rng: Rng(1),
+                on,
+                seq: start,
+                serial: 0,
+                bauart: HashMap::new(),
+                out: Estate::default(),
+                building: None,
             };
-            push_fact(&mut facts, f, Some(id), None, corrects);
-        }
-        let i = &d.identity;
-        let s = |x: Option<Date>| x.map(|d| d.to_string());
-        row(
-            &mut devices,
-            &[
-                Some(&id.to_string()),
-                Some(&b.id.to_string()),
-                Some(&i.flag),
-                Some(&i.serial),
-                Some(&i.number),
-                i.din.as_deref(),
-                Some(&i.received.to_string()),
-                s(d.retired).as_deref(),
-                s(d.disposed).as_deref(),
-            ],
-        );
-        for e in &i.external_ids {
-            row(&mut external, &[Some(&id.to_string()), Some(&e.owner), Some(&e.kind), Some(&e.id)]);
-        }
-        let e = frist.eichfrist.as_ref();
-        let derivation = frist.derivation.as_ref().map(|x| serde_json::to_string(x).unwrap_or_default());
-        row(
-            &mut fristen,
-            &[
-                Some(&id.to_string()),
-                s(e.and_then(|e| e.last_day)).as_deref(),
-                s(e.and_then(|e| e.ended_early_on)).as_deref(),
-                s(e.and_then(|e| e.usable_through)).as_deref(),
-                s(frist.due()).as_deref(),
-                Some(&version),
-                Some(&frist.digest),
-                frist.reason.as_deref(),
-                derivation.as_deref(),
-                Some(&b.id.to_string()),
-                Some(if d.retired.is_none() && d.disposed.is_none() { "t" } else { "f" }),
-            ],
-        );
-        loaded.devices += 1;
-        loaded.facts += unit.len() as u64;
-    }
-    copy(c, "COPY fact (id, recorded_at, effective, source, kind, device_id, bauart_id, corrects, body) FROM STDIN", facts).await?;
-    copy(
-        c,
-        "COPY device (id, bauart_id, flag, serial, number, din, received, retired, disposed) FROM STDIN",
-        devices,
-    )
-    .await?;
-    copy(c, "COPY external_id (device_id, owner, kind, id) FROM STDIN", external).await?;
-    copy(c, "COPY frist (device_id, last_day, ended_early_on, usable_through, due, rule_version, digest, reason, derivation, bauart_id, on_books) FROM STDIN", fristen).await?;
-
-    let mut new_places = String::new();
-    let mut fresh: Vec<PlaceKey> = Vec::new();
-    for (_, (p, ..), _, _) in &history {
-        if !places.contains_key(p) && !fresh.contains(p) {
-            let (melo, site) = crate::store::place_columns(p);
-            row(&mut new_places, &[melo.as_deref(), site.as_deref()]);
-            fresh.push(p.clone());
+            let (a, b, c) = (g.at(d), g.at(d), g.at(d));
+            assert!(a < b && b < c, "{start}: {a} {b} {c}");
+            assert!(
+                midnight(d.tomorrow().unwrap()) < a
+                    && c < midnight(d.tomorrow().unwrap().tomorrow().unwrap()),
+                "{start}"
+            );
         }
     }
-    if !fresh.is_empty() {
-        copy(c, "COPY place (melo, site) FROM STDIN", new_places).await?;
-        let rows: Vec<(Option<String>, Option<String>, i64)> =
-            sqlx::query_as("SELECT melo, site, id FROM place WHERE id > coalesce($1, 0)")
-                .bind(places.values().max().copied())
-                .fetch_all(&mut *c)
-                .await?;
-        for (melo, site, pid) in rows {
-            if let Some(k) = melo.or(site).and_then(|k| PlaceKey::parse(&k, "").ok()) {
-                places.insert(k, pid);
-            }
-        }
-    }
-    let mut installations = String::new();
-    for (device, (p, r, from, until, fact), since, upto) in &history {
-        let valid = format!("[{from},{})", until.map(|u| u.to_string()).unwrap_or_default());
-        let recorded = format!("[{since},{})", upto.map(|u| u.to_string()).unwrap_or_default());
-        let mut place = String::new();
-        let _ = write!(place, "{}", places[p]);
-        row(
-            &mut installations,
-            &[
-                Some(&device.to_string()),
-                Some(&place),
-                Some(r.as_str()),
-                Some(&valid),
-                Some(&recorded),
-                Some(&fact.to_string()),
-            ],
-        );
-    }
-    copy(
-        c,
-        "COPY installation (device_id, place_id, role, valid, recorded, fact_id) FROM STDIN",
-        installations,
-    )
-    .await?;
-    Ok(())
 }

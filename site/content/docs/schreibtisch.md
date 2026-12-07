@@ -1,6 +1,6 @@
 +++
 title = "Schreibtisch"
-description = "Fristenhorizont, Fälligkeitsliste, Gerät und Platz: was der Schreibtisch zeigt und wie du ihn mit Maus, Tastatur und Zeitreise bedienst."
+description = "Fristenhorizont, Befunde, Geräte, Gerät, Platz, Pläne und Abgleich: was der Schreibtisch zeigt und wie du ihn mit Maus, Tastatur und Zeitreise bedienst."
 weight = 20
 
 [extra]
@@ -18,25 +18,42 @@ nichts, was ein anderes System nicht auch könnte.
 Die Startseite zählt, wann die Eichfristen deines Bestands enden, je Bauart und Jahr: wie
 viele Geräte überfällig sind, wie viele dieses Jahr fällig werden, welche keine Frist haben.
 Je dunkler eine Zelle, desto mehr Geräte; die Zahl steht immer dabei. Ein Satz darüber nennt
-die größte Welle. Jede Zahl ist ein Link auf die passende Fälligkeitsliste; die Pfeiltasten
-springen von Zelle zu Zelle.
+die größte Welle, eine Zeile darüber die drei dringendsten [Befunde](@/docs/befunde.md). Jede
+Zahl ist ein Link auf die passenden Geräte, als [Abfrage](@/docs/abfragen.md): die Zelle
+„Musterzähler E3, 2027" öffnet `hersteller:XMA bauart:"Musterzähler E3" frist:2027`. Die
+Pfeiltasten springen von Zelle zu Zelle. Gibt es festgeschriebene [Pläne](@/docs/plaene.md), zählt
+die Zeile „davon geplant", wie viele dieser Geräte einen offenen Besuch haben.
 
-## Fälligkeitsliste
+## Befunde
 
-{{ <shot name="due" alt="Fälligkeitsliste, gefiltert auf überfällige Geräte" /> }}
+{{ <shot name="findings" alt="Befunde von Stadtwerke Musterstadt, das Dringendste zuerst" /> }}
 
-Alle Geräte, deren Frist im gewählten Ausschnitt endet, nach dem letzten Tag sortiert:
-überfällig, ein Jahr, eine Bauart, oder die nächsten zwölf Monate. Die Filter stehen als
-Chips über der Liste und lassen sich einzeln entfernen; Lagergeräte blendest du mit einem
-Schalter ein. Die Liste lädt beim Blättern nach, bis zum letzten Gerät.
+Was du tun musst, das Dringendste zuerst: alle acht [Prüfungen](@/docs/befunde.md), jede mit
+ihrer Zahl, seit wann sie gilt, dem ersten Schritt und den drei Geräten, die am längsten offen
+sind. „Regel" klappt den Wortlaut der Vorschrift auf, „Geräte zeigen" öffnet die Geräte dazu.
+Eine Prüfung, die nichts findet, steht trotzdem da, mit ○.
+
+## Geräte
+
+{{ <shot name="devices" alt="Geräte zur Abfrage frist:2027 ist:eingebaut -hersteller:EMH" /> }}
+
+Eine Zeile oben, eine Liste darunter. Du schreibst eine [Abfrage](@/docs/abfragen.md) wie
+`frist:2027 sparte:gas -ist:lager` und drückst Enter; nameplate antwortet mit der Zahl der
+Geräte, der Liste nach Fälligkeit und jeder Bedingung als Chip, den ein ✕ entfernt. Jede Zeile
+trägt Status, Befunde und, wenn es geplant ist, Plan und Monat. Die Abfrage steht in der Adresse (`/geraete?q=…`), ein Link zeigt
+also dieselben Geräte. „Wie frage ich?" klappt die Schlüssel und Beispiele auf, jedes ein Link.
+Versteht nameplate eine Abfrage nicht, unterstreicht es die Stelle und schlägt das nächste
+Wort vor.
 
 ## Gerät
 
 {{ <shot name="device" alt="Gerät mit Urteil, Typenschild, Platz und Herleitung" /> }}
 
 Oben das Urteil: gültig, endet bald, abgelaufen, vorzeitig beendet, oder keine Frist, und
-warum. Darunter das **Typenschild** (Bauart, Seriennummer, DIN-Nummer, Kennzeichnung, Zeile
-der Anlage 7), der **Platz** zum Stichtag, und **Warum?**: jeder Schritt der
+warum, und darunter die **Befunde** des Geräts mit Vorschrift und erstem Schritt und die
+**Pläne**, in denen es einen Besuch hat. Dann das
+**Typenschild** (Bauart, Seriennummer, DIN-Nummer, Kennzeichnung, Zeile der Anlage 7), der
+**Platz** zum Stichtag, und **Warum?**: jeder Schritt der
 [Herleitung](@/docs/herleitung.md) mit seiner Vorschrift, deren Wortlaut ein Klick aufklappt.
 Ein Haken zeigt, dass die gespeicherte Frist mit einer frischen Herleitung übereinstimmt.
 
@@ -55,7 +72,30 @@ wusste. Ein Hinweis oben sagt, dass du in der Vergangenheit bist.
 ## Platz
 
 Eine Messlokation oder ein Standort: was dort zum Stichtag eingebaut ist, je Rolle, und wer
-vorher dort war.
+vorher dort war. Gehört der Platz zu einem Gebäude, stehen die anderen Plätze des Hauses
+darunter.
+
+## Pläne
+
+{{ <shot name="plan" alt="Ein neuer Plan: links die Einstellungen, rechts Zahlen, Besuche je Monat gegen die Kapazität und die Szenarien" /> }}
+
+Links die Einstellungen eines [Plans](@/docs/plaene.md), rechts die Vorschau, die bei jeder
+Änderung neu rechnet: Geräte, Besuche, Monate, Geräte nach Frist, die Besuche je Monat gegen
+die gestrichelte Kapazität (rot schraffiert: ein Monat mit Geräten nach Frist) und die
+Szenarien, jedes mit „Übernehmen". Gespeichert wird ein Entwurf erst mit „Als Entwurf
+speichern", festgeschrieben mit deinem Kürzel. Ein festgeschriebener Plan zeigt seine Wellen,
+die offenen Besuche laut Plan und laut Register und die nächsten Besuche.
+
+## Abgleich
+
+{{ <shot name="import" alt="Abgleich: Vorschau einer Zählerliste mit vier neuen und sieben abgewiesenen Zeilen, nach Grund" /> }}
+
+Hier liest du einen Export deines ERP gegen das Register. Wähle das Profil, zieh die
+CSV-Datei hinein, und die Vorschau zeigt, was neu, geändert, umgezogen, ausgebaut,
+unverändert oder abgewiesen ist. Die Abweisungen stehen nach Grund gruppiert, mit Spalte,
+Wert und Zeilennummern, damit du sie im ERP findest. Geschrieben wird erst, wenn du mit
+deinem Kürzel **Übernehmen** drückst. Was die Klassen heißen und welche Spalten ein Profil
+liest, steht beim [Abgleich](@/docs/abgleich.md).
 
 ## Stichtag und Kenntnisstand
 
@@ -67,7 +107,8 @@ Empfänger genau, was du gesehen hast.
 
 | Taste | Wirkung |
 |---|---|
-| `⌘K`, `Strg+K` oder `/` | Suche: Gerätenummer, Seriennummer, DIN-Nummer, MeLo-ID, Standort oder externe Kennung |
+| `⌘K`, `Strg+K` oder `/` | Suche: Gerätenummer, Seriennummer, DIN-Nummer, MeLo-ID, Standort oder externe Kennung; mit Doppelpunkt eine [Abfrage](@/docs/abfragen.md), etwa `befund:bald` |
+| `Enter` im Feld „Abfrage" | die Geräte zur Abfrage |
 | `↑ ↓ ← →` | im Fristenhorizont von Zelle zu Zelle |
 | `Home`, `End`, `← →` | am Regler: erste Erfassung, jetzt, eine Stufe |
 | `Tab` | durch alle Bedienelemente, mit sichtbarem Fokus |

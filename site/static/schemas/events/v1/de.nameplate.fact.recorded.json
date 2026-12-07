@@ -388,7 +388,7 @@
         "unused_over_a_year": {
           "type": "boolean",
           "const": true,
-          "description": "Proven unused for more than a year after the previous end (MessEG § 37 Abs. 1 S. 3); absent when not."
+          "description": "Proven unused for more than a year after the previous end (MessEG § 37 Abs. 1 Satz 3); absent when not."
         }
       },
       "required": [
@@ -454,7 +454,7 @@
     {
       "title": "early-end",
       "type": "object",
-      "description": "The Eichfrist ended early (MessEG § 37 Abs. 2 S. 1 Nr. 1–5).",
+      "description": "The Eichfrist ended early (MessEG § 37 Abs. 2 Satz 1 Nr. 1–5).",
       "properties": {
         "id": {
           "type": "string",
@@ -1005,7 +1005,7 @@
         "unused_over_a_year": {
           "type": "boolean",
           "const": true,
-          "description": "Proven unused for more than a year after the previous end (MessEG § 37 Abs. 1 S. 3); absent when not."
+          "description": "Proven unused for more than a year after the previous end (MessEG § 37 Abs. 1 Satz 3); absent when not."
         }
       },
       "required": [
@@ -1040,7 +1040,7 @@
     },
     "early-end": {
       "type": "object",
-      "description": "The Eichfrist ended early (MessEG § 37 Abs. 2 S. 1 Nr. 1–5).",
+      "description": "The Eichfrist ended early (MessEG § 37 Abs. 2 Satz 1 Nr. 1–5).",
       "properties": {
         "kind": {
           "const": "early-end"

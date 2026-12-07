@@ -67,11 +67,11 @@ fn refusals_name_their_reason() {
             "ground-unknown",
         ),
         (
-            r#"{"op":"eichfrist","row":"6.3","start":{"marking":"M19"},"extension":{"tests_began":2030,"years":2}}"#,
+            r#"{"op":"eichfrist","row":"6.3","start":{"marking":"M19"},"extensions":[{"tests_began":2030,"years":2}]}"#,
             "extension-invalid",
         ),
         (
-            r#"{"op":"eichfrist","row":"6.8","start":{"marking":"M19"},"extension":{"tests_began":2020,"years":2}}"#,
+            r#"{"op":"eichfrist","row":"6.8","start":{"marking":"M19"},"extensions":[{"tests_began":2020,"years":2}]}"#,
             "extension-invalid",
         ),
         (
@@ -180,7 +180,7 @@ proptest! {
         year in -50i32..2300, m in 0u8..14, d in 0u8..32, g in 0u8..7, t in 1800i32..2300, n in 0u8..30,
     ) {
         let req = format!(
-            r#"{{"op":"eichfrist","row":"{row}","start":{{"verified":"{year:04}-{m:02}-{d:02}"}},"early_end":{{"on":"{t}-01-01","ground":{g}}},"extension":{{"tests_began":{t},"years":{n}}},"application":{{"applied":"{t}-06-30"}}}}"#
+            r#"{{"op":"eichfrist","row":"{row}","start":{{"verified":"{year:04}-{m:02}-{d:02}"}},"early_end":{{"on":"{t}-01-01","ground":{g}}},"extensions":[{{"tests_began":{t},"years":{n}}}],"application":{{"applied":"{t}-06-30"}}}}"#
         );
         let v: Value = serde_json::from_str(&answer(&req)).unwrap();
         if let Some(code) = v["refused"]["code"].as_str() {

@@ -1,0 +1,59 @@
+{
+  "bauarten": [
+    {
+      "approval": null,
+      "designation": "eHZ Drehstromzähler",
+      "flag": "EMH",
+      "row": null
+    },
+    {
+      "approval": null,
+      "designation": "E350",
+      "flag": "LGZ",
+      "row": null
+    },
+    {
+      "approval": null,
+      "designation": "Wasserzähler",
+      "flag": "ZRI",
+      "row": null
+    }
+  ],
+  "contract": "nameplate.import/1",
+  "counts": {
+    "readable": 3,
+    "refused": 2,
+    "rows": 5
+  },
+  "file": {
+    "digest": "a6aeac50fc5ca56f0fe4a93e8f38ddb041b13601590152d9eed1aa2943a948b8",
+    "rows": 5
+  },
+  "profile": {
+    "digest": "9953d1fcf8586997b9b25131c7b269c58e396a1a2fec24a4eac88c33929d2f7b",
+    "name": "sap-isu",
+    "title": "SAP IS-U: Geräteexport (V_EGER)"
+  },
+  "refusals": [
+    {
+      "code": "code-unknown",
+      "column": "MATNR",
+      "count": 1,
+      "lines": [
+        4
+      ],
+      "message": "„M-100“ steht nicht in der Codetabelle „anlage7“ des Profils.",
+      "value": "M-100"
+    },
+    {
+      "code": "code-unknown",
+      "column": "HERST",
+      "count": 1,
+      "lines": [
+        5
+      ],
+      "message": "„Unbekannt GmbH“ steht nicht in der Codetabelle „hersteller“ des Profils.",
+      "value": "Unbekannt GmbH"
+    }
+  ]
+}

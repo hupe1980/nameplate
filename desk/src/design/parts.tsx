@@ -25,6 +25,31 @@ export function StatusBadge({ status }: { status: Status }) {
   );
 }
 
+/** A Befund by its code: the severity's mark and the check's short word, never colour alone. */
+export function FindingMark({ code }: { code: string }) {
+  const [word, severity] = t.findings.code[code] ?? [code, "data"];
+  return (
+    <span className={`finding tone-${t.findings.tone[severity]}`}>
+      <span className="icon" aria-hidden="true">
+        {t.findings.mark[severity]}
+      </span>
+      {word}
+    </span>
+  );
+}
+
+/** A check's severity: its mark and its word. */
+export function SeverityBadge({ severity }: { severity: string }) {
+  return (
+    <span className={`badge tone-${t.findings.tone[severity] ?? "muted"}`}>
+      <span className="icon" aria-hidden="true">
+        {t.findings.mark[severity]}
+      </span>
+      {t.findings.severity[severity] ?? severity}
+    </span>
+  );
+}
+
 export function toneOf(status: Status): [string, string] {
   return TONE[status];
 }
@@ -61,9 +86,12 @@ export function Pending(props: { error: unknown; retry: () => void }) {
     <div className="empty" role="alert">
       <p className="empty-title">{t.error.title}</p>
       <p>{message}</p>
-      <button type="button" className="button" onClick={props.retry}>
-        {t.error.retry}
-      </button>
+      {/* Asking again cannot help a query that ran out of time: the message says what can. */}
+      {props.error instanceof Problem && props.error.code === "query-too-slow" ? null : (
+        <button type="button" className="button" onClick={props.retry}>
+          {t.error.retry}
+        </button>
+      )}
     </div>
   );
 }

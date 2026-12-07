@@ -22,6 +22,7 @@
         "Eichfrist nach MessEV § 34 und Anlage 7, mit Wortlaut jeder Vorschrift",
         "Stichprobenplan nach GM-VA SPV mit spätestem sicheren Prüfbeginn",
         "Register des Gerätebestands mit Stichtag und Kenntnisstand",
+        "Pläne für den Zählerwechsel: Besuche je Monat, ein Besuch je Gebäude",
         "REST-API, MCP-Server, Webhooks und CloudEvents"
       ] },
     { "@type": "FAQPage",
@@ -55,7 +56,7 @@
       <p class="plate-mark">M19</p>
       <p class="plate-key">Eichfrist bis</p>
       <p class="plate-date">31.12.2027</p>
-      <figcaption>MessEV § 34 Abs. 2 S. 1: „… endet diese bei Eichfristen, die mindestens ein Jahr betragen, erst mit dem Ende des Jahres, in dem die Frist rechnerisch endet."</figcaption>
+      <figcaption>MessEV § 34 Abs. 2 Satz 1: „… endet diese bei Eichfristen, die mindestens ein Jahr betragen, erst mit dem Ende des Jahres, in dem die Frist rechnerisch endet."</figcaption>
     </figure>
   </div>
 </section>
@@ -91,12 +92,30 @@
   </div>
   <div class="feature">
     <div class="feature-text">
-      <p class="eyebrow">Fälligkeitsliste</p>
-      <h3>Überfällig, dieses Jahr, nächstes Jahr</h3>
-      <p>Filter nach Jahr, Bauart und Zustand, sortiert nach dem letzten Tag der Eichfrist. Die Liste blättert bis zum letzten Gerät, und jede Zeile trägt ihren Grund.</p>
-      <p><a href="{{ get_url(path='@/docs/schreibtisch.md') | safe }}">Der Schreibtisch →</a></p>
+      <p class="eyebrow">Befunde</p>
+      <h3>Was du tun musst, das Dringendste zuerst</h3>
+      <p>Eingebaut nach Ablauf der Eichfrist, vorzeitig beendet, kein Fristbeginn bekannt, das ERP rechnet anders, abgelaufen im Lager: acht Prüfungen über dem ganzen Bestand, jede mit ihrer Vorschrift im Wortlaut und dem ersten Schritt. Nichts wird abgehakt; ein Befund endet, wenn sich die Fakten ändern.</p>
+      <p><a href="{{ get_url(path='@/docs/befunde.md') | safe }}">Die Befunde →</a></p>
     </div>
-    {{<shot name="due" alt="Fälligkeitsliste, gefiltert auf überfällige Geräte" />}}
+    {{<shot name="findings" alt="Befunde von Stadtwerke Musterstadt: zuerst die eingebauten Geräte nach Ablauf der Eichfrist" />}}
+  </div>
+  <div class="feature flip">
+    <div class="feature-text">
+      <p class="eyebrow">Pläne</p>
+      <h3>Was fällig ist, als Besuche je Monat</h3>
+      <p>Eine Abfrage, die Kapazität deines Teams, ein Besuch je Gebäude über alle Sparten. nameplate verteilt nach Fälligkeit, zeigt jedes Gerät, das zu spät käme, und rechnet Szenarien daneben. Festgeschrieben misst das Register den Fortschritt selbst.</p>
+      <p><a href="{{ get_url(path='@/docs/plaene.md') | safe }}">Pläne →</a></p>
+    </div>
+    {{<shot name="plan" alt="Ein Plan für die Gaszähler mit Frist 2027: 1.242 Besuche in fünf Monaten, keiner nach Frist, darunter die Szenarien" />}}
+  </div>
+  <div class="feature">
+    <div class="feature-text">
+      <p class="eyebrow">Abfragen</p>
+      <h3>Eine Zeile findet jedes Gerät</h3>
+      <p><code>frist:2027 sparte:gas -ist:lager</code>: dieselbe Abfrage im Schreibtisch, in der API, auf der Kommandozeile und für KI-Assistenten. Was nameplate nicht versteht, lehnt es ab und zeigt die Stelle, statt zu raten.</p>
+      <p><a href="{{ get_url(path='@/docs/abfragen.md') | safe }}">Abfragen →</a></p>
+    </div>
+    {{<shot name="devices" alt="Geräte zur Abfrage frist:2027 ist:eingebaut -hersteller:EMH, mit Chips und Liste" />}}
   </div>
   <div class="feature flip">
     <div class="feature-text">
@@ -114,7 +133,7 @@
       <p class="eyebrow">Die Schnittstelle ist das Produkt</p>
       <h2 id="api">Für deine Systeme und deine Assistenten</h2>
       <ul class="ticks">
-        <li><strong>REST-API</strong> mit OpenAPI 3.1: Geräte, Plätze, Fälligkeit, Horizont, und Fakten schreiben. <a href="{{ get_url(path='@/docs/api.md') | safe }}">API</a></li>
+        <li><strong>REST-API</strong> mit OpenAPI 3.1: Geräte abfragen, Befunde, Plätze, Horizont und Pläne, und Fakten schreiben. <a href="{{ get_url(path='@/docs/api.md') | safe }}">API</a></li>
         <li><strong>Ereignisse</strong> als CloudEvents, abholbar als Feed oder zugestellt als Standard Webhooks mit Signatur. <a href="{{ get_url(path='@/docs/ereignisse.md') | safe }}">Ereignisse</a></li>
         <li><strong>MCP</strong> für KI-Assistenten: lesen, mit derselben Herleitung, nie schreiben. <a href="{{ get_url(path='@/docs/mcp.md') | safe }}">MCP</a></li>
         <li><strong>Ein Vertrag</strong> für die Regel: dieselben Bytes im Browser, auf der Kommandozeile und in Rust. <a href="{{ get_url(path='@/docs/vertrag.md') | safe }}">Vertrag</a></li>

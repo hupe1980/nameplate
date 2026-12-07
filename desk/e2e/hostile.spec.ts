@@ -1,4 +1,4 @@
-// SR-010: text that came from a fact is shown as text. A device is recorded with markup
+// [002-register/SR-010] Text that came from a fact is shown as text. A device is recorded with markup
 // in its external id, its source and its marking; the desk must show it literally,
 // create no element from it and run no script.
 
@@ -12,7 +12,7 @@ const HOSTILE = `<img src=x onerror="window.__pwned=1">`;
 test.skip(!process.env.NAMEPLATE_DATABASE_URL, "needs NAMEPLATE_DATABASE_URL to record the fact");
 
 test("hostile text in a fact renders literally", async ({ page, request }) => {
-  const any = await (await request.get("/api/v1/due?limit=1")).json();
+  const any = await (await request.get("/api/v1/devices?limit=1")).json();
   const bauart = (await (await request.get(`/api/v1/devices/${any.items[0].device}`)).json()).bauart
     .id;
   const id = crypto.randomUUID();

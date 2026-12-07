@@ -18,6 +18,10 @@ nameplate-events = { workspace = true, features = ["envelope"] }
 jiff = { workspace = true, features = ["tzdb-bundle-always"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
+# Musterstadt as an export in the published column list.
+csv = { workspace = true }
+# A cursor names the query it pages.
+sha2 = { workspace = true }
 uuid = { workspace = true, features = ["v7"] }
 clap = { workspace = true, features = ["env"] }
 # Dates and times cross as text and are cast in SQL: no type adapter needed.

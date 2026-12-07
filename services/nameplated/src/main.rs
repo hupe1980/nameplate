@@ -25,8 +25,9 @@ use nameplate_service::serve::{self, Server};
 use nameplate_service::shutdown::Shutdown;
 use nameplate_service::{config, database, telemetry};
 use nameplated::api::{self, Api};
+use nameplated::import::{self, Profiles};
 use nameplated::musterstadt::{self, Plan};
-use nameplated::store::{DueQuery, Error, Store};
+use nameplated::store::{Error, Store};
 use serde_json::json;
 
 #[derive(Parser)]
@@ -54,6 +55,27 @@ enum Command {
         /// The Stichtag the estate is generated up to (default: today).
         #[arg(long)]
         on: Option<Date>,
+        /// Write the estate as an ERP export (profile `standard`) to this file instead of
+        /// loading it; needs no database.
+        #[arg(long, value_name = "FILE")]
+        export: Option<std::path::PathBuf>,
+    },
+    /// Compare an ERP export with the register; `--commit` records it.
+    Import {
+        /// The export: a CSV file.
+        file: std::path::PathBuf,
+        /// The profile: `standard`, `sap-isu`, a name from NAMEPLATE_PROFILE_DIR, or a .toml file.
+        #[arg(long, default_value = "standard")]
+        profile: String,
+        /// Record what the preview shows.
+        #[arg(long, requires = "by")]
+        commit: bool,
+        /// Who commits: a handle, not a name.
+        #[arg(long)]
+        by: Option<String>,
+        /// The day a receipt without a date gets (default: today in Berlin).
+        #[arg(long)]
+        on: Option<Date>,
     },
     /// Record facts (nameplate.fact/1) from stdin: one, or an array of at most 10,000.
     Record,
@@ -79,26 +101,26 @@ enum Command {
         #[arg(long)]
         known_at: Option<Timestamp>,
     },
-    /// The due list, oldest first.
-    Due {
-        /// Only what falls due in this year.
-        #[arg(long, conflicts_with = "until")]
-        year: Option<i16>,
-        /// Everything due from the Stichtag up to this day (default: the end of its year).
-        #[arg(long)]
-        until: Option<Date>,
-        /// Only what is overdue on the Stichtag.
-        #[arg(long)]
-        overdue: bool,
+    /// The devices matching a query, by due day: `find 'sparte:gas frist:2027 ist:eingebaut'`.
+    Find {
+        /// The query (see the docs: Abfragen); empty: every device on the books.
+        #[arg(default_value = "")]
+        query: String,
         /// The Stichtag (default: today in Berlin).
         #[arg(long)]
         on: Option<Date>,
-        /// Continue with the `next_cursor` of the previous page.
+        /// Continue with the `next_cursor` of the previous page of the same query.
         #[arg(long)]
         cursor: Option<String>,
-        /// Devices per page.
+        /// Devices per page (1–500).
         #[arg(long, default_value_t = 50)]
         limit: u32,
+    },
+    /// The Befunde: what someone must act on, gravest first.
+    Findings {
+        /// The Stichtag (default: today in Berlin).
+        #[arg(long)]
+        on: Option<Date>,
     },
     /// Fristen per Bauart and year.
     Horizon {
@@ -108,6 +130,13 @@ enum Command {
         /// The last year shown.
         #[arg(long)]
         to: Option<i16>,
+    },
+    /// Every plan: drafts, committed and withdrawn.
+    Plans,
+    /// One plan: preview, save, show, commit, withdraw.
+    Plan {
+        #[command(subcommand)]
+        action: PlanAction,
     },
     /// Derive every Frist again: a dry run reports, `--apply` writes.
     Rederive {
@@ -129,6 +158,324 @@ enum Command {
     },
 }
 
+#[derive(Subcommand)]
+enum PlanAction {
+    /// The schedule of a plan: `plan new --title T --reason turnuswechsel --scope 'sparte:gas
+    /// frist:2027' --start 2027-01 --capacity 400`; with `--save` kept as a draft.
+    New {
+        /// What the plan is for, 1–120 characters
+        #[arg(long)]
+        title: String,
+        /// turnuswechsel, imsys, fernauslesung or wartung.
+        #[arg(long, default_value = "turnuswechsel")]
+        reason: String,
+        /// Which devices: a query (see Abfragen); the plan visits those installed.
+        #[arg(long)]
+        scope: String,
+        /// The first month (YYYY-MM).
+        #[arg(long)]
+        start: String,
+        /// Visits per month.
+        #[arg(long)]
+        capacity: u32,
+        /// A second capacity to compare.
+        #[arg(long)]
+        compare: Option<u32>,
+        /// One visit per place instead of per building.
+        #[arg(long)]
+        separate: bool,
+        /// Every deadline at most this day.
+        #[arg(long)]
+        target: Option<Date>,
+        /// iMSys: the day the notices go out (MsbG § 37 Abs. 2).
+        #[arg(long)]
+        notice: Option<Date>,
+        /// Keep it as a draft.
+        #[arg(long)]
+        save: bool,
+    },
+    /// A plan by id or number (P-3).
+    Show {
+        /// The plan's id or number (P-3)
+        id: String,
+    },
+    /// Commit a draft: its schedule today, frozen.
+    Commit {
+        /// The draft's id
+        id: String,
+        /// Your sign (1–16 characters).
+        #[arg(long)]
+        by: String,
+    },
+    /// Withdraw a committed plan.
+    Withdraw {
+        /// The plan's id or number (P-3)
+        id: String,
+        /// Your sign (1–16 characters).
+        #[arg(long)]
+        by: String,
+        /// Why (1–500 characters).
+        #[arg(long)]
+        why: String,
+    },
+}
+
+fn figures_text(f: &api::plans::FiguresAnswer) -> String {
+    let risk = f.largest_risk_days.map_or_else(String::new, |d| format!(", bis {d} Tage"));
+    format!(
+        "{:<28} {:>7} Geräte {:>7} Besuche {:>4} Monate {:>6} nach Frist{risk}",
+        f.label,
+        zahl(f.members.into()),
+        zahl(f.visits.into()),
+        f.months_used,
+        zahl(f.late.into())
+    )
+}
+
+fn schedule_text(s: &api::plans::ScheduleAnswer) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::new();
+    let earliest = nameplate_core::plan::Month::parse(&s.earliest)
+        .map_or_else(|| s.earliest.clone(), nameplate_core::plan::Month::label);
+    let _ = writeln!(out, "Frühester Monat: {earliest}");
+    if let Some(r) = &s.rule {
+        let _ = writeln!(out, "  {}: {}", r.reference, r.wording);
+    }
+    for m in &s.months {
+        let late =
+            if m.late > 0 { format!("  ▲ {} nach Frist", zahl(m.late.into())) } else { String::new() };
+        let _ = writeln!(
+            out,
+            "{:<16} {:>6} Besuche {:>7} Geräte{late}",
+            m.label,
+            zahl(m.visits.into()),
+            zahl(m.devices.into())
+        );
+    }
+    let _ = writeln!(out, "\nSzenarien");
+    for f in &s.scenarios {
+        let _ = writeln!(out, "  {}", figures_text(f));
+    }
+    if !s.late_members.is_empty() {
+        let _ = writeln!(out, "\nNach Frist");
+        for l in &s.late_members {
+            let _ = writeln!(
+                out,
+                "  {:<12} Frist {}  Besuch {}",
+                l.number,
+                day(Some(&l.deadline)),
+                l.month.as_deref().unwrap_or("in keinem Monat")
+            );
+        }
+    }
+    out
+}
+
+fn plan_text(p: &api::plans::PlanAnswer) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::new();
+    let name = p.number.clone().unwrap_or_else(|| "Entwurf".to_owned());
+    let _ = writeln!(out, "{name} · {} · {} ({})", p.settings.title, p.settings.reason_label, p.state);
+    let _ = writeln!(
+        out,
+        "  {} · ab {} · {} Besuche im Monat",
+        p.settings.scope, p.settings.start, p.settings.capacity
+    );
+    if let (Some(at), Some(by)) = (&p.committed_at, &p.committed_by) {
+        let _ = writeln!(out, "  festgeschrieben {at} von {by}");
+    }
+    if let (Some(at), Some(by), Some(why)) = (&p.withdrawn_at, &p.withdrawn_by, &p.withdrawn_why) {
+        let _ = writeln!(out, "  zurückgezogen {at} von {by}: {why}");
+    }
+    if let Some(s) = &p.schedule {
+        out.push_str(&schedule_text(s));
+    }
+    if let Some(pr) = &p.problem {
+        let _ = writeln!(out, "  Kein Zeitplan ({}): {}", pr.code, pr.detail);
+    }
+    if let Some(pr) = &p.progress {
+        let _ = writeln!(
+            out,
+            "  {} von {} Besuchen erledigt, {} von {} Geräten",
+            pr.done, pr.visits, pr.done_members, pr.members
+        );
+        for w in &pr.waves {
+            let _ = writeln!(
+                out,
+                "  {:<16} {:>6} / {:>6} erledigt",
+                w.label,
+                zahl(w.done.into()),
+                zahl(w.visits.into())
+            );
+        }
+    }
+    out
+}
+
+/// Refusals of the file or the profile as a whole: exit 2.
+const FILE_REFUSALS: [&str; 9] = [
+    "profile-unknown",
+    "profile-invalid",
+    "file-too-large",
+    "encoding-invalid",
+    "header-missing",
+    "column-missing",
+    "column-ambiguous",
+    "rows-too-many",
+    "handle-invalid",
+];
+
+trait MaxCode {
+    fn max_code(self, code: u8) -> ExitCode;
+}
+
+impl MaxCode for ExitCode {
+    /// A refusal's exit code raised to `code` (a refused file is a usage error).
+    fn max_code(self, code: u8) -> ExitCode {
+        if self == ExitCode::SUCCESS { self } else { ExitCode::from(code) }
+    }
+}
+
+/// The import report as German text: counts, then what to look at.
+#[allow(clippy::too_many_lines)]
+fn report_text(r: &import::Report) -> String {
+    use std::fmt::Write as _;
+    let mut s = String::new();
+    let c = &r.counts;
+    let n = |x: usize| zahl(x as u64);
+    let _ = writeln!(s, "Abgleich mit Profil {} ({}): {} Zeilen", r.profile.name, r.profile.title, n(c.rows));
+    let _ = writeln!(
+        s,
+        "  {} neu · {} geändert · {} umgezogen · {} ausgebaut · {} unverändert · {} abgewiesen",
+        n(c.new),
+        n(c.changed),
+        n(c.moved),
+        n(c.removed),
+        n(c.unchanged),
+        n(c.refused)
+    );
+    if c.absent > 0 {
+        let _ = writeln!(
+            s,
+            "  {} Geräte im Register stehen nicht in der Datei; sie bleiben, wie sie sind.",
+            zahl(c.absent)
+        );
+    }
+    for b in &r.bauarten {
+        let what = if b.class == "new" { "neue Bauart" } else { "Bauart weicht ab" };
+        let _ = writeln!(
+            s,
+            "  {what}: {} {} · Anlage 7 {}{}",
+            b.flag,
+            b.designation,
+            b.row.as_deref().unwrap_or("–"),
+            b.register_row.as_ref().map(|x| format!(" (Register: {x}, bleibt)")).unwrap_or_default()
+        );
+    }
+    if !r.refusals.is_empty() {
+        let _ = writeln!(s, "\nAbgewiesen, nach Grund:");
+        for g in r.refusals.iter().take(20) {
+            let lines: Vec<String> = g.lines.iter().map(u32::to_string).collect();
+            let more = if g.count > g.lines.len() { " …" } else { "" };
+            // The value once: in the message when it names it, else after the column.
+            let at = match (g.column.is_empty(), g.value.is_empty() || g.message.contains(&g.value)) {
+                (true, _) => String::new(),
+                (false, true) => format!(" in {}", g.column),
+                (false, false) => format!(" in {} „{}“", g.column, g.value),
+            };
+            let _ = writeln!(
+                s,
+                "  {}× {}{at}: {} (Zeile {}{more})",
+                n(g.count),
+                g.code,
+                g.message,
+                lines.join(", ")
+            );
+        }
+        if r.refusals.len() > 20 {
+            let _ = writeln!(s, "  … und {} weitere Gründe (--json zeigt alle)", r.refusals.len() - 20);
+        }
+    }
+    if !r.changes.is_empty() {
+        let _ = writeln!(s, "\nÄnderungen:");
+        for ch in r.changes.iter().take(20) {
+            let fields: Vec<String> = ch
+                .fields
+                .iter()
+                .map(|f| {
+                    format!(
+                        "{} {} → {}",
+                        f.field,
+                        f.before.as_deref().unwrap_or("–"),
+                        f.after.as_deref().unwrap_or("–")
+                    )
+                })
+                .collect();
+            let _ = writeln!(s, "  Zeile {} · {} · {}", ch.line, ch.number, fields.join(" · "));
+        }
+        let shown = c.changed + c.moved + c.removed;
+        if shown > 20 {
+            let _ = writeln!(s, "  … und {} weitere (--json zeigt bis zu {})", n(shown - 20), import::LISTED);
+        }
+    }
+    let f = &r.fristen;
+    if f.compared > 0 {
+        let _ = writeln!(
+            s,
+            "\nEichfrist laut ERP: {} von {} weichen ab (verglichen, nicht übernommen).",
+            n(f.differing),
+            n(f.compared)
+        );
+        for x in f.rows.iter().take(10) {
+            let _ = writeln!(
+                s,
+                "  Zeile {} · {} · ERP {} · nameplate {}",
+                x.line,
+                x.number,
+                erp_day(&x.erp),
+                x.nameplate
+                    .as_deref()
+                    .and_then(|d| d.parse().ok())
+                    .map_or_else(|| "–".to_owned(), |d| de(Some(d)))
+            );
+        }
+    }
+    if let Some(p) = &r.previously {
+        let _ = writeln!(s, "\nDiese Datei wurde schon übernommen: am {} von {}.", when(&p.at), p.by);
+    }
+    match &r.import {
+        Some(i) => {
+            let _ = writeln!(s, "\nÜbernommen als import:{} · {} Fakten · von {}.", i.id, n(i.facts), i.by);
+        }
+        None => {
+            let _ = writeln!(
+                s,
+                "\nVorschau: nichts wurde geschrieben ({} Fakten bei Übernahme). Übernehmen mit --commit --by <kürzel>.",
+                n(c.facts)
+            );
+        }
+    }
+    s
+}
+
+/// The ERP's Frist as a German reader writes it: a day „31.12.2027“ or a year „2028“.
+fn erp_day(erp: &str) -> String {
+    erp.parse::<Date>().map_or_else(|_| erp.to_owned(), |d| de(Some(d)))
+}
+
+/// An instant in Berlin: „07.12.2026, 09:14“.
+fn when(at: &str) -> String {
+    at.parse::<Timestamp>().map_or_else(
+        |_| at.to_owned(),
+        |t| {
+            let z = t.to_zoned_datetime(
+                jiff::tz::TimeZone::get("Europe/Berlin").unwrap_or(jiff::tz::TimeZone::UTC),
+            );
+            format!("{}, {}", de(Some(z.date())), z.strftime("%H:%M"))
+        },
+    )
+}
+
 /// A number as a German reader writes it: 53.464.
 fn zahl(n: u64) -> String {
     let digits = n.to_string();
@@ -140,6 +487,89 @@ fn zahl(n: u64) -> String {
         out.push(c);
     }
     out
+}
+
+fn day(iso: Option<&str>) -> String {
+    de(iso.and_then(|d| d.parse().ok()))
+}
+
+fn list_text(l: &api::DeviceList) -> String {
+    use std::fmt::Write as _;
+    let mut s = String::new();
+    let what = if l.query.is_empty() {
+        "alle Geräte im Bestand".to_owned()
+    } else {
+        l.terms.iter().map(|t| t.label.as_str()).collect::<Vec<_>>().join(" · ")
+    };
+    let total = l.total.map_or_else(String::new, |t| format!("{} Geräte · ", zahl(t)));
+    let _ = writeln!(s, "{total}{what} · Stichtag {}", day(Some(&l.as_of.on)));
+    for i in &l.items {
+        let status = match i.status {
+            api::DeviceStatus::Valid => "gültig",
+            api::DeviceStatus::Expiring => "läuft ab",
+            api::DeviceStatus::Expired => "abgelaufen",
+            api::DeviceStatus::EndedEarly => "vorzeitig beendet",
+            api::DeviceStatus::NoFrist => "ohne Frist",
+        };
+        let findings: Vec<&str> = i
+            .findings
+            .iter()
+            .filter_map(|c| {
+                nameplate_core::finding::Check::from_code(c).map(nameplate_core::finding::Check::word)
+            })
+            .collect();
+        let findings =
+            if findings.is_empty() { String::new() } else { format!("  [{}]", findings.join(", ")) };
+        let _ = writeln!(
+            s,
+            "{:<10}  {:<12} {} {:<20} {:<17} {}{findings}",
+            if i.due.is_some() { day(i.due.as_deref()) } else { "—".to_owned() },
+            i.number,
+            i.flag,
+            i.bauart,
+            status,
+            i.place.as_deref().unwrap_or("im Lager"),
+        );
+    }
+    if let Some(n) = &l.next_cursor {
+        let _ = writeln!(s, "… weiter mit --cursor {n}");
+    }
+    s
+}
+
+fn findings_text(f: &api::Findings) -> String {
+    use std::fmt::Write as _;
+    let mut s = String::new();
+    let _ = writeln!(s, "Befunde am {}: {}", day(Some(&f.as_of.on)), zahl(f.total));
+    for c in &f.checks {
+        let check = nameplate_core::finding::Check::from_code(&c.code);
+        let mark = if c.subjects == 0 { "○" } else { check.map_or("•", |c| c.severity().mark()) };
+        let since = c.since.as_deref().map_or_else(String::new, |d| format!(" · seit {}", day(Some(d))));
+        let _ = writeln!(s, "\n{mark} {:>7}  {}{since}", zahl(c.subjects), c.title);
+        if c.subjects == 0 {
+            continue;
+        }
+        let _ = writeln!(s, "           {} · {}", c.rule.reference, c.query);
+        let _ = writeln!(s, "           → {}", c.action);
+        for o in &c.oldest {
+            let _ = writeln!(s, "             {} — {}", o.label, o.detail);
+        }
+    }
+    s
+}
+
+/// A refused request: the problem, and under a refused query a caret at its position.
+fn problem_exit(p: &nameplate_service::Problem, query: &str, json: bool) -> ExitCode {
+    if json {
+        println!("{}", serde_json::to_string(p).unwrap_or_default());
+    } else {
+        eprintln!("Abgelehnt ({}): {}", p.code, p.detail);
+        if let Some(n) = p.position {
+            eprintln!("  {query}");
+            eprintln!("  {}^", " ".repeat(n.saturating_sub(1) as usize));
+        }
+    }
+    if p.status >= 500 { ExitCode::from(3) } else { ExitCode::from(2) }
 }
 
 fn today() -> Date {
@@ -216,6 +646,67 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
         }
         _ => None,
     };
+    if let Command::Seed { scale, seed, on, export: Some(path) } = &cli.command {
+        let on = on.unwrap_or_else(today);
+        let estate = musterstadt::generate(Plan { scale: *scale, seed: *seed, on });
+        let bytes = estate.export(on);
+        if let Err(e) = std::fs::write(path, &bytes) {
+            eprintln!("{}: {e}", path.display());
+            return Ok(ExitCode::from(2));
+        }
+        let rows = bytes.split(|b| *b == b'\n').filter(|l| !l.is_empty()).count().saturating_sub(1);
+        if json {
+            println!("{}", json!({"file": path, "rows": rows}));
+        } else {
+            println!(
+                "Stadtwerke Musterstadt ×{scale} als Export: {} Zeilen in {} (Profil standard).",
+                zahl(rows as u64),
+                path.display()
+            );
+        }
+        return Ok(ExitCode::SUCCESS);
+    }
+    // The file and the profile are read before anything connects: a wrong path or profile
+    // needs no database to say so.
+    let import = match &cli.command {
+        Command::Import { file, profile, .. } => {
+            let profiles = match Profiles::load(
+                std::env::var_os("NAMEPLATE_PROFILE_DIR").as_deref().map(std::path::Path::new),
+            ) {
+                Ok(p) => p,
+                Err(e) => {
+                    eprintln!("{e}");
+                    return Ok(ExitCode::from(2));
+                }
+            };
+            let profile = match profiles.resolve(profile) {
+                Ok(p) => p,
+                Err(r) => return Ok(fail(&Error::Refused(r), json).max_code(2)),
+            };
+            match std::fs::metadata(file).map(|m| m.len()) {
+                Ok(n) if n > nameplate_core::import::read::MAX_FILE as u64 => {
+                    eprintln!(
+                        "Eine Datei hat höchstens {} MiB.",
+                        nameplate_core::import::read::MAX_FILE >> 20
+                    );
+                    return Ok(ExitCode::from(2));
+                }
+                Err(e) => {
+                    eprintln!("{}: {e}", file.display());
+                    return Ok(ExitCode::from(2));
+                }
+                Ok(_) => {}
+            }
+            match std::fs::read(file) {
+                Ok(bytes) => Some((profile, bytes)),
+                Err(e) => {
+                    eprintln!("{}: {e}", file.display());
+                    return Ok(ExitCode::from(2));
+                }
+            }
+        }
+        _ => None,
+    };
     let url = match setting("database-url") {
         Ok(v) => v,
         Err(code) => return Ok(code),
@@ -224,7 +715,7 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
     let store = Store::from_pool(pool);
     match cli.command {
         Command::Schema => unreachable!("handled above"),
-        Command::Seed { scale, seed, on } => {
+        Command::Seed { scale, seed, on, .. } => {
             let on = on.unwrap_or_else(today);
             let started = std::time::Instant::now();
             let estate = musterstadt::generate(Plan { scale, seed, on });
@@ -242,6 +733,30 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
                     de(Some(on)),
                     started.elapsed().as_secs_f64()
                 );
+            }
+        }
+        Command::Import { commit, by, on, .. } => {
+            let Some((profile, bytes)) = import else { unreachable!("read above") };
+            let on = on.unwrap_or_else(today);
+            let result = if commit {
+                import::commit(&store, &profile, &bytes, on, None, by.as_deref().unwrap_or_default()).await
+            } else {
+                import::preview(&store, &profile, &bytes, on).await
+            };
+            let report = match result {
+                Ok(r) => r,
+                Err(Error::Refused(r)) if FILE_REFUSALS.contains(&r.code) => {
+                    return Ok(fail(&Error::Refused(r), json).max_code(2));
+                }
+                Err(e) => return Err(err(e)),
+            };
+            if json {
+                println!("{}", serde_json::to_string(&report).unwrap_or_default());
+            } else {
+                print!("{}", report_text(&report));
+            }
+            if report.import.is_none() && report.counts.refused > 0 {
+                return Ok(ExitCode::from(1));
             }
         }
         Command::Record => {
@@ -339,8 +854,8 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
                         println!("  {}. {} — {} [{}]", n + 1, s.result, s.text, s.citation.reference);
                     }
                 }
-                if let Some(r) = &v.frist.reason {
-                    println!("  {r}");
+                if let Some(g) = v.frist.gap {
+                    println!("  {}", g.reason());
                 }
             }
         }
@@ -363,44 +878,27 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
                 }
             }
         }
-        Command::Due { year, until, overdue, on, cursor, limit } => {
-            let on = on.unwrap_or_else(today);
-            let (from, until) = match (overdue, year, until) {
-                (true, ..) => (None, on.yesterday().unwrap_or(on)),
-                (false, Some(y), _) => (Date::new(y, 1, 1).ok(), Date::new(y, 12, 31).unwrap_or(on)),
-                (false, None, Some(u)) => (Some(on), u),
-                (false, None, None) => (Some(on), Date::new(on.year(), 12, 31).unwrap_or(on)),
+        Command::Find { query, on, cursor, limit } => {
+            let api = Api::new(store.clone());
+            let p = api::ListParams {
+                q: Some(query.clone()),
+                on: Some(on.unwrap_or_else(today).to_string()),
+                cursor,
+                limit: Some(limit),
             };
-            let after = cursor.and_then(|a| {
-                let (d, id) = a.split_once('_')?;
-                Some((d.parse().ok()?, id.parse().ok()?))
-            });
-            let q = DueQuery { on, from, until, installed: false, bauart: None, after, limit };
-            let rows = store.due(&q).await.map_err(err)?;
-            let next = (rows.len() == limit as usize)
-                .then(|| rows.last())
-                .flatten()
-                .map(|l| format!("{}_{}", l.due, l.device));
-            if json {
-                let items: Vec<_> = rows
-                    .iter()
-                    .map(|r| json!({"device": r.device, "number": r.number, "bauart": r.designation, "due": r.due.to_string(), "status": r.status.as_str(), "place": r.place.as_ref().map(|p| &p.0)}))
-                    .collect();
-                println!("{}", json!({"items": items, "next_cursor": next}));
-            } else {
-                for r in &rows {
-                    println!(
-                        "{}  {:<12} {:<22} {:<18} {}",
-                        de(Some(r.due)),
-                        r.number,
-                        r.designation,
-                        r.status.label(),
-                        r.place.as_ref().map_or("auf Lager", |p| p.0.as_str())
-                    );
-                }
-                if let Some(n) = next {
-                    println!("… weiter mit --cursor {n}");
-                }
+            match api::read_devices(&api, &p).await {
+                Ok(list) if json => println!("{}", serde_json::to_string(&list).unwrap_or_default()),
+                Ok(list) => print!("{}", list_text(&list)),
+                Err(p) => return Ok(problem_exit(&p, &query, json)),
+            }
+        }
+        Command::Findings { on } => {
+            let api = Api::new(store.clone());
+            let p = api::OnParam { on: Some(on.unwrap_or_else(today).to_string()) };
+            match api::read_findings(&api, &p).await {
+                Ok(f) if json => println!("{}", serde_json::to_string(&f).unwrap_or_default()),
+                Ok(f) => print!("{}", findings_text(&f)),
+                Err(p) => return Ok(problem_exit(&p, "", json)),
             }
         }
         Command::Horizon { on, to } => {
@@ -416,6 +914,78 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
                 for y in on.year()..=to {
                     println!("{y}        {:>9}", zahl(h.total(Some(y))));
                 }
+            }
+        }
+        Command::Plans => {
+            let api = Api::new(store.clone());
+            match api::plans::read_plans(&api).await {
+                Ok(l) if json => println!("{}", serde_json::to_string(&l).unwrap_or_default()),
+                Ok(l) if l.items.is_empty() => println!("Noch kein Plan."),
+                Ok(l) => {
+                    for i in &l.items {
+                        let progress = match (i.done, i.visits) {
+                            (Some(d), Some(v)) => format!("  {d}/{v} Besuche erledigt"),
+                            _ => String::new(),
+                        };
+                        println!(
+                            "{:<8} {:<10} {:<36} ab {}{progress}",
+                            i.number.as_deref().unwrap_or("Entwurf"),
+                            i.state,
+                            i.title,
+                            i.start
+                        );
+                    }
+                }
+                Err(p) => return Ok(problem_exit(&p, "", json)),
+            }
+        }
+        Command::Plan { action } => {
+            let api = Api::new(store.clone());
+            let shown = match action {
+                PlanAction::New {
+                    title,
+                    reason,
+                    scope,
+                    start,
+                    capacity,
+                    compare,
+                    separate,
+                    target,
+                    notice,
+                    save,
+                } => {
+                    let input = api::plans::PlanInput {
+                        title,
+                        reason,
+                        scope: scope.clone(),
+                        start,
+                        capacity,
+                        compare,
+                        bundle: Some(!separate),
+                        target: target.map(|d| d.to_string()),
+                        notice: notice.map(|d| d.to_string()),
+                    };
+                    if !save {
+                        match api::plans::read_preview(&api, input).await {
+                            Ok(s) if json => println!("{}", serde_json::to_string(&s).unwrap_or_default()),
+                            Ok(s) => {
+                                println!("{}", figures_text(&s.figures));
+                                print!("{}", schedule_text(&s));
+                            }
+                            Err(p) => return Ok(problem_exit(&p, &scope, json)),
+                        }
+                        return Ok(ExitCode::SUCCESS);
+                    }
+                    api::plans::save(&api, input).await
+                }
+                PlanAction::Show { id } => api::plans::read_plan(&api, &id).await,
+                PlanAction::Commit { id, by } => api::plans::commit_by(&api, &id, &by).await,
+                PlanAction::Withdraw { id, by, why } => api::plans::withdraw_by(&api, &id, &by, &why).await,
+            };
+            match shown {
+                Ok(p) if json => println!("{}", serde_json::to_string(&p).unwrap_or_default()),
+                Ok(p) => print!("{}", plan_text(&p)),
+                Err(p) => return Ok(problem_exit(&p, "", json)),
             }
         }
         Command::Rederive { apply } => {
@@ -469,6 +1039,15 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
                     return Ok(ExitCode::from(2));
                 }
             };
+            let profiles = match Profiles::load(
+                std::env::var_os("NAMEPLATE_PROFILE_DIR").as_deref().map(std::path::Path::new),
+            ) {
+                Ok(p) => p,
+                Err(e) => {
+                    eprintln!("{e}");
+                    return Ok(ExitCode::from(2));
+                }
+            };
             telemetry::init(me);
             let desk = match Desk::open(&desk) {
                 Ok(d) => d,
@@ -486,7 +1065,7 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
             if let Some(hook) = webhook {
                 nameplated::delivery::spawn(store.clone(), hook, readiness.clone(), shutdown.clone());
             }
-            let api = Api { store, today };
+            let api = Api { store, today, profiles: std::sync::Arc::new(profiles) };
             let mut server = Server::new(me, readiness, shutdown)
                 .with(api::router(api.clone()))
                 .with(nameplated::mcp::router(api));

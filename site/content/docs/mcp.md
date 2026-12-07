@@ -1,6 +1,6 @@
 +++
 title = "MCP"
-description = "Das Register für KI-Assistenten: Geräte, Plätze, Fälligkeit und Horizont über das Model Context Protocol, nur lesend, mit derselben Herleitung wie der Schreibtisch."
+description = "Das Register für KI-Assistenten: Befunde, Geräte per Abfrage, Plätze, Pläne und Horizont über das Model Context Protocol, nur lesend, mit derselben Herleitung wie der Schreibtisch."
 weight = 90
 
 [extra]
@@ -42,18 +42,24 @@ das Ergebnis zusammenfasst. Was der Assistent sagt, lässt sich so an der Herlei
 | Werkzeug | Eingabe | Gegenstück |
 |---|---|---|
 | `horizon` | `on`, `known_at` | `GET /api/v1/horizon` |
-| `due` | `on`, `year`, `overdue`, `bauart`, `stock`, `cursor`, `limit` | `GET /api/v1/due` |
+| `list_findings` | `on` | `GET /api/v1/findings` |
+| `find_devices` | `q`, `on`, `cursor`, `limit` | `GET /api/v1/devices` |
 | `device` | `key`, `on`, `known_at` | `GET /api/v1/devices/{key}` |
 | `place` | `key`, `on`, `known_at` | `GET /api/v1/places/{key}` |
 | `search` | `q` | `GET /api/v1/search` |
+| `list_plans` | | `GET /api/v1/plans` |
+| `get_plan` | `id` (Id oder `P-3`) | `GET /api/v1/plans/{id}` |
 
 Eine Ablehnung (etwa ein unbekanntes Gerät) kommt als Werkzeugfehler mit `code: detail`,
-damit der Assistent sie lesen und anders fragen kann.
+damit der Assistent sie lesen und anders fragen kann; bei einer [Abfrage](@/docs/abfragen.md)
+mit der Stelle, an der sie hakt, und dem nächsten bekannten Wort. Ein Assistent, der „welche
+Gaszähler sind überfällig?" beantworten soll, ruft `find_devices` mit
+`befund:überfällig sparte:gas` und kann jede Zeile mit `device` begründen.
 
 ## Nur lesen
 
-Alle Werkzeuge tragen `readOnlyHint: true`. Ein Assistent kann nichts erfassen und nichts
-berichtigen; Fakten kommen nur über `POST /api/v1/facts` oder `nameplated record`, also von
+Alle Werkzeuge tragen `readOnlyHint: true`. Ein Assistent kann nichts erfassen, nichts
+berichtigen und keinen Plan anlegen oder festschreiben; Fakten kommen nur über `POST /api/v1/facts` oder `nameplated record`, also von
 einem System oder Menschen, der dafür einsteht.
 
 Der Server ist zustandslos (keine Sitzungen) und prüft den `Host`-Kopf: nur `localhost`,

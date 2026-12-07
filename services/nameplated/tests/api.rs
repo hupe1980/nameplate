@@ -38,7 +38,7 @@ fn batch(facts: &[&str]) -> String {
 #[tokio::test]
 async fn a_batch_is_recorded_all_or_none_and_a_retry_changes_nothing() {
     let db = db_or_skip!();
-    let app = api::router(Api { store: db.store.clone(), today: Some("2026-11-02".parse().unwrap()) });
+    let app = api::router(Api { today: Some("2026-11-02".parse().unwrap()), ..Api::new(db.store.clone()) });
 
     // A refused fact in the batch: nothing is recorded, and the problem names it.
     let (status, media, p) = post(&app, Some("application/json"), batch(&[BAUART, DEVICE, TWIN])).await;
@@ -80,7 +80,7 @@ async fn a_batch_is_recorded_all_or_none_and_a_retry_changes_nothing() {
 #[tokio::test]
 async fn what_is_not_a_json_batch_is_refused_before_the_register() {
     let db = db_or_skip!();
-    let app = api::router(Api { store: db.store.clone(), today: None });
+    let app = api::router(Api::new(db.store.clone()));
 
     let (status, media, p) = post(&app, Some("text/plain"), BAUART).await;
     assert_eq!(status, StatusCode::UNSUPPORTED_MEDIA_TYPE);

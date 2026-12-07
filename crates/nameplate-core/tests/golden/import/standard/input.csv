@@ -1,0 +1,12 @@
+﻿flag;designation;row;serial;number;din;marking;verified;place;role;installed;removed;eichfrist;kunde
+EMH;eHZ;6.3;10001;Z-1;;M19;;DE00056266802AO6G56M11SN51G21M24S;;2024-03-01;;2027;Erika Muster
+EMH;eHZ;6.3;10002;Z-2;;M19;;GP-12;;01.03.2024;;31.12.2027;"Muster; Max"
+ITR;"ACE 3000; Typ 260";6.3;10003;Z-3;;2020;;;;;;;
+EMH;eHZ;6.3;10004;Z-4;;M19;;GP-13;;2024-03-01;2023-01-01;;
+EMH;eHZ;6.3;10005;Z-5;;Mxx;;;;;;;
+XX;eHZ;6.3;10006;Z-6;;M19;;;;;;;
+EMH;eHZ;6.3;10007;Z-1;;M19;;;;;;;
+EMH;eHZ;6.3;10008;Z-8;;M19;;GP-14;;31.02.2024;;;
+EMH;eHZ;6.3;10009;Z-9;;M19;;GP-15;;;;;
+EMH;eHZ;;10010;;;M19;;;;;;;
+LGZ;E350;6.3;10011;Z-11;;M18;;GP-16;;2019-05-02;2024-05-02;;

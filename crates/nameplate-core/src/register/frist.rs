@@ -57,6 +57,45 @@ impl Status {
     }
 }
 
+/// Why a device has no Eichfrist to derive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Gap {
+    /// The Bauart has neither an Anlage 7 row nor an approval period.
+    NoBasis,
+    /// Neither an Eichung, a placing on the market nor a marking is known.
+    NoStart,
+    /// The Bauart is no measuring instrument under the Eichrecht: nothing to derive, nothing missing.
+    Exempt,
+}
+
+impl Gap {
+    /// The wire code.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::NoBasis => "no-basis",
+            Self::NoStart => "no-start",
+            Self::Exempt => "exempt",
+        }
+    }
+
+    /// The code read back.
+    pub fn from_code(code: &str) -> Option<Self> {
+        [Self::NoBasis, Self::NoStart, Self::Exempt].into_iter().find(|g| g.as_str() == code)
+    }
+
+    /// Why there is no Frist, in German.
+    pub fn reason(self) -> &'static str {
+        match self {
+            Self::NoBasis => {
+                "Die Bauart nennt weder eine Zeile der Anlage 7 noch eine Frist aus ihrer Zulassung."
+            }
+            Self::NoStart => "Kein Fristbeginn: weder Eichung, Inverkehrbringen noch Kennzeichnung bekannt.",
+            Self::Exempt => "Nicht eichpflichtig: die Bauart ist kein Messgerät im Sinne des Eichrechts.",
+        }
+    }
+}
+
 /// A device's derived Eichfrist with its inputs' digest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FristState {
@@ -64,8 +103,8 @@ pub struct FristState {
     pub eichfrist: Option<Eichfrist>,
     /// Why it is what it is.
     pub derivation: Option<Derivation>,
-    /// Why there is none, in German.
-    pub reason: Option<String>,
+    /// Why there is none.
+    pub gap: Option<Gap>,
     /// SHA-256 over the rule's inputs and the rule version, lower-case hex.
     pub digest: String,
 }
@@ -113,6 +152,8 @@ struct Inputs<'a> {
     early_ends: Vec<(String, u8)>,
     lot_extensions: Vec<(String, i16, u8)>,
     rule_version: RuleVersion,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    exempt: bool,
 }
 
 fn digest(device: &Device, bauart: &Bauart) -> String {
@@ -138,6 +179,7 @@ fn digest(device: &Device, bauart: &Bauart) -> String {
             .map(|l| (s(l.effective), l.tests_began, l.years))
             .collect(),
         rule_version: RULE_VERSION,
+        exempt: bauart.exempt.is_some(),
     };
     let json = serde_json::to_vec(&inputs).unwrap_or_default();
     Sha256::digest(json).iter().fold(String::with_capacity(64), |mut out, b| {
@@ -147,37 +189,43 @@ fn digest(device: &Device, bauart: &Bauart) -> String {
     })
 }
 
-fn none(reason: &str, digest: String) -> FristState {
-    FristState { eichfrist: None, derivation: None, reason: Some(reason.to_owned()), digest }
+fn none(gap: Gap, digest: String) -> FristState {
+    FristState { eichfrist: None, derivation: None, gap: Some(gap), digest }
 }
 
 /// Derive a device's Eichfrist from its facts.
 pub fn frist_of(device: &Device, bauart: &Bauart) -> Result<FristState, Refusal> {
     let digest = digest(device, bauart);
     let Some(frist) = bauart.frist.clone() else {
-        return Ok(none("Die Bauart setzt keine Eichfrist.", digest));
+        let gap = if bauart.exempt.is_some() { Gap::Exempt } else { Gap::NoBasis };
+        return Ok(none(gap, digest));
     };
     let id = &device.identity;
+    let mut eichungen = device.eichungen.clone();
+    eichungen.sort();
+    let mut since = id.received;
+    let mut later = eichungen.as_slice();
     let mut start = match (id.verified, id.placed_on_market, &id.marking) {
         (Some(d), _, _) => Start::Eichung(d),
         (None, Some(d), _) => Start::Inverkehrbringen(d),
         (None, None, Some(m)) => Start::Marking(Marking::parse(m)?),
-        (None, None, None) => {
-            return Ok(none(
-                "Kein Fristbeginn: weder Eichung, Inverkehrbringen noch Kennzeichnung bekannt.",
-                digest,
-            ));
-        }
+        // Nothing known from receipt: the first Eichung recorded later starts the Frist,
+        // with no earlier Frist for it to follow.
+        (None, None, None) => match eichungen.split_first() {
+            Some((&(on, _), rest)) => {
+                since = on;
+                later = rest;
+                Start::Eichung(on)
+            }
+            None => return Ok(none(Gap::NoStart, digest)),
+        },
     };
 
-    let mut eichungen = device.eichungen.clone();
-    eichungen.sort();
-    let mut since = id.received;
     let mut inferred: Option<Step> = None;
-    for (on, unused) in eichungen {
+    for &(on, unused) in later {
         let window = |d: Date| since <= d && d <= on;
         let mut case = Case::new(frist.clone(), start.clone());
-        case.extension = last_extension(&device.lot_extensions, window);
+        case.extensions = extensions(&device.lot_extensions, window);
         let (e, _) = derive(&case)?;
         let early = device.early_ends.iter().filter(|(d, _)| window(*d)).min().copied();
         let previous_end = match (early, e.last_day) {
@@ -199,23 +247,31 @@ pub fn frist_of(device: &Device, bauart: &Bauart) -> Result<FristState, Refusal>
 
     let after = |d: Date| since <= d;
     let mut case = Case::new(frist, start);
-    case.extension = last_extension(&device.lot_extensions, after);
+    case.extensions = extensions(&device.lot_extensions, after);
     case.application = device.applications.iter().filter(|(d, _)| after(*d)).max().copied();
     case.early_end = device.early_ends.iter().filter(|(d, _)| after(*d)).min().copied();
     let (eichfrist, mut derivation) = derive(&case)?;
     if let Some(step) = inferred {
         derivation.steps.insert(0, step);
     }
-    Ok(FristState { eichfrist: Some(eichfrist), derivation: Some(derivation), reason: None, digest })
+    Ok(FristState { eichfrist: Some(eichfrist), derivation: Some(derivation), gap: None, digest })
 }
 
-fn last_extension(all: &[LotExtension], keep: impl Fn(Date) -> bool) -> Option<Extension> {
-    all.iter().filter(|l| keep(l.effective)).max_by_key(|l| (l.effective, l.tests_began)).map(|l| Extension {
-        tests_began: l.tests_began,
-        years: l.years,
-        bescheid: l.decided,
-        lot: l.lot.clone(),
-    })
+/// The lot decisions in a window, in the order they took effect: a follow-up extends the
+/// end the previous one left (GM-VA SPV 1, MessEV § 35 Satz 1).
+fn extensions(all: &[LotExtension], keep: impl Fn(Date) -> bool) -> Vec<Extension> {
+    let mut v: Vec<&LotExtension> = all.iter().filter(|l| keep(l.effective)).collect();
+    v.sort_by_key(|l| (l.effective, l.tests_began));
+    // The same decision recorded twice is one decision.
+    v.dedup_by_key(|l| (l.tests_began, l.years));
+    v.into_iter()
+        .map(|l| Extension {
+            tests_began: l.tests_began,
+            years: l.years,
+            bescheid: l.decided,
+            lot: l.lot.clone(),
+        })
+        .collect()
 }
 
 fn early_end_step(day: Date, ground: u8, on: Date) -> Step {
@@ -254,7 +310,7 @@ mod tests {
                 usable_through: Some(last.parse().unwrap()),
             }),
             derivation: None,
-            reason: None,
+            gap: None,
             digest: String::new(),
         };
         let on = |s: &str| s.parse::<Date>().unwrap();
