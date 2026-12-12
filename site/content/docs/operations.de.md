@@ -23,7 +23,8 @@ gh attestation verify oci://ghcr.io/hupe1980/nameplate-nameplated:0.5.0 --owner 
 
 Die Prüfung belegt mit Sigstore, dass das Image aus diesem Repository und seinem
 Release-Workflow stammt; SBOM und Herkunftsnachweis (SLSA) hängen am Image selbst. Für
-Kubernetes oder Compose ziehst du am besten über den Digest, den die Release-Notes nennen.
+Kubernetes oder Compose ziehst du am besten über den Digest statt den Tag; 0.5.0 ist
+`ghcr.io/hupe1980/nameplate-nameplated@sha256:eebf5a5ecf73c350609562abc5c473daf1be8783a405d688fce7a86f54427d72`.
 Das Image startet `serve`, und weil es keine Shell hat, prüft `nameplated healthcheck` die
 Probe selbst. `nameplated schema` und `nameplated seed` laufen im selben Image als einmalige
 Container.
