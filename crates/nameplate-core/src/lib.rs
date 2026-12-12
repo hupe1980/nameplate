@@ -13,7 +13,7 @@
 //! | [`query`] | Which devices? One grammar for every surface (`sparte:gas frist:2027 ist:eingebaut`) |
 //! | [`finding`] | What must someone act on? The Befunde, derived and ranked by consequence |
 //! | [`plan`] | Which visit in which month, and is it in time? |
-//! | [`work`] | A plan's visits as `work-request@1` requests; the field's outcomes as facts |
+//! | [`work`] | A plan's visits as work requests (TMF697); the field's outcomes as facts |
 //! | [`lose`] | Which lots could a Stichprobe save, and the Losakte |
 //! | [`import`] | An ERP export, read through a profile, compared with the register |
 //! | [`proposal`] | What a model may propose, and the code that judges it |

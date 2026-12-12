@@ -33,7 +33,7 @@ export function FindingsView() {
           <span className="icon" aria-hidden="true">
             ✓
           </span>
-          {t.findings.clean}
+          {t.findings.clean(f.checks.length)}
         </p>
       )}
       <ol className="inbox">
@@ -46,6 +46,7 @@ export function FindingsView() {
 }
 
 function size(c: Check): string {
+  if (c.subject === "gateway") return t.findings.gateways(count(c.subjects));
   return c.subject === "bauart"
     ? t.findings.bauarten(count(c.subjects), count(c.devices))
     : t.findings.devices(count(c.devices));
@@ -87,9 +88,17 @@ function CheckCard({ c }: { c: Check }) {
               <h3>{t.findings.oldest}</h3>
               <ul>
                 {c.oldest.map((s) => (
-                  <li key={s.device ?? s.bauart ?? s.label}>
+                  <li key={s.device ?? s.bauart ?? s.gateway ?? s.label}>
                     {s.device ? (
                       <Link to="/geraet/$key" params={{ key: s.device }} className="mono">
+                        {s.label}
+                      </Link>
+                    ) : s.gateway ? (
+                      <Link
+                        to="/gateways"
+                        search={(p) => ({ ...p, filter: "unknown" })}
+                        className="mono"
+                      >
                         {s.label}
                       </Link>
                     ) : (
@@ -118,10 +127,20 @@ function CheckCard({ c }: { c: Check }) {
             <blockquote lang="de">{c.rule.wording}</blockquote>
           </DisclosurePanel>
         </Disclosure>
-        <Link to="/geraete" search={(p) => ({ ...p, q: c.query })} className="button quiet">
-          {zero ? t.findings.showNone : t.findings.show(count(c.devices))}
-          <span className="mono query-text">{c.query}</span>
-        </Link>
+        {c.subject === "gateway" ? (
+          <Link
+            to="/gateways"
+            search={(p) => ({ ...p, filter: "unknown" })}
+            className="button quiet"
+          >
+            {t.findings.showGateways}
+          </Link>
+        ) : (
+          <Link to="/geraete" search={(p) => ({ ...p, q: c.query })} className="button quiet">
+            {zero ? t.findings.showNone : t.findings.show(count(c.devices))}
+            <span className="mono query-text">{c.query}</span>
+          </Link>
+        )}
       </div>
     </li>
   );

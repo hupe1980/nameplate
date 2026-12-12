@@ -198,7 +198,7 @@ impl Register {
     }
 
     #[tool(
-        description = "The meters matching a query, by due day (none last), one page at a time. The query grammar: terms separated by spaces must all hold; `key:a,b` means a or b; a leading `-` negates a term; a bare word is a device number or serial; `*` stands for any run of characters. Keys: `frist:` (2027, 2027..2029, ..2027, 31.12.2027, 12m = within 12 months of the Stichtag, keine), `status:` (gültig, läuft-ab, abgelaufen, vorzeitig, ohne-frist), `ist:` (eingebaut, lager), `sparte:` (strom, gas, wasser, wärme), `zeile:` (Anlage 7 row, 5.6 covers 5.6.x), `hersteller:` (FLAG), `bauart:` (designation), `platz:` (MeLo-ID or site key), `befund:` (überfällig, vorzeitig, erp, ohne-beginn, ohne-grundlage, bald). Example: `befund:überfällig sparte:gas`. The total comes with the first page; page with `cursor` = `next_cursor` and the same `q`. A malformed query is refused with its position. Twin of GET /api/v1/devices.",
+        description = "The meters matching a query, by due day (none last), one page at a time. The query grammar: terms separated by spaces must all hold; `key:a,b` means a or b; a leading `-` negates a term; a bare word is a device number or serial; `*` stands for any run of characters. Keys: `frist:` (2027, 2027..2029, ..2027, 31.12.2027, 12m = within 12 months of the Stichtag, keine), `status:` (gültig, läuft-ab, abgelaufen, vorzeitig, ohne-frist), `ist:` (eingebaut, lager), `sparte:` (strom, gas, wasser, wärme), `zeile:` (Anlage 7 row, 5.6 covers 5.6.x), `hersteller:` (FLAG), `bauart:` (designation), `platz:` (MeLo-ID or site key), `befund:` (überfällig, vorzeitig, zertifikat-abgelaufen, stumm, erp, ohne-beginn, ohne-grundlage, auftrag, gateway-unbekannt, fremder-zähler, bald, nach-frist, lager, zertifikat-endet), `plan:` (P-3, ja, nein), `los:` (a lot id). Example: `befund:überfällig sparte:gas`. The total comes with the first page; page with `cursor` = `next_cursor` and the same `q`. A malformed query is refused with its position. Twin of GET /api/v1/devices.",
         annotations(title = "Find devices", read_only_hint = true, open_world_hint = false),
         output_schema = schema_for_output::<DeviceList>()
     )]
@@ -213,7 +213,7 @@ impl Register {
     }
 
     #[tool(
-        description = "What someone must act on: the Befunde on the Stichtag, derived from the register and never stored. Every check, gravest first: installed after the Eichfrist ran out (`überfällig`), installed after an early end (`vorzeitig`), the ERP states another Frist (`erp`), no Fristbeginn known (`ohne-beginn`), a Bauart without a basis for a Frist (`ohne-grundlage`), installed and due within six months (`bald`), its next visit in a committed plan falls after its due day (`nach-frist`); each with the rule it cites, its first action, counts and the oldest subjects. List a check's devices with `find_devices` and its `query`. Twin of GET /api/v1/findings.",
+        description = "What someone must act on: the Befunde on the Stichtag, derived from the register and never stored. Every check, gravest first: installed after the Eichfrist ran out (`überfällig`), installed after an early end (`vorzeitig`), a gateway whose TLS certificate has ended and cannot connect (`zertifikat-abgelaufen`), a gateway silent for over 14 days (`stumm`), the ERP states another Frist (`erp`), no Fristbeginn known (`ohne-beginn`), a Bauart without a basis for a Frist (`ohne-grundlage`), a field report to look at (`auftrag`), a gateway imsys operates that the register lacks (`gateway-unbekannt`), a gateway hears a meter installed elsewhere (`fremder-zähler`), installed and due within six months (`bald`), its next visit in a committed plan falls after its due day (`nach-frist`), in stock after its Frist (`lager`), a gateway certificate ending within 90 days (`zertifikat-endet`); each with the rule it cites, its first action, counts and the oldest subjects. List a check's devices with `find_devices` and its `query`. Twin of GET /api/v1/findings.",
         annotations(title = "Befunde", read_only_hint = true, open_world_hint = false),
         output_schema = schema_for_output::<Findings>()
     )]
@@ -230,6 +230,24 @@ impl Register {
             } else {
                 format!("Stichtag {}: {}.", f.as_of.on, found.join("; "))
             }
+        })
+    }
+
+    #[tool(
+        description = "The smart-meter gateways imsys operates, beside the register: per gateway its latest state (active, TR-03109-1 edition, TLS certificate end, last contact, firmware, clock), the device that carries its DIN 43863-5 identification and where it is installed, the wM-Bus meters it hears with where the register has each (`elsewhere` when another building), and the gateway Befunde that hold. `filter`: all, unknown (no device carries it), certificate (ends within 90 days or has ended), silent (no contact for over 14 days), foreign (hears a meter installed elsewhere); `counts` gives each. Twin of GET /api/v1/gateways.",
+        annotations(title = "Gateways", read_only_hint = true, open_world_hint = false),
+        output_schema = schema_for_output::<api::gateways::GatewayList>()
+    )]
+    async fn list_gateways(
+        &self,
+        Parameters(p): Parameters<api::gateways::GatewayParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        answer(api::gateways::read_gateways(&self.api, &p).await, |g| {
+            let c = &g.counts;
+            format!(
+                "Stichtag {}: {} Gateways, {} unbekannt, {} Zertifikat, {} stumm, {} mit fremdem Zähler.",
+                g.as_of.on, c.all, c.unknown, c.certificate, c.silent, c.foreign
+            )
         })
     }
 

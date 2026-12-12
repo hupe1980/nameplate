@@ -43,7 +43,7 @@ pub struct Generated {
     /// The disclosure, in German.
     pub disclosure: &'static str,
     /// The source a fact from it carries, before `:<handle>`.
-    #[schema(example = "ki:bauart:claude-sonnet-5-5")]
+    #[schema(example = "ai:bauart:claude-sonnet-5-5")]
     pub source: String,
 }
 
@@ -193,7 +193,7 @@ pub struct Confirmed {
     /// The `corrected` fact.
     pub fact: Uuid,
     /// Its source.
-    #[schema(example = "ki:bauart:claude-sonnet-5-5:mk")]
+    #[schema(example = "ai:bauart:claude-sonnet-5-5:mk")]
     pub source: String,
 }
 
@@ -367,7 +367,7 @@ pub(super) async fn query(State(api): State<Shared>, headers: HeaderMap, body: B
                 question: q.to_owned(),
                 query: text,
                 terms: parsed.terms.iter().map(nameplate_core::query::Term::label).collect(),
-                generated: generated(m, "fragen"),
+                generated: generated(m, "query"),
             })
         }
         .await,
@@ -434,7 +434,7 @@ pub(super) async fn profile(
                     worse_count: j.worse_count,
                     invalid: j.refusal.map(|r| r.message),
                 },
-                generated: generated(m, "profil"),
+                generated: generated(m, "profile"),
             })
         }
         .await,
@@ -517,7 +517,7 @@ fn sign(by: &str) -> Answer<String> {
 }
 
 /// Record a confirmed row or exemption: a `corrected` fact of the Bauart's
-/// `bauart-recorded`, source `ki:bauart:<model>:<handle>`. Every device of the Bauart
+/// `bauart-recorded`, source `ai:bauart:<model>:<handle>`. Every device of the Bauart
 /// gets its Frist from the rule.
 #[utoipa::path(post, path = "/api/v1/proposals/bauart/confirm", operation_id = "confirmBauart", tag = "proposals",
     request_body = BauartConfirm,
@@ -662,7 +662,7 @@ pub(super) async fn plate(
                 })
                 .collect(),
             fristende,
-            generated: generated(m, "typenschild"),
+            generated: generated(m, "nameplate"),
         })
     }.await)
 }
@@ -673,7 +673,7 @@ fn marking_key(s: &str) -> String {
 }
 
 /// Record a confirmed plate reading: a `corrected` fact of the device's
-/// `device-received` with the marking or serial read, source `ki:typenschild:<model>:<handle>`.
+/// `device-received` with the marking or serial read, source `ai:nameplate:<model>:<handle>`.
 #[utoipa::path(post, path = "/api/v1/proposals/plate/confirm", operation_id = "confirmPlate", tag = "proposals",
     request_body = PlateConfirm,
     responses(
@@ -705,7 +705,7 @@ pub(super) async fn confirm_plate(State(api): State<Shared>, headers: HeaderMap,
                 .ok_or_else(|| Problem::not_found("device-unknown", "Dieses Gerät kenne ich nicht."))?;
             let replacement = with_plate(&content, marking.as_deref(), serial.as_deref())
                 .map_err(|r| Problem::refused(r.code, r.message))?;
-            let source = format!("{}:{by}", m.source("typenschild"));
+            let source = format!("{}:{by}", m.source("nameplate"));
             let fact =
                 api.store.correct(original, replacement, &source).await.map_err(|e| super::failed(&e))?;
             Ok(Confirmed { fact, source })

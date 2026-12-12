@@ -689,7 +689,7 @@ h1 {
 
 // ── The calculator ───────────────────────────────────────────────────────────
 
-.rechner-head {
+.calculator-head {
   padding-top: var(--space-6);
 
   h1 {
@@ -726,7 +726,7 @@ h1 {
   }
 }
 
-.rechner-grid {
+.calculator-grid {
   display: grid;
   gap: var(--space-6);
   align-items: start;
@@ -1151,4 +1151,61 @@ details.dev {
 
 .prose .shot {
   margin: var(--space-5) 0;
+}
+
+// ── Glossary and language switch ─────────────────────────────────────────────
+
+.glossary {
+  margin-block: var(--space-5);
+
+  dt {
+    font-weight: 650;
+    margin-top: var(--space-5);
+    scroll-margin-top: var(--space-5);
+
+    a {
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+  }
+
+  dd {
+    margin: var(--space-2) 0 0;
+    color: var(--ink-soft);
+  }
+}
+
+.site-head nav a.lang {
+  border: 1px solid var(--line);
+}
+
+.proof ul {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-5) 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-4);
+  border-block: 1px solid var(--line);
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  strong {
+    font-size: var(--text-xl);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  span {
+    color: var(--ink-soft);
+    font-size: var(--text-s);
+  }
 }

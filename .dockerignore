@@ -1,0 +1,17 @@
+# Only what the image's build reads: the workspace and the desk's sources.
+.git
+target
+**/node_modules
+desk/dist
+desk/test-results
+concepts
+specs
+.specify
+.claude
+site
+# …except the design tokens the desk shares with the site.
+!site/sass/_tokens.css
+evals
+deploy/demo
+FEEDBACK_*.md
+**/.DS_Store

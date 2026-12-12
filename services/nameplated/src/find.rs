@@ -11,10 +11,10 @@
 use std::fmt::Write as _;
 
 use jiff::civil::Date;
-use nameplate_core::finding::{Check, lead_end};
+use nameplate_core::finding::{CERTIFICATE_LEAD_DAYS, Check, SILENT_DAYS, lead_end};
 use nameplate_core::import::ErpFrist;
 use nameplate_core::lose::LotId;
-use nameplate_core::query::{Entry, Key, Planned, Query, Sparte, Term, Value};
+use nameplate_core::query::{Entry, GatewayOps, Key, Planned, Query, Sparte, Term, Value};
 use nameplate_core::register::frist::{Gap, Status};
 use nameplate_core::register::ids::Role;
 use sqlx::postgres::PgRow;
@@ -42,10 +42,12 @@ struct Joins {
     installation: bool,
     place: bool,
     claim: bool,
+    gateway: bool,
 }
 
 impl Joins {
-    const ALL: Self = Self { device: true, bauart: true, installation: true, place: true, claim: true };
+    const ALL: Self =
+        Self { device: true, bauart: true, installation: true, place: true, claim: true, gateway: true };
 
     /// What a query's terms read.
     fn of(q: &Query) -> Self {
@@ -76,6 +78,7 @@ impl Joins {
                                 j.installation = true;
                             }
                             Value::Befund(Check::ErpDiffers) => j.claim = true,
+                            Value::Befund(c) if c.is_gateway() => j.gateway = true,
                             _ => {}
                         }
                     }
@@ -112,6 +115,9 @@ impl Joins {
                 " LEFT JOIN erp_claim c ON c.device_id = f.device_id LEFT JOIN import m ON m.id = c.import_id",
             );
         }
+        if self.gateway {
+            s.push_str(GATEWAY_JOIN);
+        }
         s.push_str(" WHERE f.on_books");
         s
     }
@@ -130,6 +136,7 @@ fn candidates(qb: &mut QueryBuilder<Postgres>, on: Date, late: &[Uuid]) {
         "::date UNION SELECT device_id FROM frist WHERE on_books AND (ended_early_on IS NOT NULL OR gap IN ('no-basis', 'no-start')) \
          UNION SELECT device_id FROM erp_claim \
          UNION SELECT device_id FROM work_line WHERE notes <> '[]' AND settled_at IS NULL \
+         UNION SELECT dg.id FROM gateway_state gs JOIN device dg ON dg.din = gs.identification WHERE gs.active \
          UNION SELECT unnest(",
     );
     qb.push_bind(late.to_vec()).push(
@@ -137,12 +144,51 @@ fn candidates(qb: &mut QueryBuilder<Postgres>, on: Date, late: &[Uuid]) {
     );
 }
 
-const COLUMNS: &str = "SELECT f.device_id, d.number, d.serial, b.flag::text, b.designation, b.row, b.id, \
+/// The latest state imsys reported for `f`'s device as a gateway, as `g`; only an active one:
+/// a gateway imsys retired gives no operating Befund.
+const GATEWAY_JOIN: &str = " LEFT JOIN LATERAL (SELECT gs.* FROM device dg JOIN gateway_state gs ON gs.identification = dg.din \
+     WHERE dg.id = f.device_id AND gs.active ORDER BY gs.event_time DESC LIMIT 1) g ON true";
+
+/// `g` hears a meter the register has installed on the Stichtag at another building than
+/// the gateway, or at another place when either has no building.
+macro_rules! foreign_meter {
+    () => {
+        "EXISTS (SELECT 1 FROM gateway_meter gm \
+         JOIN device dm ON dm.flag = gm.flag AND dm.serial = gm.serial \
+         JOIN installation im ON im.device_id = dm.id AND upper_inf(im.recorded) AND im.valid @> k.on_day \
+         JOIN place pm ON pm.id = im.place_id \
+         JOIN installation ig ON ig.device_id = f.device_id AND upper_inf(ig.recorded) AND ig.valid @> k.on_day \
+         JOIN place pg ON pg.id = ig.place_id \
+         WHERE gm.recipient = g.recipient AND pm.id <> pg.id \
+         AND (pm.building IS NULL OR pg.building IS NULL OR pm.building <> pg.building))"
+    };
+}
+const FOREIGN_METER: &str = foreign_meter!();
+
+/// The gateways imsys operates that no device carries: how many, since when, the oldest three.
+const UNKNOWN: &str = "WITH u AS (SELECT identification, received_at FROM gateway_state g WHERE g.active \
+     AND NOT EXISTS (SELECT 1 FROM device d WHERE d.din = g.identification)) \
+     SELECT count(*), (min(received_at) AT TIME ZONE 'Europe/Berlin')::date::text, \
+     ARRAY(SELECT identification FROM u ORDER BY received_at, identification LIMIT 3) FROM u";
+
+/// The day a gateway's certificate ends, in Berlin.
+const CERT: &str = "(g.certificate_expires AT TIME ZONE 'Europe/Berlin')::date";
+/// The day imsys last reached it, in Berlin.
+const CONTACT: &str = "(g.last_contact AT TIME ZONE 'Europe/Berlin')::date";
+
+const COLUMNS: &str = concat!(
+    "SELECT f.device_id, d.number, d.serial, b.flag::text, b.designation, b.row, b.id, \
      coalesce(p.melo, p.site), d.received::text, f.due::text, f.ended_early_on::text, \
      coalesce(f.usable_through, f.last_day)::text, f.gap, c.day::text, c.year, \
      (m.committed_at AT TIME ZONE 'Europe/Berlin')::date::text, i.role, f.last_day::text, f.extended, \
      (SELECT (min(wl.noted_at) AT TIME ZONE 'Europe/Berlin')::date::text FROM work_line wl \
-      WHERE wl.device_id = f.device_id AND wl.notes <> '[]' AND wl.settled_at IS NULL)";
+      WHERE wl.device_id = f.device_id AND wl.notes <> '[]' AND wl.settled_at IS NULL), \
+     (g.certificate_expires AT TIME ZONE 'Europe/Berlin')::date::text, \
+     (g.last_contact AT TIME ZONE 'Europe/Berlin')::date::text, \
+     CASE WHEN g.recipient IS NOT NULL AND ",
+    foreign_meter!(),
+    " THEN (g.received_at AT TIME ZONE 'Europe/Berlin')::date::text END"
+);
 
 /// A line of a field outcome with notes no person has settled (the Befund `auftrag`).
 const OPEN_NOTE: &str = "EXISTS (SELECT 1 FROM work_line wl WHERE wl.device_id = f.device_id AND wl.notes <> '[]' AND wl.settled_at IS NULL)";
@@ -178,6 +224,8 @@ pub struct Tally {
     pub since: Option<Date>,
     /// The devices for which it held longest, at most three: by that day, then id.
     pub oldest: Vec<Uuid>,
+    /// For `gateway-unknown`, the identifications imsys reported longest ago, at most three.
+    pub gateways: Vec<String>,
 }
 
 /// A Bauart without a basis for a Frist, with its devices on the books.
@@ -277,6 +325,14 @@ pub fn check_sql(c: Check) -> String {
             month_end("pv.month"),
             open_visits()
         ),
+        Check::GatewayCertificateEnded => format!("{CERT} < k.on_day"),
+        Check::GatewayCertificateEnds => {
+            format!("{CERT} >= k.on_day AND {CERT} <= k.on_day + {CERTIFICATE_LEAD_DAYS}")
+        }
+        Check::GatewaySilent => format!("{CONTACT} < k.on_day - {SILENT_DAYS}"),
+        Check::GatewayForeignMeter => format!("g.recipient IS NOT NULL AND {FOREIGN_METER}"),
+        // No device carries it: counted from `gateway_state` (`Store::unknown_gateways`).
+        Check::GatewayUnknown => "false".to_owned(),
     }
 }
 
@@ -299,6 +355,11 @@ fn since_sql(c: Check) -> String {
         Check::PlanLate => {
             format!("(SELECT (pp.committed_at AT TIME ZONE 'Europe/Berlin')::date {}{NEXT})", open_visits())
         }
+        Check::GatewayCertificateEnded => format!("({CERT} + 1)"),
+        Check::GatewayCertificateEnds => format!("({CERT} - {CERTIFICATE_LEAD_DAYS})"),
+        Check::GatewaySilent => format!("({CONTACT} + {})", SILENT_DAYS + 1),
+        Check::GatewayForeignMeter => "(g.received_at AT TIME ZONE 'Europe/Berlin')::date".to_owned(),
+        Check::GatewayUnknown => "NULL::date".to_owned(),
     }
 }
 
@@ -490,6 +551,12 @@ fn found(r: &PgRow) -> Option<Found> {
                 u8::try_from(r.get::<i16, _>(18)).unwrap_or(0),
             ),
             work_note: date(r, 19),
+            gateway: date(r, 20).map(|certificate_expires| GatewayOps {
+                certificate_expires,
+                last_contact: date(r, 21),
+                foreign_since: date(r, 22),
+                active: true,
+            }),
         },
         role: r.get::<Option<&str>, _>(16).and_then(Role::from_code),
     })
@@ -665,20 +732,35 @@ impl Store {
         qb.push(", ").push(head).push_bind(since).push(middle).push_bind(late.clone()).push(tail);
         qb.push(", x AS (").push(flags);
         candidates(&mut qb, on, &late);
-        qb.push(Joins { installation: true, claim: true, ..Joins::default() }.rest());
+        qb.push(Joins { installation: true, claim: true, gateway: true, ..Joins::default() }.rest());
         qb.push(format!(") SELECT {} FROM x", aggregates.join(", ")));
         let row = qb.build().fetch_one(&mut *tx).await?;
+        let unknown = sqlx::query(UNKNOWN).fetch_one(&mut *tx).await?;
         tx.commit().await?;
         let count = |i: usize| u64::try_from(row.get::<i64, _>(i)).unwrap_or(0);
         Ok(Check::ALL
             .iter()
             .enumerate()
-            .map(|(n, c)| Tally {
-                check: *c,
-                devices: count(4 * n),
-                subjects: count(4 * n + 1),
-                since: date(&row, 4 * n + 2),
-                oldest: row.get::<Option<Vec<Uuid>>, _>(4 * n + 3).unwrap_or_default(),
+            .map(|(n, c)| {
+                if *c == Check::GatewayUnknown {
+                    let n = u64::try_from(unknown.get::<i64, _>(0)).unwrap_or(0);
+                    return Tally {
+                        check: *c,
+                        devices: 0,
+                        subjects: n,
+                        since: date(&unknown, 1),
+                        oldest: Vec::new(),
+                        gateways: unknown.get::<Option<Vec<String>>, _>(2).unwrap_or_default(),
+                    };
+                }
+                Tally {
+                    check: *c,
+                    devices: count(4 * n),
+                    subjects: count(4 * n + 1),
+                    since: date(&row, 4 * n + 2),
+                    oldest: row.get::<Option<Vec<Uuid>>, _>(4 * n + 3).unwrap_or_default(),
+                    gateways: Vec::new(),
+                }
             })
             .collect())
     }

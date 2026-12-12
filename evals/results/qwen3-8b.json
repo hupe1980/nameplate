@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-12",
+  "effort": "none",
+  "machine": {
+    "arch": "aarch64",
+    "cpu": "Apple M4 Pro",
+    "memory_gib": 48,
+    "os": "macos"
+  },
+  "model": "openai:qwen3:8b",
+  "nameplate": "0.5.0",
+  "sets": [
+    {
+      "fields": [],
+      "gate": 90.0,
+      "misses": [
+        "questions-003: Unanswered(QueryError { position: 66, message: \"„hersteller:LAG“ ist kein Herstellerkürzel (FLAG), etwa „EMH“.\", hint: None })",
+        "questions-004: „plan:ja frist:..2026 sparte:wärme“ statt „zeile:6.8 frist:..2026 hersteller:ZRI,LGZ“",
+        "questions-005: „-frist:6m sparte:strom ist:lager plan:nein“ statt „zeile:6.3 frist:6m ist:lager plan:nein“",
+        "questions-007: „plan:nein frist:2027 hersteller:ITR -befund:ohne-grundlage“ statt „zeile:6.8 frist:..2027 hersteller:ITR befund:ohne-grundlage“",
+        "questions-011: „sparte:wärme frist:3m befund:bald -plan:ja hersteller:LMG,KAM“ statt „sparte:wärme frist:3m status:läuft-ab hersteller:LGZ,KAM plan:nein“",
+        "questions-012: „sparte:strom,gas ist:lager -hersteller:ELS“ statt „sparte:strom,gas ist:lager hersteller:ELS“",
+        "questions-013: „befund:vorzeitig plan:nein“ statt „status:vorzeitig plan:nein“",
+        "questions-014: „-hersteller:KAM sparte:wasser zeile:5.5.1“ statt „zeile:5.5.1 -hersteller:KAM“",
+        "questions-016: „sparte:gas ist:eingebaut plan:ja -befund:erp“ statt „sparte:gas ist:eingebaut plan:ja befund:erp“",
+        "questions-017: Unanswered(QueryError { position: 25, message: \"„bald“ ist weder ein Jahr noch ein Tag, etwa „2027“ oder „31.12.2027“.\", hint: None })"
+      ],
+      "passed": false,
+      "percent": 30.0,
+      "right": 60,
+      "seconds": 218,
+      "set": "questions",
+      "total": 200
+    },
+    {
+      "fields": [],
+      "gate": 99.0,
+      "misses": [
+        "dialects-utility-excel: Model(Timeout)",
+        "dialects-tab-ansi: Model(Timeout)",
+        "dialects-english-comma: 200 von 200 Zeilen anders gelesen",
+        "dialects-pipe-short: 200 von 200 Zeilen anders gelesen",
+        "dialects-materialstamm: 200 von 200 Zeilen anders gelesen"
+      ],
+      "passed": false,
+      "percent": 0.0,
+      "right": 0,
+      "seconds": 243,
+      "set": "dialects",
+      "total": 1000
+    }
+  ]
+}

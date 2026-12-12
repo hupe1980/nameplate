@@ -1,57 +1,57 @@
 +++
 title = "Register"
-description = "Der Bestand als Fakten: Bauart, Gerät, Platz, Einbau. Zwei Zeitachsen, Korrekturen statt Überschreiben, und für jedes Gerät seine Eichfrist mit Herleitung."
+description = "The meter inventory as facts: meter type, device, place, installation. Two time axes, corrections instead of overwrites, and every device's Eichfrist with its derivation."
 weight = 40
 
 [extra]
-group = "Verstehen"
+group = "Understand"
 +++
 
-Ein Messstellenbetreiber muss für jeden Zähler wissen, bis wann er ihn verwenden darf. Die
-Antwort hängt an Dingen, die über Jahre und aus vielen Systemen kommen: Bauart, Kennzeichnung,
-Einbau, Nacheichung, Stichprobenlos, Tausch. Und an Fehlern darin, die später auffallen.
-Das Register `nameplated` führt all das als **Fakten** und leitet aus ihnen für jedes Gerät die
-Eichfrist her, mit derselben [Regel](@/docs/herleitung.md) wie der Rechner.
+A *[Messstellenbetreiber](@/docs/glossary.md#messstellenbetreiber)* (metering point operator)
+must know for every meter until when it may be used. The answer depends on things that arrive
+over years and from many systems: meter type, marking, installation, re-verification, sampling
+lot, replacement. And on mistakes in them that surface later. The register `nameplated` keeps
+all of this as **facts** and derives from them every device's
+*[Eichfrist](@/docs/glossary.md#eichfrist)* (verification period), with the same
+[rule](@/docs/derivation.md) as the calculator.
 
-## Die Begriffe
-
-| Begriff | Was es ist |
+## Terms
+| Term | What it is |
 |---|---|
-| **Bauart** | Hersteller (FLAG nach DIN 43863-5, z. B. `EMH`) und Typbezeichnung, dazu die Zeile der Anlage 7, eine Frist aus einer PTB-Bauartzulassung oder [nicht eichpflichtig](#nicht-eichpflichtig) |
-| **Gerät** | ein Exemplar einer Bauart: Seriennummer, Gerätenummer des Betreibers, optional DIN-43863-5-Identifikationsnummer, Kennzeichnung (`M19`) und Kennungen anderer Systeme |
-| **Platz** | wo ein Gerät eingebaut ist: eine Messlokation (MeLo-ID, 33 Zeichen) oder ein eigener Standortschlüssel, etwa für Wasser- und Wärmezähler ohne MeLo |
-| **Gebäude** | ein Schlüssel, der Plätze eines Hauses zusammenfasst, etwa das Anschlussobjekt des ERP (SAP `HAUS`): 1 bis 64 Zeichen aus Buchstaben, Ziffern und `-_./`, nie eine Adresse. Ein [Plan](@/docs/plaene.md) besucht ein Gebäude einmal |
-| **Einbau** | ein Gerät an einem Platz in einer Rolle: `meter`, `gateway`, `transformer`, `auxiliary` oder `control`. Je Platz und Rolle ist zu jedem Tag höchstens ein Gerät eingebaut |
-| **Fakt** | eine Sache, die geschehen ist, so wie das Register sie erfuhr |
+| ***Bauart*** (meter type) | Manufacturer (FLAG code under DIN 43863-5, e.g. `EMH`) and type designation, plus the row of Anlage 7, a period from a PTB type approval, or [not subject to verification](#not-subject-to-verification) |
+| **Device** | One instance of a Bauart: serial number, the operator's device number, optionally the DIN 43863-5 identification number, *[Kennzeichnung](@/docs/glossary.md#kennzeichnung)* (marking, `M19`) and identifiers from other systems |
+| **Place** | Where a device is installed: a metering location (*[MeLo](@/docs/glossary.md#melo)* ID, 33 characters) or a location key of your own, for example for water and heat meters without a MeLo |
+| **Building** | A key that groups the places of one house, for example the ERP's connection object (SAP `HAUS`): 1 to 64 characters from letters, digits and `-_./`, never an address. A [plan](@/docs/plans.md) visits a building once |
+| **Installation** | A device at a place in a role: `meter`, `gateway`, `transformer`, `auxiliary` or `control`. Per place and role, at most one device is installed on any given day |
+| **Fact** | Something that happened, as the register learned it |
 
-## Fakten
+## Facts
+Everything arrives as a fact in the contract `nameplate.fact/1`, singly or as a list of at most
+10,000. Every fact has:
 
-Alles kommt als Fakt im Vertrag `nameplate.fact/1`, einzeln oder als Liste von höchstens
-10.000. Jeder Fakt hat:
-
-| Feld | Bedeutung |
+| Field | Meaning |
 |---|---|
-| `id` | eine UUID, die du vergibst (am besten v7); derselbe Fakt zweimal ist kein Fehler, ein anderer unter derselben Id schon |
-| `effective` | der Tag, an dem es geschah: die Achse **Stichtag** |
-| `recorded_at` | wann das Register es erfuhr: die Achse **Kenntnisstand**; nur vorwärts |
-| `source` | wer es sagt: ein Kürzel, ein System, ein Befehl, nie ein Name oder eine Adresse |
-| `kind` | was geschah, mit seinen eigenen Feldern |
+| `id` | A UUID you assign (preferably v7); the same fact twice is not an error, a different one under the same id is |
+| `effective` | The day it happened: the **[Stichtag](@/docs/glossary.md#stichtag)** (as-of date) axis |
+| `recorded_at` | When the register learned it: the **[Kenntnisstand](@/docs/glossary.md#kenntnisstand)** (as-known) axis; forward only |
+| `source` | Who says so: initials, a system, a command, never a name or an address |
+| `kind` | What happened, with its own fields |
 
-Elf Arten gibt es:
+There are eleven kinds:
 
-| `kind` | Felder | Bedeutung |
+| `kind` | Fields | Meaning |
 |---|---|---|
-| `bauart-recorded` | `bauart`, `flag`, `designation`, `row`, `period` oder `exempt`, `approval` | eine Bauart und ihre Frist |
-| `device-received` | `device`, `bauart`, `serial`, `number`, `din`, `marking`, `verified`, `placed_on_market`, `external_ids` | ein Gerät kommt ins Lager |
-| `installed` | `device`, `place`, `role`, `building` | eingebaut; `building` ist optional und gilt für den Platz, bis ein späterer Einbau ein anderes nennt |
-| `removed` | `device` | ausgebaut |
-| `eichung` | `device`, `unused_over_a_year` | nachgeeicht (MessEV § 34 Abs. 3); ist sonst kein Fristbeginn bekannt, beginnt mit ihr die Frist |
-| `eichung-applied` | `device`, `checked` | Eichung beantragt (MessEG § 38) |
-| `lot-extended` | `device`, `tests_began`, `years`, `decided`, `lot` | Stichprobenlos bestanden (GM-VA SPV) |
-| `early-end` | `device`, `ground` | Frist vorzeitig beendet (MessEG § 37 Abs. 2 Nr. 1–5) |
-| `retired` | `device` | außer Betrieb |
-| `disposed` | `device` | entsorgt; seine Gerätenummer wird frei |
-| `corrected` | `corrects`, `replacement` | berichtigt einen früheren Fakt, oder zieht ihn zurück |
+| `bauart-recorded` | `bauart`, `flag`, `designation`, `row`, `period` or `exempt`, `approval` | a Bauart and its period |
+| `device-received` | `device`, `bauart`, `serial`, `number`, `din`, `marking`, `verified`, `placed_on_market`, `external_ids` | a device arrives in stock |
+| `installed` | `device`, `place`, `role`, `building` | installed; `building` is optional and applies to the place until a later installation names another |
+| `removed` | `device` | removed |
+| `eichung` | `device`, `unused_over_a_year` | re-verified (MessEV § 34 Abs. 3); if no other start of the period is known, the period starts with it |
+| `eichung-applied` | `device`, `checked` | verification applied for (MessEG § 38) |
+| `lot-extended` | `device`, `tests_began`, `years`, `decided`, `lot` | sampling lot passed (GM-VA SPV) |
+| `early-end` | `device`, `ground` | period ended early (MessEG § 37 Abs. 2 Nr. 1–5) |
+| `retired` | `device` | taken out of service |
+| `disposed` | `device` | disposed of; its device number becomes free |
+| `corrected` | `corrects`, `replacement` | corrects an earlier fact, or withdraws it |
 
 ```json
 { "id": "0193f1d2-7c4a-7b21-9e3a-5c1d2e3f4a5b",
@@ -61,104 +61,101 @@ Elf Arten gibt es:
   "place": "DE9999901234500000000000000012850", "role": "meter" }
 ```
 
-## Zwei Zeitachsen
+## Two time axes
+Every question to the register has two dates. The **Stichtag** asks what held on a day:
+“What was installed on 1 July?” The **Kenntnisstand** asks what the register knew at a point
+in time: “What would we have answered on 1 July?” Without either, the register answers for
+today with everything it knows.
 
-Jede Frage an das Register hat zwei Daten. Der **Stichtag** fragt, was an einem Tag galt:
-„Was war am 1. Juli eingebaut?" Der **Kenntnisstand** fragt, was das Register zu einem
-Zeitpunkt wusste: „Was hätten wir am 1. Juli geantwortet?" Ohne Angabe gilt heute und alles,
-was bekannt ist.
+The difference matters as soon as something is recorded late or corrected. An installation
+on 30 October, recorded on 2 November, was already true on 31 October but not yet known.
+Whoever sent out a list on 31 October can reproduce exactly that list with the Kenntnisstand.
 
-Der Unterschied zählt, sobald etwas nachgetragen oder berichtigt wird. Ein Einbau vom
-30. Oktober, erfasst am 2. November, war am 31. Oktober schon wahr, aber noch nicht bekannt.
-Wer am 31. Oktober eine Liste verschickt hat, kann mit dem Kenntnisstand genau diese Liste
-wieder erzeugen.
-
-## Korrekturen statt Überschreiben
-
-Nichts im Register wird geändert oder gelöscht. Ein Fehler wird mit `corrected` behoben: der
-neue Fakt nennt den alten und bringt seinen Ersatz, oder keinen, wenn der alte nie hätte
-erfasst werden dürfen. Das Original bleibt im Lebenslauf sichtbar, durchgestrichen, mit dem
-Zeitpunkt der Berichtigung daneben.
+## Corrections instead of overwrites
+Nothing in the register is changed or deleted. A mistake is fixed with `corrected`: the new
+fact names the old one and brings its replacement, or none if the old one should never have
+been recorded. The original stays visible in the device history, struck through, with the
+time of the correction next to it.
 
 ```json
 { "id": "…", "recorded_at": "2017-09-19T11:04:00Z", "effective": "2017-03-10",
-  "source": "pruefung", "kind": "corrected", "corrects": "<id des Fakts mit M16>",
+  "source": "pruefung", "kind": "corrected", "corrects": "<id of the fact with M16>",
   "replacement": { "kind": "device-received", "…": "…", "marking": "M17" } }
 ```
 
-Eine Korrektur muss die Art ihres Originals behalten (`correction-kind`); aus einem Einbau
-wird kein Ausbau.
+A correction must keep the kind of its original (`correction-kind`); an installation cannot
+become a removal.
 
-## Identität
+## Identity
+A device is the same device if FLAG and serial number are equal. On top of that the register
+checks:
 
-Ein Gerät ist dasselbe Gerät, wenn FLAG und Seriennummer gleich sind. Dazu prüft das Register:
+- The operator's **device number** is unique among all devices that are not disposed of;
+  after `disposed`, a new device may carry it.
+- The **identification number** under [DIN 43863-5](@/docs/glossary.md#din-43863-5) is
+  unique, and its FLAG and serial number must match the device's
+  (`identification-mismatch`). nameplate reads the production block as a byte in two hex
+  digits (`00`–`FE`) and stores it in upper case without spaces: `1 emh 0a 12345678` becomes
+  `1EMH0A12345678`.
+- **Identifiers from other systems** (`{"owner": "sap", "kind": "equipment", "id": "4000005308"}`)
+  are unique per owner, kind and value; at most 16 per device.
 
-- Die **Gerätenummer** des Betreibers ist eindeutig unter allen Geräten, die nicht entsorgt
-  sind; nach `disposed` darf ein neues Gerät sie tragen.
-- Die **Identifikationsnummer** nach DIN 43863-5 ist eindeutig, und ihre FLAG und
-  Seriennummer müssen zu denen des Geräts passen (`identification-mismatch`). Den
-  Fertigungsblock liest nameplate als Byte in zwei Hex-Ziffern (`00`–`FE`) und speichert ihn
-  groß, ohne Leerzeichen: `1 emh 0a 12345678` wird `1EMH0A12345678`.
-- **Kennungen anderer Systeme** (`{"owner": "sap", "kind": "equipment", "id": "4000005308"}`)
-  sind je Eigentümer, Art und Wert eindeutig; höchstens 16 je Gerät.
+If something does not fit, the register refuses and says why. It never silently merges two
+records and never guesses which one is right.
 
-Passt etwas nicht, lehnt das Register ab und sagt warum. Es führt nie zwei Datensätze still
-zusammen und rät nie, welcher stimmt.
+## A device's period
+With every fact, the register re-derives the Eichfrist of the affected device and stores it
+with a digest of its inputs and the **rule version**: which version of nameplate, `metering`,
+MessEG, MessEV and GM-VA SPV produced it. The device page recomputes it on every visit and
+shows whether the stored period still holds.
 
-## Die Frist eines Geräts
+When the rule changes, for example with a new version of the MessEV,
+`nameplated rederive` recomputes every period. Without `--apply` it only reports how many
+devices would change and in which direction (`55.973 Geräte geprüft in 1.0 s: 0 weichen ab (0 früher
+fällig, 0 später)`: 55,973 devices checked, none differ, none due earlier or later); with
+`--apply` it writes.
 
-Bei jedem Fakt leitet das Register die Eichfrist des betroffenen Geräts neu her und speichert
-sie mit einem Digest ihrer Eingaben und dem **Regelstand**: welche Fassung von nameplate,
-`metering`, MessEG, MessEV und GM-VA SPV sie ergab. Die Geräteseite rechnet bei jedem Aufruf
-nach und zeigt, ob die gespeicherte Frist noch stimmt.
-
-Ändert sich die Regel, etwa mit einer neuen Fassung der MessEV, rechnet
-`nameplated rederive` jede Frist neu. Ohne `--apply` berichtet es nur, wie viele Geräte sich
-ändern würden und in welche Richtung (`55.973 Geräte geprüft in 1.0 s: 0 weichen ab (0 früher
-fällig, 0 später)`); mit `--apply` schreibt es.
-
-| Zustand | Bedeutung |
+| State | Meaning |
 |---|---|
-| `valid` | die Frist läuft, und es bleiben mehr als zwei Kalenderjahre |
-| `expiring` | sie liegt in ihren letzten zwei Kalenderjahren: jetzt Stichprobe oder Tausch planen (ein Antrag geht ab zwei Jahren vor Ablauf, MessEV § 35) |
-| `expired` | der letzte verwendbare Tag ist vorbei |
-| `ended-early` | sie endete vorzeitig (MessEG § 37 Abs. 2) |
-| `no-frist` | die Bauart hat keine Frist (z. B. Smart-Meter-Gateway), ist nicht eichpflichtig, oder kein Fristbeginn ist bekannt; der Grund steht dabei |
+| `valid` | the period is running, with more than two calendar years left |
+| `expiring` | it is in its last two calendar years: plan sampling or replacement now (an application is possible from two years before expiry, MessEV § 35) |
+| `expired` | the last usable day has passed |
+| `ended-early` | it ended early (MessEG § 37 Abs. 2) |
+| `no-frist` | the Bauart has no period (e.g. smart meter gateway), is not subject to verification, or no start of the period is known; the reason is given |
 
-## Nicht eichpflichtig
-
-Nicht alles an einem Zählerplatz ist ein Messgerät: Steuerbox, CLS-Modem,
-Rundsteuerempfänger. Solche Bauarten erfasst du mit `exempt` statt `row` oder `period`, und
-dem Grund in einem Satz:
+## Not subject to verification
+Not everything at a meter place is a measuring instrument: control box, CLS modem, ripple
+control receiver. Record such a Bauart with `exempt` instead of `row` or `period`, and the
+reason in one sentence:
 
 ```json
 { "kind": "bauart-recorded", "bauart": "…", "flag": "XMC", "designation": "Steuerbox S1",
   "exempt": "Steuerbox, kein Messgerät" }
 ```
 
-Ihre Geräte stehen im Register wie jedes andere: Lebenslauf, Platz in der Rolle `control`
-oder `auxiliary`, Gebäude, Pläne. Sie haben keine Frist und sind kein Befund `ohne-grundlage`.
+Their devices stand in the register like any other: history, place in the role `control` or
+`auxiliary`, building, plans. They have no period and are not a *Befund* (finding) `ohne-grundlage`.
 
-Messwandler sind dagegen eichpflichtig, nur unbefristet (Anlage 7 Nr. 6.6): Bauart mit
-`row` 6.6, eingebaut in der Rolle `transformer`, Status `no-frist`. Eine SIM-Karte ist kein
-Gerät am Platz; ihre ICCID steht als externe Kennung am Modem oder Gateway
-(`{"owner": "mobilfunk", "kind": "iccid", "id": "…"}`), und die Suche findet das Gerät über sie.
+Instrument transformers, by contrast, are subject to verification, only without a time limit
+(Anlage 7 Nr. 6.6): a Bauart with `row` 6.6, installed in the role `transformer`, state
+`no-frist`. A SIM card is not a device at a place; its ICCID is an external identifier on the
+modem or gateway (`{"owner": "mobilfunk", "kind": "iccid", "id": "…"}`), and search finds the
+device by it.
 
-## Ablehnungen
+## Refusals
+Every refusal has a code, the field and a German sentence. The most important:
 
-Jede Ablehnung hat einen Code, das Feld und einen deutschen Satz. Die wichtigsten:
-
-| Code | Wann |
+| Code | When |
 |---|---|
-| `fact-malformed`, `date-invalid` | kein gültiger Fakt |
-| `fact-known` | unter dieser Id steht schon ein anderer Fakt |
-| `recorded-backwards` | `recorded_at` liegt vor dem zuletzt erfassten Fakt |
-| `bauart-unknown`, `device-unknown` | Bezug auf etwas, das (noch) nicht erfasst ist |
-| `device-known`, `number-taken`, `identification-taken`, `external-id-taken` | die Identität gehört schon einem anderen Gerät |
-| `identification-mismatch` | DIN-Nummer und Gerät passen nicht zusammen |
-| `slot-taken` | an diesem Platz ist die Rolle zu diesem Tag besetzt |
-| `building-malformed` | der Gebäudeschlüssel ist leer, zu lang oder enthält Leerzeichen oder andere Zeichen, etwa eine Adresse |
-| `device-in-two-places` | das Gerät ist anderswo noch eingebaut |
-| `before-receipt`, `removal-before-installation` | ein Datum vor dem, was es voraussetzt |
-| `device-retired`, `device-disposed` | das Gerät ist außer Betrieb oder entsorgt |
-| `correction-unknown`, `correction-kind` | die Korrektur nennt keinen bekannten Fakt, oder ändert seine Art |
+| `fact-malformed`, `date-invalid` | not a valid fact |
+| `fact-known` | a different fact already exists under this id |
+| `recorded-backwards` | `recorded_at` is before the most recently recorded fact |
+| `bauart-unknown`, `device-unknown` | refers to something not (yet) recorded |
+| `device-known`, `number-taken`, `identification-taken`, `external-id-taken` | the identity already belongs to another device |
+| `identification-mismatch` | DIN number and device do not match |
+| `slot-taken` | the role at this place is occupied on this day |
+| `building-malformed` | the building key is empty, too long or contains spaces or other characters, such as an address |
+| `device-in-two-places` | the device is still installed elsewhere |
+| `before-receipt`, `removal-before-installation` | a date before what it presupposes |
+| `device-retired`, `device-disposed` | the device is out of service or disposed of |
+| `correction-unknown`, `correction-kind` | the correction names no known fact, or changes its kind |

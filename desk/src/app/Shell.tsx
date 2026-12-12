@@ -50,6 +50,9 @@ export function Shell() {
           <Link to="/lose" activeOptions={{ includeSearch: false }}>
             {t.nav.lots}
           </Link>
+          <Link to="/gateways" activeOptions={{ includeSearch: false }}>
+            {t.nav.gateways}
+          </Link>
           <Link to="/abgleich" activeOptions={{ includeSearch: false }}>
             {t.nav.import}
           </Link>
@@ -75,7 +78,8 @@ export function Shell() {
       </main>
       <footer className="foot">
         <p>
-          {t.footer} <a href="https://hupe1980.github.io/nameplate/docs/desk/">{t.footerLink}</a>
+          {t.footer}{" "}
+          <a href="https://hupe1980.github.io/nameplate/de/docs/schreibtisch/">{t.footerLink}</a>
         </p>
       </footer>
       <CommandPalette open={searching} onOpenChange={setSearching} />

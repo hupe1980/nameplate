@@ -2,8 +2,8 @@
 // The eval sets of the KI-Vorschläge, generated: the same run writes the same
 // files. Synthetic throughout: no customer's data, no person's.
 //
-//   node evals/make.mjs            fragen, bauarten, dialekte (committed)
-//   node evals/make.mjs --plates   typenschilder: the cases and their photos, rendered with
+//   node evals/make.mjs            questions, bauarten, dialects (committed)
+//   node evals/make.mjs --plates   nameplates: the cases and their photos, rendered with
 //                                  the desk's Playwright (the photos stay out of git)
 //
 // Every case is one JSON line: {id, needle, input, reference}. The reference is the answer a
@@ -128,7 +128,7 @@ const CONDITIONS = {
 // The e2e tests and the screenshots ask these: keep them first.
 const FIXED_QUESTIONS = [["Gaszähler, deren Frist 2027 endet", "sparte:gas frist:2027"]];
 
-function fragen() {
+function questions() {
   const out = new Map(FIXED_QUESTIONS);
   while (out.size < 200) {
     const [noun, nounTerm] = pick(NOUNS);
@@ -143,7 +143,7 @@ function fragen() {
     if (!out.has(question)) out.set(question, query);
   }
   return [...out].map(([question, query], i) => ({
-    id: `fragen-${String(i + 1).padStart(3, "0")}`,
+    id: `questions-${String(i + 1).padStart(3, "0")}`,
     needle: `Frage: ${question}`,
     input: { question },
     reference: { query },
@@ -275,7 +275,7 @@ const DEVICES = [
 ];
 const DIALECTS = [
   {
-    name: "stadtwerk-excel", delimiter: ";", encoding: "utf-8", spelling: 0, code: 0,
+    name: "utility-excel", delimiter: ";", encoding: "utf-8", spelling: 0, code: 0,
     columns: ["Gerätenummer", "Fabrikat", "Typenbezeichnung", "Fabriknummer", "Materialgruppe", "Eichzeichen"],
     needle: "„Typenbezeichnung“",
     row: (d, n, s) => [n, d[1][0], d[2], s, d[4][0], `M${int(14, 25)}`],
@@ -296,7 +296,7 @@ const DIALECTS = [
     profile: `[file]\ndelimiter = ","\nencoding = "utf-8"\n\n[fields]\nnumber = "meter_id"\nflag = { column = "make", codes = "hersteller" }\ndesignation = "model"\nserial = "serial_no"\nrow = { column = "device_class", codes = "anlage7" }\n`,
   },
   {
-    name: "pipe-kurz", delimiter: "|", encoding: "utf-8", spelling: null, code: null,
+    name: "pipe-short", delimiter: "|", encoding: "utf-8", spelling: null, code: null,
     columns: ["GERAETNR", "HERSTKZ", "BAUREIHE", "SERNR", "ZEILE", "KENNZ"],
     needle: "„HERSTKZ“",
     row: (d, n, s) => [`000000${n}`, d[0], d[2], s, d[3], `M${int(14, 25)}`],
@@ -316,7 +316,7 @@ function toCp1252(text) {
   return Buffer.from(text, "latin1");
 }
 
-function dialekte() {
+function dialects() {
   const cases = [];
   for (const d of DIALECTS) {
     const lines = [d.columns.join(d.delimiter)];
@@ -325,9 +325,9 @@ function dialekte() {
       lines.push(d.row(dev, `${int(1, 9)}${digits(7)}`, digits(8)).join(d.delimiter));
     }
     const text = lines.join("\r\n") + "\r\n";
-    mkdirSync(join(here, "dialekte"), { recursive: true });
+    mkdirSync(join(here, "dialects"), { recursive: true });
     const file = `${d.name}.csv`;
-    writeFileSync(join(here, "dialekte", file), d.encoding === "utf-8" ? text : toCp1252(text));
+    writeFileSync(join(here, "dialects", file), d.encoding === "utf-8" ? text : toCp1252(text));
     const codes = [];
     if (d.spelling !== null) {
       codes.push("[codes.hersteller]");
@@ -339,7 +339,7 @@ function dialekte() {
     }
     const toml = `profile = "nameplate.profile/1"\nname = "${d.name}"\ntitle = "Eval: ${d.name}"\n\n${d.profile}\n${[...new Set(codes)].join("\n")}\n`;
     cases.push({
-      id: `dialekte-${d.name}`,
+      id: `dialects-${d.name}`,
       needle: d.needle,
       input: { file, profile: "standard" },
       reference: { toml, explanations: [] },
@@ -369,9 +369,9 @@ const FIXED_PLATES = [
   },
 ];
 
-function typenschilder() {
+function nameplates() {
   const out = FIXED_PLATES.map((c, i) => {
-    const id = `typenschilder-${String(i + 1).padStart(3, "0")}`;
+    const id = `nameplates-${String(i + 1).padStart(3, "0")}`;
     return { id, input: { image: `img/${id}.png`, ...c.input }, reference: c.reference };
   });
   for (let i = out.length; i < 300; i++) {
@@ -381,7 +381,7 @@ function typenschilder() {
     const din = p.medium ? `${p.medium}${p.flag}${version}${serial}` : null;
     const marking = p.mi ? `M${int(14, 25)}` : null;
     const approval = p.mi ? `DE-${int(10, 22)}-${p.mi}-PTB${digits(3)}` : null;
-    const id = `typenschilder-${String(i + 1).padStart(3, "0")}`;
+    const id = `nameplates-${String(i + 1).padStart(3, "0")}`;
     out.push({
       id,
       input: { image: `img/${id}.png`, maker: p.maker, kind: p.kind },
@@ -416,21 +416,21 @@ function plateHtml(c) {
 async function renderPlates(cases) {
   const require = createRequire(join(here, "..", "desk", "package.json"));
   const { chromium } = require("@playwright/test");
-  mkdirSync(join(here, "typenschilder", "img"), { recursive: true });
+  mkdirSync(join(here, "nameplates", "img"), { recursive: true });
   // The installed Chrome, as the e2e tests use: no browser download.
   const browser = await chromium.launch({ channel: "chrome" });
   const page = await browser.newPage({ deviceScaleFactor: 1 });
   for (const c of cases) {
     await page.setContent(plateHtml(c));
-    await page.locator("#p").screenshot({ path: join(here, "typenschilder", c.input.image) });
+    await page.locator("#p").screenshot({ path: join(here, "nameplates", c.input.image) });
   }
   await browser.close();
-  console.log(`typenschilder: ${cases.length} Fotos gerendert`);
+  console.log(`nameplates: ${cases.length} Fotos gerendert`);
 }
 
-write("fragen", fragen());
+write("questions", questions());
 write("bauarten", bauarten());
-write("dialekte", dialekte());
-const plates = typenschilder();
-write("typenschilder", plates);
+write("dialects", dialects());
+const plates = nameplates();
+write("nameplates", plates);
 if (process.argv.includes("--plates")) await renderPlates(plates);

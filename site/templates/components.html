@@ -2,10 +2,22 @@
 {% component shot(name: string, alt: string, width: integer = 1360, height: integer = 900, eager: bool = false) %}
 {%- set light = get_url(path="screenshots/" ~ name ~ "-light.webp") -%}
 {%- set dark = get_url(path="screenshots/" ~ name ~ "-dark.webp") -%}
-<a class="shot" href="{{ light | safe }}" aria-label="{{ alt }}, in voller Größe">
+<a class="shot" href="{{ light | safe }}">
   <picture>
     <source srcset="{{ dark | safe }}" media="(prefers-color-scheme: dark)" type="image/webp">
     <img src="{{ light | safe }}" alt="{{ alt }}" width="{{ width }}" height="{{ height }}"{% if eager %} fetchpriority="high"{% else %} loading="lazy"{% endif %} decoding="async">
   </picture>
 </a>
 {%- endcomponent shot %}
+
+{#- The glossary's terms, from data/glossary.toml, each with its anchor. -#}
+{% component terms(lang: string = "en") %}
+{%- if lang == "de" %}{% set more = "Mehr" %}{% else %}{% set more = "Read more" %}{% endif %}
+<dl class="glossary">
+{%- set g = load_data(path="data/glossary.toml") %}
+{%- for e in g.term %}{% set t = e[lang] %}
+  <dt id="{{ e.id }}"><a href="#{{ e.id }}">{{ t.term }}</a></dt>
+  <dd>{{ t.d | markdown(inline=true) | safe }}{% if e.see %}<a href="{{ get_url(path="@/docs/" ~ e.see ~ ".md", lang=lang) | safe }}">{{ more }} →</a>{% endif %}</dd>
+{%- endfor %}
+</dl>
+{%- endcomponent terms %}

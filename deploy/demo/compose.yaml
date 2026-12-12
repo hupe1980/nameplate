@@ -1,0 +1,109 @@
+# nameplate and fieldlink side by side: roadmap step 1 of the Open Utility Stack, the
+# meter exchange from plan to outcome. `just demo`, then `just rehearsal`.
+#
+# Development only: every key and password here is public. Every port is on 127.0.0.1.
+#   nameplate desk  http://127.0.0.1:8080   (no sign-in: NAMEPLATE_DEV_PUBLIC)
+#   fieldlink       http://127.0.0.1:8090/dev
+name: nameplate-demo
+
+x-nameplate: &nameplate
+  image: ghcr.io/hupe1980/nameplate-nameplated:${NAMEPLATE_VERSION:-0.5.0}
+  # Built from this checkout when the tag is not here; `docker compose pull` takes the release.
+  build: ../..
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD: demo
+    volumes:
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d nameplate && pg_isready -U postgres -d fieldlink"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # One identity provider for both: RFC 9068 access tokens (typ at+jwt) by client
+  # credentials, signed with the fixed key whose public half is jwks.json.
+  idp:
+    image: ghcr.io/navikt/mock-oauth2-server:2.1.10
+    environment:
+      JSON_CONFIG_PATH: /idp.json
+    volumes:
+      - ./idp.json:/idp.json:ro
+
+  # The schema, then Stadtwerke Musterstadt; the sites' invented addresses for fieldlink.
+  schema:
+    <<: *nameplate
+    command: ["schema"]
+    environment:
+      NAMEPLATE_OWNER_URL: postgres://nameplate_owner:nameplate_owner@postgres:5432/nameplate
+    depends_on:
+      postgres: { condition: service_healthy }
+  seed:
+    <<: *nameplate
+    command: ["seed", "--once", "--sites", "/var/lib/nameplate/sites.csv"]
+    environment:
+      NAMEPLATE_DATABASE_URL: postgres://nameplate_app:nameplate_app@postgres:5432/nameplate
+    volumes:
+      - sites:/var/lib/nameplate
+    depends_on:
+      schema: { condition: service_completed_successfully }
+
+  nameplated:
+    <<: *nameplate
+    environment:
+      NAMEPLATE_DATABASE_URL: postgres://nameplate_app:nameplate_app@postgres:5432/nameplate
+      NAMEPLATE_DEV_PUBLIC: "true"
+      NAMEPLATE_ALLOW_HOSTS: fieldlinkd,idp
+      NAMEPLATE_WORK_URL: http://fieldlinkd:8090/api/v1/workOrder
+      NAMEPLATE_WORK_TOKEN_URL: http://idp:8080/demo/token
+      NAMEPLATE_WORK_CLIENT_ID: nameplate
+      NAMEPLATE_WORK_CLIENT_SECRET: demo
+      NAMEPLATE_WORK_SCOPE: fieldlink:system
+      NAMEPLATE_HOOKS_BIND: 0.0.0.0:8280
+      # imsys's key for `just gateway-example`; fieldlink's comes from its subscription.
+      NAMEPLATE_GATEWAY_HOOK_SECRET: whsec_zrjCnl7X/tMGZdKaZRWP+Dzl49P74vPZ
+      NAMEPLATE_WORK_HOOK_SECRET:
+    ports:
+      - "127.0.0.1:${NAMEPLATE_DEMO_PORT:-8080}:8080"
+      - "127.0.0.1:${NAMEPLATE_DEMO_HOOKS_PORT:-8280}:8280"
+    depends_on:
+      seed: { condition: service_completed_successfully }
+      idp: { condition: service_started }
+
+  fieldlinkd:
+    image: ghcr.io/hupe1980/fieldlink-fieldlinkd:0.5.0
+    # fieldlink publishes amd64 only; elsewhere it runs emulated.
+    platform: linux/amd64
+    environment:
+      FIELDLINK_ENVIRONMENT: development
+      FIELDLINK_DEV_PUBLIC: "true"
+      FIELDLINK_LISTEN: 0.0.0.0:8090
+      FIELDLINK_PUBLIC_URL: http://fieldlinkd:8090
+      FIELDLINK_DATABASE_URL: postgres://fieldlink_app:fieldlink_app@postgres:5432/fieldlink
+      FIELDLINK_MIGRATION_URL: postgres://fieldlink_owner:fieldlink_owner@postgres:5432/fieldlink
+      FIELDLINK_CLOCK: simulated:2026-11-19T08:00:00+01:00
+      FIELDLINK_DATA_DIR: /usr/share/fieldlink/examples/field-work
+      FIELDLINK_CATALOG_DIR: /usr/share/fieldlink/catalog/example-field-work
+      FIELDLINK_WEBHOOKS_ALLOW_HOSTS: nameplated:8280
+      FIELDLINK_MACHINES_ISSUER: http://idp:8080/demo
+      FIELDLINK_MACHINES_AUDIENCE: fieldlink
+      FIELDLINK_MACHINES_JWKS_FILE: /jwks.json
+    volumes:
+      - ./jwks.json:/jwks.json:ro
+      - type: volume
+        source: sites
+        target: /usr/share/fieldlink/examples/field-work/sites.csv
+        read_only: true
+        volume:
+          subpath: sites.csv
+    ports:
+      - "127.0.0.1:${FIELDLINK_DEMO_PORT:-8090}:8090"
+    depends_on:
+      seed: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+
+volumes:
+  sites:

@@ -16,6 +16,8 @@ const MESSEG_38: &str = "de-messeg-38";
 const GM_VA_SPV: &str = "de-gm-va-spv-2023-11-07-auszug";
 const MSBG_37: &str = "de-msbg-37";
 const ANLAGE_7_TEXT: &str = "de-messev-anlage-7";
+const MSBG_25: &str = "de-msbg-25";
+const TR_03109_4: &str = "de-bsi-tr-03109-4";
 
 /// Where a citation's wording stands, so the Regelwächter can check it every week.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -32,7 +34,7 @@ pub struct Source {
 }
 
 /// Every source a citation names.
-pub const SOURCES: [Source; 8] = [
+pub const SOURCES: [Source; 10] = [
     Source {
         id: MESSEV_14_TEXT,
         title: "Mess- und Eichverordnung, § 14",
@@ -80,6 +82,18 @@ pub const SOURCES: [Source; 8] = [
         title: "GM-VA SPV, Stand 07.11.2023 (Vollzugsbehörden, über die DAM)",
         url: "https://dam-germany.de/?qs_fileControl=E7DCE935DA620722FEB90DE28A47E5AADD4586E6&qs_fileId=143&qs_lastModified=1711540904700&qs_servlet=downloadIxServlet&rq_RecId=3237",
         sha256: Some("eb7f814d9ddb5498e6b56d861483023a737587db63dab19f8e9950942fa5f519"),
+    },
+    Source {
+        id: MSBG_25,
+        title: "Messstellenbetriebsgesetz, § 25",
+        url: "https://www.gesetze-im-internet.de/messbg/__25.html",
+        sha256: None,
+    },
+    Source {
+        id: TR_03109_4,
+        title: "BSI TR-03109-4, Smart Metering PKI",
+        url: "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Publikationen/TechnischeRichtlinien/TR03109/TR-03109-4_PKI.pdf?__blob=publicationFile&v=3",
+        sha256: Some("9211ed5e16500007f6b47751074061b9025a3a997f5ebdfffd53f36ca57ee459"),
     },
 ];
 
@@ -610,6 +624,8 @@ pub fn all() -> Vec<Citation> {
         GMVA_LOS_50,
         GMVA_ANNEX_7,
         MSBG_37_2,
+        MSBG_25_1_1,
+        TR_03109_4_3_2,
     ];
     all.extend(MESSEG_37_2);
     all.extend(GMVA_CATEGORY);
@@ -622,6 +638,20 @@ pub const MSBG_37_2: Citation = Citation {
     reference: "MsbG § 37 Abs. 2",
     wording: "Spätestens drei Monate vor der Ausstattung der Messstelle mit einem intelligenten Messsystem nach § 29 Absatz 1 Nummer 1 und Absatz 2 oder mit einem intelligenten Messsystem und einer Steuerungseinrichtung nach § 29 Absatz 1 Nummer 2 hat der grundzuständige Messstellenbetreiber den betroffenen Anschlussnutzer, Anschlussnehmer, Anlagenbetreiber sowie Messstellenbetreiber zu informieren",
     source: MSBG_37,
+};
+
+/// MsbG § 25 Abs. 1 Satz 1: the gateway administrator keeps the gateway running.
+pub const MSBG_25_1_1: Citation = Citation {
+    reference: "MsbG § 25 Abs. 1 Satz 1",
+    wording: "Der Smart-Meter-Gateway-Administrator muss einen zuverlässigen technischen Betrieb des intelligenten Messsystems und die Konfiguration der an das Smart-Meter-Gateway angeschlossenen technischen Einrichtungen einschließlich Steuerungseinrichtungen sowie diesbezügliche Zusatzleistungen nach § 34 Absatz 2 und 3 gewährleisten und organisatorisch sicherstellen und ist zu diesem Zweck für die Installation, Inbetriebnahme, Konfiguration, Administration, Überwachung und Wartung des Smart-Meter-Gateways und der informationstechnischen Anbindung von Messgeräten und von anderen an das Smart-Meter-Gateway angebundenen technischen Einrichtungen verantwortlich",
+    source: MSBG_25,
+};
+
+/// TR-03109-4 § 3.2: every SM-PKI certificate has a period of validity.
+pub const TR_03109_4_3_2: Citation = Citation {
+    reference: "BSI TR-03109-4 Abschnitt 3.2",
+    wording: "Jedes in der SM-PKI verwendete Zertifikat besitzt zudem eine Gültigkeitszeit und eine Verwendungszeit für den zugehörigen privaten Schlüssel, welche im Zertifikat angegeben werden.",
+    source: TR_03109_4,
 };
 
 #[cfg(test)]

@@ -1,0 +1,150 @@
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow">Eichrecht, nachrechenbar</p>
+      <h1>Jede Eichfrist deines Bestands.<br>Mit Herleitung.</h1>
+      <p class="lede">nameplate rechnet die Eichfrist jedes Strom-, Gas-, Wasser- und Wärmezählers nach MessEV&nbsp;§&nbsp;34 und Anlage&nbsp;7. Jedes Datum nennt die Vorschrift, die es ergibt, und zitiert sie wörtlich: im Browser, im Register deines ganzen Bestands und über eine API für deine Systeme.</p>
+      <p class="actions">
+        <a class="button primary" href="{{ get_url(path='@/calculator.md') | safe }}">Eichfrist berechnen</a>
+        <a class="button" href="{{ get_url(path='@/docs/getting-started.md') | safe }}">Register starten</a>
+      </p>
+      <p class="hint">Open Source, MIT oder Apache-2.0. Der Rechner sendet nichts; das Register betreibst du selbst.</p>
+    </div>
+    <figure class="plate" aria-label="Beispiel: Typenschild eines elektronischen Zählers">
+      <span class="screw" aria-hidden="true"></span><span class="screw" aria-hidden="true"></span><span class="screw" aria-hidden="true"></span><span class="screw" aria-hidden="true"></span>
+      <p class="plate-kicker">Anlage 7 Nr. 6.3 · 8 Jahre</p>
+      <p class="plate-label">Elektronischer Elektrizitätszähler</p>
+      <p class="plate-mark">M19</p>
+      <p class="plate-key">Eichfrist bis</p>
+      <p class="plate-date">31.12.2027</p>
+      <figcaption>MessEV § 34 Abs. 2 Satz 1: „… endet diese bei Eichfristen, die mindestens ein Jahr betragen, erst mit dem Ende des Jahres, in dem die Frist rechnerisch endet."</figcaption>
+    </figure>
+  </div>
+</section>
+
+{% include "proof.html" %}
+
+<section class="band" aria-labelledby="desk">
+  <div class="wrap">
+    <p class="eyebrow">Der Schreibtisch</p>
+    <h2 id="desk">Wann welche Zähler fällig werden, auf einen Blick</h2>
+    <p class="lede">Der Fristenhorizont zeigt die Wellen deines Bestands, je Bauart und Jahr. Ein Klick führt zur Liste, ein zweiter zum Gerät und seiner Herleitung.</p>
+    {{<shot name="horizon" alt="Fristenhorizont von Stadtwerke Musterstadt: 1.988 Geräte überfällig, die größte Welle 2027" eager={true} />}}
+  </div>
+</section>
+
+<section class="wrap features" aria-labelledby="features">
+  <h2 id="features" class="sr">Was nameplate kann</h2>
+  <div class="feature">
+    <div class="feature-text">
+      <p class="eyebrow">Herleitung</p>
+      <h3>Eine Frist, die niemand prüfen kann, ist eine Behauptung</h3>
+      <p>Zu jedem Gerät stehen die Schritte: die Zeile der Anlage 7, die Kennzeichnung auf dem Typenschild, der Fristbeginn, das Jahresende. Jeder Schritt nennt seinen Paragraphen und zitiert ihn wörtlich. Wo nameplate auslegt statt liest, steht <strong>Auslegung</strong> dabei.</p>
+      <p><a href="{{ get_url(path='@/docs/derivation.md') | safe }}">Wie nameplate rechnet →</a></p>
+    </div>
+    {{<shot name="device" alt="Gerät E-0005308: Eichfrist abgelaufen am 31.12.2025, mit Typenschild, Einbauort und Herleitung" />}}
+  </div>
+  <div class="feature flip">
+    <div class="feature-text">
+      <p class="eyebrow">Zwei Zeitachsen</p>
+      <h3>Was galt, und was das Register damals wusste</h3>
+      <p>Jeder Fakt hat zwei Daten: wann er galt (<em>Stichtag</em>) und wann das Register ihn erfuhr (<em>Kenntnisstand</em>). Nichts wird überschrieben; eine Korrektur nennt den Fakt, den sie berichtigt, und das Original bleibt sichtbar. Zieh den Regler, und die Seite zeigt den Stand von damals.</p>
+      <p><a href="{{ get_url(path='@/docs/register.md') | safe }}">Das Register →</a></p>
+    </div>
+    {{<shot name="device-life" alt="Lebenslauf eines Geräts: eine Kennzeichnung M16, korrigiert zu M17, das Original durchgestrichen" />}}
+  </div>
+  <div class="feature">
+    <div class="feature-text">
+      <p class="eyebrow">Befunde</p>
+      <h3>Was du tun musst, das Dringendste zuerst</h3>
+      <p>Eingebaut nach Ablauf der Eichfrist, vorzeitig beendet, kein Fristbeginn bekannt, das ERP rechnet anders, abgelaufen im Lager: dazu das abgelaufene Zertifikat eines Smart-Meter-Gateways oder ein Gateway, das seit zwei Wochen schweigt: vierzehn Prüfungen über dem ganzen Bestand, jede mit ihrer Vorschrift im Wortlaut und dem ersten Schritt. Nichts wird abgehakt; ein Befund endet, wenn sich die Fakten ändern.</p>
+      <p><a href="{{ get_url(path='@/docs/findings.md') | safe }}">Die Befunde →</a></p>
+    </div>
+    {{<shot name="findings" alt="Befunde von Stadtwerke Musterstadt: zuerst die eingebauten Geräte nach Ablauf der Eichfrist" />}}
+  </div>
+  <div class="feature flip">
+    <div class="feature-text">
+      <p class="eyebrow">Pläne</p>
+      <h3>Was fällig ist, als Besuche je Monat</h3>
+      <p>Eine Abfrage, die Kapazität deines Teams, ein Besuch je Gebäude über alle Sparten. nameplate verteilt nach Fälligkeit, zeigt jedes Gerät, das zu spät käme, und rechnet Szenarien daneben. Festgeschrieben wird jeder Besuch ein Auftrag für den Außendienst; was zurückkommt, steht als Ausbau und Einbau im Register, mit der neuen Frist.</p>
+      <p><a href="{{ get_url(path='@/docs/plans.md') | safe }}">Pläne →</a></p>
+    </div>
+    {{<shot name="plan" alt="Ein Plan für die Gaszähler mit Frist 2027: 1.242 Besuche in fünf Monaten, keiner nach Frist, darunter die Szenarien" />}}
+  </div>
+  <div class="feature">
+    <div class="feature-text">
+      <p class="eyebrow">Abfragen</p>
+      <h3>Eine Zeile findet jedes Gerät</h3>
+      <p><code>frist:2027 sparte:gas -ist:lager</code>: dieselbe Abfrage im Schreibtisch, in der API, auf der Kommandozeile und für KI-Assistenten. Was nameplate nicht versteht, lehnt es ab und zeigt die Stelle, statt zu raten.</p>
+      <p><a href="{{ get_url(path='@/docs/queries.md') | safe }}">Abfragen →</a></p>
+    </div>
+    {{<shot name="devices" alt="Geräte zur Abfrage frist:2027 ist:eingebaut -hersteller:EMH, mit Chips und Liste" />}}
+  </div>
+  <div class="feature flip">
+    <div class="feature-text">
+      <p class="eyebrow">KI-Vorschläge</p>
+      <h3>Das Modell schlägt vor, nameplate prüft, du übernimmst</h3>
+      <p>Ein Foto vom Typenschild, Feld für Feld gegen das Register. Eine Frage, die zur Abfrage wird. Ein fremder ERP-Export, für den das Modell ein Profil schreibt und nameplate die ganze Datei nachliest. Jeder Vorschlag ist gekennzeichnet, gemessen an festen Eval-Sätzen, und die Frist rechnet nie ein Modell. Ohne Modell fehlt nichts außer den Vorschlägen.</p>
+      <p><a href="{{ get_url(path='@/docs/ai.md') | safe }}">KI-Vorschläge →</a></p>
+    </div>
+    {{<shot name="ai-plate" alt="Ein Typenschild gegen das Register: Kennzeichnung M22 auf dem Schild, M24 im Register, und das Fristende, das jede ergäbe" />}}
+  </div>
+  <div class="feature">
+    <div class="feature-text">
+      <p class="eyebrow">Suche</p>
+      <h3>⌘K findet jedes Gerät und jeden Platz</h3>
+      <p>Gerätenummer, Seriennummer, DIN-43863-5-Nummer, MeLo-ID oder die Kennung aus deinem ERP: ein Feld für alles. Der Schreibtisch lässt sich ganz mit der Tastatur bedienen und erfüllt WCAG 2.2 AA, hell wie dunkel.</p>
+    </div>
+    {{<shot name="palette" alt="Befehlspalette mit der Suche nach DE9999" />}}
+  </div>
+</section>
+
+<section class="band" aria-labelledby="api">
+  <div class="wrap api-grid">
+    <div>
+      <p class="eyebrow">Die Schnittstelle ist das Produkt</p>
+      <h2 id="api">Für deine Systeme und deine Assistenten</h2>
+      <ul class="ticks">
+        <li><strong>REST-API</strong> mit OpenAPI 3.1: Geräte abfragen, Befunde, Plätze, Horizont, Pläne und Aufträge, und Fakten schreiben; mit Anmeldung über deinen Identity-Provider. <a href="{{ get_url(path='@/docs/api.md') | safe }}">API</a></li>
+        <li><strong>Ereignisse</strong> als CloudEvents, abholbar als Feed oder zugestellt als Standard Webhooks mit Signatur. <a href="{{ get_url(path='@/docs/events.md') | safe }}">Ereignisse</a></li>
+        <li><strong>MCP</strong> für KI-Assistenten: lesen, mit derselben Herleitung, nie schreiben. <a href="{{ get_url(path='@/docs/mcp.md') | safe }}">MCP</a></li>
+        <li><strong>Aufträge</strong> im offenen Vertrag work-request@1 an dein Field-Service-System, Rückmeldungen signiert zurück; mit fieldlink als Demo zum Ausprobieren. <a href="{{ get_url(path='@/docs/work-requests.md') | safe }}">Aufträge</a></li>
+        <li><strong>Gateways</strong>: der Betrieb jedes Smart-Meter-Gateways, signiert von imsys gemeldet, neben dem Register. <a href="{{ get_url(path='@/docs/gateways.md') | safe }}">Gateways</a></li>
+        <li><strong>Ein Vertrag</strong> für die Regel: dieselben Bytes im Browser, auf der Kommandozeile und in Rust. <a href="{{ get_url(path='@/docs/contract.md') | safe }}">Vertrag</a></li>
+      </ul>
+    </div>
+<pre class="terminal" aria-label="Beispiel: ein Gerät über die API abfragen"><code><span class="prompt">$</span> curl -s localhost:8080/api/v1/devices/E-0005308 | jq .frist
+{
+  "status": "expired",
+  "last_day": "2025-12-31",
+  "period": "8 Jahre",
+  "row": "6.3",
+  "steps": [
+    { "text": "Elektronischer Elektrizitätszähler …",
+      "rule": "MessEV Anlage 7 Nr. 6.3",
+      "result": "8 Jahre" },
+    …
+  ]
+}</code></pre>
+  </div>
+</section>
+
+<section class="wrap ways" aria-labelledby="ways">
+  <h2 id="ways">Drei Wege, dieselbe Antwort</h2>
+  <ol class="cards three">
+    <li><a href="{{ get_url(path='@/calculator.md') | safe }}"><strong>Im Browser</strong><span>Eine Frist, ein Los, eine Losnummer. Das Rechenmodul läuft als WebAssembly auf deinem Gerät; nichts wird gesendet.</span></a></li>
+    <li><a href="{{ get_url(path='@/docs/getting-started.md') | safe }}"><strong>Im Register</strong><span>Dein ganzer Bestand als Fakten, in PostgreSQL. Der Schreibtisch, die API und MCP lesen dieselbe Herleitung.</span></a></li>
+    <li><a href="{{ get_url(path='@/docs/command-line.md') | safe }}"><strong>Auf der Kommandozeile</strong><span><code>nameplate eichfrist 6.3 M19</code>, für Skripte und Stichproben, auch als Rust-Bibliothek.</span></a></li>
+  </ol>
+</section>
+
+{% include "faq.html" %}
+
+<section class="wrap closing">
+  <h2>Probier es mit Stadtwerke Musterstadt</h2>
+  <p class="lede">48.000 erfundene Zähler, mit Korrekturen, Tausch und Losen, in drei Befehlen.</p>
+<pre class="terminal"><code><span class="prompt">$</span> docker compose up -d
+<span class="prompt">$</span> nameplated schema &amp;&amp; nameplated seed
+<span class="prompt">$</span> nameplated serve        <span class="comment"># http://127.0.0.1:8080</span></code></pre>
+  <p class="actions"><a class="button primary" href="{{ get_url(path='@/docs/getting-started.md') | safe }}">Einstieg</a></p>
+</section>

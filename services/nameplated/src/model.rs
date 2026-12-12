@@ -2,7 +2,11 @@
 //!
 //! `NAMEPLATE_MODEL=<provider>:<model>` picks the wire: `anthropic`, `openai`, `gemini`, or
 //! `chat` for any chat-completions server at `NAMEPLATE_MODEL_URL` (Ollama, vLLM). The key
-//! comes from `NAMEPLATE_MODEL_KEY` or `NAMEPLATE_MODEL_KEY_FILE` and is never printed.
+//! comes from `NAMEPLATE_MODEL_KEY` or `NAMEPLATE_MODEL_KEY_FILE` and is never printed;
+//! `openai` at a `NAMEPLATE_MODEL_URL` needs none, so a local server speaking the Responses
+//! wire (Ollama) is reached as `openai:<model>`. `NAMEPLATE_MODEL_EFFORT` (`none`, `low`,
+//! `medium`, `high`) sets how long the model reasons: `none` keeps a thinking model such as
+//! qwen3 from spending its answer on thought. The chat wire refuses it (and photos).
 //! `reference:<dir>` answers from the eval sets in `<dir>` with no model at all: for the
 //! evals, the end-to-end tests and the screenshots.
 //!
@@ -13,7 +17,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use agentplane::model::{Completion, ModelError, ModelId, ModelProvider, Request};
+use agentplane::model::{Completion, ModelError, ModelId, ModelProvider, ReasoningEffort, Request};
 use async_trait::async_trait;
 use base64::Engine as _;
 use nameplate_service::config::{self, Secret};
@@ -91,6 +95,8 @@ pub struct Model {
     driver: Arc<dyn ModelProvider>,
     /// Declared a processor (`NAMEPLATE_MODEL_PROCESSOR=true`): may see whole rows and photos.
     pub processor: bool,
+    /// How long it reasons (`NAMEPLATE_MODEL_EFFORT`); none set: the model's default.
+    effort: Option<ReasoningEffort>,
     gate: Semaphore,
 }
 
@@ -118,7 +124,11 @@ impl Model {
         );
         let url = config::setting("model-url").map_err(|e| e.to_string())?;
         let key = config::secret("model-key").map_err(|e| e.to_string())?;
-        Self::build(&spec, url.as_deref(), key.as_ref(), processor).map(Some)
+        let effort = config::setting("model-effort").map_err(|e| e.to_string())?;
+        let effort = effort.as_deref().map(effort_of).transpose()?;
+        let mut m = Self::build(&spec, url.as_deref(), key.as_ref(), processor)?;
+        m.effort = effort;
+        Ok(Some(m))
     }
 
     fn build(spec: &str, url: Option<&str>, key: Option<&Secret>, processor: bool) -> Result<Self, String> {
@@ -142,7 +152,12 @@ impl Model {
                 (Wire::Anthropic, Arc::new(d))
             }
             "openai" => {
-                let mut d = agentplane::model::openai::OpenAi::new(need_key()?).map_err(refused)?;
+                // A local server at its own URL takes no key; the driver still sends one.
+                let key = match (key, url) {
+                    (None, Some(_)) => "local".to_owned(),
+                    _ => need_key()?,
+                };
+                let mut d = agentplane::model::openai::OpenAi::new(key).map_err(refused)?;
                 if let Some(u) = url {
                     d = d.base(u);
                 }
@@ -182,7 +197,7 @@ impl Model {
     }
 
     fn with(id: ModelId, wire: Wire, driver: Arc<dyn ModelProvider>, processor: bool) -> Self {
-        Self { id, wire, driver, processor, gate: Semaphore::new(SLOTS) }
+        Self { id, wire, driver, processor, effort: None, gate: Semaphore::new(SLOTS) }
     }
 
     /// A model that answers with `driver` (a stand-in), as `<provider>:<model>`.
@@ -195,12 +210,12 @@ impl Model {
         format!("{}:{}", self.id.provider, self.id.model)
     }
 
-    /// The source prefix of a fact from a proposal of `kind`: `ki:<kind>:<model>`, short
+    /// The source prefix of a fact from a proposal of `kind`: `ai:<kind>:<model>`, short
     /// enough that `:<handle>` of up to 16 characters still fits the 64 of a source.
     pub fn source(&self, kind: &str) -> String {
         let room = 64usize.saturating_sub(3 + kind.len() + 1 + 17);
         let model: String = self.id.model.chars().take(room).collect();
-        format!("ki:{kind}:{model}")
+        format!("ai:{kind}:{model}")
     }
 
     /// Ask: `system` as the instruction, `text` (and `image`) as the input, the answer held
@@ -228,7 +243,7 @@ impl Model {
             model: &self.id,
             prompt: &prompt,
             max_output_tokens,
-            reasoning_effort: None,
+            reasoning_effort: self.effort,
             reasoning_summary: false,
             schema: Some(schema),
             tools: &[],
@@ -269,6 +284,18 @@ impl Model {
                 { "type": "text", "text": text },
                 { "type": "image_url", "image_url": { "url": url } }]}]}),
         }
+    }
+}
+
+/// `NAMEPLATE_MODEL_EFFORT`.
+fn effort_of(s: &str) -> Result<ReasoningEffort, String> {
+    match s {
+        "none" => Ok(ReasoningEffort::None),
+        "minimal" => Ok(ReasoningEffort::Minimal),
+        "low" => Ok(ReasoningEffort::Low),
+        "medium" => Ok(ReasoningEffort::Medium),
+        "high" => Ok(ReasoningEffort::High),
+        _ => Err(format!("{}: none, minimal, low, medium oder high.", config::env_var("model-effort"))),
     }
 }
 
@@ -422,7 +449,7 @@ mod tests {
         let m = Model::stand_in("chat", &"q".repeat(80), Arc::new(Scripted::new(vec![])), false);
         let s = format!("{}:{}", m.source("bauart"), "h".repeat(16));
         assert!(s.len() <= 64, "{s}");
-        assert!(s.starts_with("ki:bauart:qqq"));
+        assert!(s.starts_with("ai:bauart:qqq"));
     }
 
     /// A provider that never answers.

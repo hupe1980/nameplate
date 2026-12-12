@@ -421,6 +421,39 @@ CREATE TRIGGER work_event_append_only BEFORE UPDATE OR DELETE ON work_event
     FOR EACH ROW EXECUTE FUNCTION fact_is_history();
 CREATE TRIGGER work_event_no_truncate BEFORE TRUNCATE ON work_event FOR EACH STATEMENT EXECUTE FUNCTION fact_is_history();
 
+-- imsys's latest word on each gateway it operates (spec 009): replaced when a newer one
+-- arrives, never a register fact. `identification` is upper-cased; it is DIN 43863-5 when
+-- it parses and kept as given otherwise, so it matches no device.
+CREATE TABLE gateway_state (
+    recipient           text PRIMARY KEY CHECK (recipient ~ '^[0-9a-f]{18}$'),
+    identification      text NOT NULL CHECK (char_length(identification) BETWEEN 1 AND 32),
+    revision            bigint NOT NULL CHECK (revision >= 1),
+    event_time          timestamptz NOT NULL,
+    active              boolean NOT NULL,
+    tr_edition          text NOT NULL CHECK (tr_edition IN ('1.1', '2.0')),
+    certificate_expires timestamptz NOT NULL,
+    last_contact        timestamptz,
+    read_at             timestamptz,
+    manufacturer        text CHECK (char_length(manufacturer) <= 200),
+    firmware            text CHECK (char_length(firmware) <= 200),
+    firmware_update     text CHECK (char_length(firmware_update) <= 200),
+    clock_synchronized  boolean,
+    source              text NOT NULL CHECK (char_length(source) BETWEEN 1 AND 256),
+    event_id            text NOT NULL CHECK (char_length(event_id) BETWEEN 1 AND 256),
+    received_at         timestamptz NOT NULL
+);
+CREATE INDEX gateway_state_identification ON gateway_state (identification);
+
+-- The wM-Bus meters a gateway hears, replaced with its state (SR-010).
+CREATE TABLE gateway_meter (
+    recipient text NOT NULL REFERENCES gateway_state (recipient) ON DELETE CASCADE,
+    flag      char(3) NOT NULL CHECK (flag ~ '^[A-Z]{3}$'),
+    serial    text NOT NULL CHECK (serial ~ '^[0-9]{8}$'),
+    last_seen timestamptz NOT NULL,
+    PRIMARY KEY (recipient, flag, serial)
+);
+CREATE INDEX gateway_meter_device ON gateway_meter (flag, serial);
+
 -- The runtime role: history (facts, events) is insert-only, installations may only be
 -- closed, the webhook cursor only moves forward.
 GRANT USAGE ON SCHEMA public TO nameplate_app;
@@ -437,6 +470,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON plan TO nameplate_app;
 GRANT SELECT, INSERT ON plan_visit, plan_member TO nameplate_app;
 GRANT USAGE ON SEQUENCE plan_number TO nameplate_app;
 GRANT SELECT, INSERT ON work_request, work_line, work_event TO nameplate_app;
+-- imsys's state is replaced, not history.
+GRANT SELECT, INSERT, UPDATE, DELETE ON gateway_state, gateway_meter TO nameplate_app;
 GRANT UPDATE (state, state_at, attempts, next_attempt, last_error, reason, work_order, sent_at, cancel_by_hand)
     ON work_request TO nameplate_app;
 GRANT UPDATE (state, done_on, notes, noted_at, settled_at, settled_by) ON work_line TO nameplate_app;

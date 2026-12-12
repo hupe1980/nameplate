@@ -14,8 +14,9 @@
 //! database waits instead of sending twice. A slow or absent receiver never makes the
 //! register unready: its backlog is reported on `/readyz` under `info.webhook` and logged.
 //!
-//! An `http://` endpoint is refused unless it is this machine: events leave the host
-//! only encrypted. Redirects are not followed.
+//! An `http://` endpoint is refused unless it is this machine or a host the operator
+//! listed in `NAMEPLATE_ALLOW_HOSTS` ([`AllowHosts`]): events leave the host encrypted, or
+//! stay inside a private network the operator named. Redirects are not followed.
 
 use std::time::Duration;
 
@@ -115,7 +116,8 @@ impl std::fmt::Display for EndpointError {
             Self::Url(u) => write!(f, "„{u}“ ist keine http- oder https-URL."),
             Self::Plaintext(u) => write!(
                 f,
-                "„{u}“: unverschlüsselt (http://) nur an diese Maschine (127.0.0.1, ::1, localhost); sonst https://."
+                "„{u}“: unverschlüsselt (http://) nur an diese Maschine (127.0.0.1, ::1, localhost) oder an einen Host aus {}; sonst https://.",
+                config::env_var(ALLOW_HOSTS)
             ),
             Self::Credentials => f.write_str("Zugangsdaten gehören nicht in die URL."),
         }
@@ -137,9 +139,9 @@ pub struct Webhook {
 
 impl Webhook {
     /// A webhook to `url`, signed with `secret` (`whsec_…`).
-    pub fn new(url: &str, secret: &str) -> Result<Self, SettingsError> {
+    pub fn new(url: &str, secret: &str, allow: &AllowHosts) -> Result<Self, SettingsError> {
         Ok(Self {
-            url: endpoint(url).map_err(SettingsError::Endpoint)?,
+            url: endpoint(url, allow).map_err(SettingsError::Endpoint)?,
             key: Key::parse(secret).map_err(SettingsError::Secret)?,
             backoff: Backoff::default(),
         })
@@ -147,14 +149,14 @@ impl Webhook {
 
     /// From `NAMEPLATE_WEBHOOK_URL` and `NAMEPLATE_WEBHOOK_SECRET` (or `…_FILE`); `None`
     /// when neither is set.
-    pub fn from_env() -> Result<Option<Self>, SettingsError> {
+    pub fn from_env(allow: &AllowHosts) -> Result<Option<Self>, SettingsError> {
         let url = config::setting("webhook-url").map_err(SettingsError::Config)?;
         let secret = config::secret("webhook-secret").map_err(SettingsError::Config)?;
         match (url, secret) {
             (None, None) => Ok(None),
             (Some(_), None) => Err(SettingsError::SecretMissing),
             (None, Some(_)) => Err(SettingsError::UrlMissing),
-            (Some(u), Some(s)) => Self::new(&u, s.expose()).map(Some),
+            (Some(u), Some(s)) => Self::new(&u, s.expose(), allow).map(Some),
         }
     }
 
@@ -164,21 +166,96 @@ impl Webhook {
     }
 }
 
-/// An endpoint: `https://`, or `http://` to this machine; no credentials.
-pub fn endpoint(url: &str) -> Result<Url, EndpointError> {
+/// The setting that lists the hosts reachable over plain http.
+pub const ALLOW_HOSTS: &str = "allow-hosts";
+
+/// Hosts nameplate may reach over plain `http` besides this machine: the names of a private
+/// network the operator controls, such as Compose services (`fieldlinkd,idp`). Each entry
+/// is a bare host name or an IP literal, matched exactly; a wildcard, scheme, port, path or
+/// user is refused, so a typo cannot turn TLS off for a public name (SR-005).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AllowHosts(Vec<String>);
+
+impl AllowHosts {
+    /// Parse a comma-separated list; an empty list allows nothing beyond loopback.
+    ///
+    /// # Errors
+    ///
+    /// The first entry that is not a bare host name or IP literal, in German.
+    pub fn parse(list: &str) -> Result<Self, String> {
+        let mut hosts = Vec::new();
+        if list.trim().is_empty() {
+            return Ok(Self(hosts));
+        }
+        for entry in list.split(',') {
+            let e = entry.trim().to_ascii_lowercase();
+            let label = |l: &str| {
+                !l.is_empty()
+                    && l.len() <= 63
+                    && !l.starts_with('-')
+                    && !l.ends_with('-')
+                    && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            };
+            let name = e.len() <= 253 && e.split('.').all(label);
+            if !(name || e.parse::<std::net::IpAddr>().is_ok()) {
+                return Err(format!(
+                    "{}: „{}“ ist kein Hostname: erwartet wie „fieldlinkd“ oder „10.0.0.7“, ohne Schema, Port, Pfad oder *.",
+                    config::env_var(ALLOW_HOSTS),
+                    entry.trim().chars().filter(|c| !c.is_control()).take(64).collect::<String>()
+                ));
+            }
+            hosts.push(e);
+        }
+        Ok(Self(hosts))
+    }
+
+    /// From `NAMEPLATE_ALLOW_HOSTS`; empty when unset.
+    ///
+    /// # Errors
+    ///
+    /// The setting cannot be read or an entry is refused.
+    pub fn from_env() -> Result<Self, String> {
+        config::setting(ALLOW_HOSTS)
+            .map_err(|e| e.to_string())?
+            .map_or_else(|| Ok(Self::default()), |l| Self::parse(&l))
+    }
+
+    /// Whether `host` is listed.
+    pub fn allows(&self, host: &url::Host<&str>) -> bool {
+        self.0.iter().any(|e| match host {
+            url::Host::Domain(d) => d.eq_ignore_ascii_case(e),
+            url::Host::Ipv4(ip) => {
+                e.parse::<std::net::IpAddr>().is_ok_and(|x| x == std::net::IpAddr::V4(*ip))
+            }
+            url::Host::Ipv6(ip) => {
+                e.parse::<std::net::IpAddr>().is_ok_and(|x| x == std::net::IpAddr::V6(*ip))
+            }
+        })
+    }
+
+    /// The listed hosts, for `/readyz`.
+    pub fn hosts(&self) -> &[String] {
+        &self.0
+    }
+}
+
+/// An endpoint: `https://`, or `http://` to this machine or a listed host; no credentials.
+pub fn endpoint(url: &str, allow: &AllowHosts) -> Result<Url, EndpointError> {
     let u = Url::parse(url.trim()).map_err(|_| EndpointError::Url(url.to_owned()))?;
     if !u.username().is_empty() || u.password().is_some() {
         return Err(EndpointError::Credentials);
     }
-    let loopback = match u.host() {
-        Some(url::Host::Domain(d)) => d.eq_ignore_ascii_case("localhost"),
-        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
-        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+    let plain_ok = match u.host() {
+        Some(url::Host::Domain(d)) => {
+            d.eq_ignore_ascii_case("localhost") || allow.allows(&url::Host::Domain(d))
+        }
+        Some(url::Host::Ipv4(ip)) => ip.is_loopback() || allow.allows(&url::Host::Ipv4(ip)),
+        Some(url::Host::Ipv6(ip)) => ip.is_loopback() || allow.allows(&url::Host::Ipv6(ip)),
         None => return Err(EndpointError::Url(url.to_owned())),
     };
     match u.scheme() {
         "https" => Ok(u),
-        "http" if loopback => Ok(u),
+        "http" if plain_ok => Ok(u),
         "http" => Err(EndpointError::Plaintext(url.to_owned())),
         _ => Err(EndpointError::Url(url.to_owned())),
     }
@@ -364,7 +441,7 @@ mod tests {
             "http://[::1]/",
             "http://localhost:8080/h",
         ] {
-            assert!(Webhook::new(ok, SECRET).is_ok(), "{ok}");
+            assert!(Webhook::new(ok, SECRET, &AllowHosts::default()).is_ok(), "{ok}");
         }
         for (bad, why) in [
             ("http://erp.example/hook", "plaintext"),
@@ -375,7 +452,7 @@ mod tests {
             ("erp.example", "url"),
             ("https://user:pw@erp.example/", "credentials"),
         ] {
-            let e = Webhook::new(bad, SECRET).unwrap_err();
+            let e = Webhook::new(bad, SECRET, &AllowHosts::default()).unwrap_err();
             assert!(!e.to_string().contains("user:pw"), "never echo credentials: {e}");
             let got = match e {
                 SettingsError::Endpoint(EndpointError::Plaintext(_)) => "plaintext",
@@ -385,12 +462,16 @@ mod tests {
             };
             assert_eq!(got, why, "{bad}: {e}");
         }
-        assert!(matches!(Webhook::new("https://erp.example/", "geheim"), Err(SettingsError::Secret(_))));
+        assert!(matches!(
+            Webhook::new("https://erp.example/", "geheim", &AllowHosts::default()),
+            Err(SettingsError::Secret(_))
+        ));
     }
 
     #[test]
     fn the_origin_hides_the_path() {
-        let w = Webhook::new("https://erp.example:8443/hooks/t0k3n?x=1", SECRET).unwrap();
+        let w =
+            Webhook::new("https://erp.example:8443/hooks/t0k3n?x=1", SECRET, &AllowHosts::default()).unwrap();
         assert_eq!(w.origin(), "https://erp.example:8443");
         assert!(!format!("{:?}", w.key).contains("MfKQ"));
     }
@@ -402,5 +483,48 @@ mod tests {
             [1, 2, 3, 4, 10, 11, 40, u32::MAX].iter().map(|n| b.after(*n).as_secs()).collect();
         assert_eq!(secs, [1, 2, 4, 8, 512, 600, 600, 600]);
         assert_eq!(b.after(0), Duration::from_secs(1));
+    }
+
+    #[test]
+    fn only_listed_hosts_are_reached_over_plain_http() {
+        let allow = AllowHosts::parse(" fieldlinkd, IDP ,10.0.0.7").unwrap();
+        for ok in [
+            "http://fieldlinkd:8080/api/v1/workOrder",
+            "http://idp:8080/demo/token",
+            "http://10.0.0.7/h",
+            "http://FieldLinkD/x",
+        ] {
+            assert!(endpoint(ok, &allow).is_ok(), "{ok}");
+        }
+        for (bad, why) in [
+            ("http://fieldlinkd.evil.org/x", "plaintext"),
+            ("http://evilfieldlinkd/x", "plaintext"),
+            ("http://10.0.0.8/x", "plaintext"),
+            ("http://user:pw@fieldlinkd/x", "credentials"),
+        ] {
+            let e = endpoint(bad, &allow).unwrap_err();
+            let got = match e {
+                EndpointError::Plaintext(_) => "plaintext",
+                EndpointError::Credentials => "credentials",
+                EndpointError::Url(_) => "url",
+            };
+            assert_eq!(got, why, "{bad}");
+        }
+        let said = EndpointError::Plaintext("http://x/".into()).to_string();
+        assert!(said.contains("NAMEPLATE_ALLOW_HOSTS"), "{said}");
+        assert!(
+            endpoint("http://fieldlinkd/x", &AllowHosts::default()).is_err(),
+            "nothing listed: https only"
+        );
+    }
+
+    #[test]
+    fn an_entry_is_a_bare_host_name() {
+        for bad in ["*.internal", "http://x", "x:80", "x/y", "u@x", "a,,b", "a, ", "-x", "x y"] {
+            let e = AllowHosts::parse(bad).unwrap_err();
+            assert!(e.starts_with("NAMEPLATE_ALLOW_HOSTS"), "{bad}: {e}");
+        }
+        assert_eq!(AllowHosts::parse("").unwrap(), AllowHosts::default());
+        assert_eq!(AllowHosts::parse("a-b.c,::1").unwrap().hosts(), ["a-b.c", "::1"]);
     }
 }

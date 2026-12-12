@@ -2,7 +2,7 @@
 //!
 //! A confirmation is an ordinary `corrected` fact (constitution VII): it cites the original
 //! `bauart-recorded` or `device-received` fact and carries the source
-//! `ki:<kind>:<model>:<handle>`. It is stamped under the writers' clock lock, like a
+//! `ai:<kind>:<model>:<handle>`. It is stamped under the writers' clock lock, like a
 //! Bescheid, so it never lands behind a fact recorded in between.
 
 use jiff::Timestamp;

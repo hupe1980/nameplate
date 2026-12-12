@@ -1,0 +1,19 @@
+{% extends "page.html" %}
+{%- block structured %}
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "DefinedTermSet",
+  "name": {{ page.title | json_encode() | safe }},
+  "description": {{ page.description | json_encode() | safe }},
+  "inLanguage": {{ lang | json_encode() | safe }},
+  "url": {{ page.permalink | json_encode() | safe }},
+  "hasDefinedTerm": [
+  {%- set g = load_data(path="data/glossary.toml") %}
+  {%- for e in g.term %}{% set t = e[lang] %}
+    { "@type": "DefinedTerm", "@id": {{ (page.permalink ~ "#" ~ e.id) | json_encode() | safe }},
+      "name": {{ t.term | json_encode() | safe }}, "description": {{ t.d | json_encode() | safe }},
+      "url": {{ (page.permalink ~ "#" ~ e.id) | json_encode() | safe }} }{% if not loop.last %},{% endif %}
+  {%- endfor %}
+  ]
+}</script>
+{%- endblock %}

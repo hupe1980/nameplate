@@ -1,51 +1,53 @@
 +++
 title = "API"
-description = "Die REST-API des Registers: Geräte abfragen, Befunde, Plätze, Horizont und Suche lesen, Fakten schreiben, Pläne rechnen. OpenAPI 3.1, JSON, RFC 9457."
+description = "The register's REST API: query devices, read Befunde, places, horizon and search, record facts, compute plans. OpenAPI 3.1, JSON, RFC 9457 errors."
 weight = 70
 
 [extra]
-group = "Anbinden"
+group = "Integrate"
 +++
 
-Alles, was der [Schreibtisch](@/docs/schreibtisch.md) zeigt, kommt über diese API, und
-nichts darüber hinaus: was der Schreibtisch kann, kann dein System auch. Die Beschreibung als
-OpenAPI 3.1 liegt unter `/api/v1/openapi.json` und im Repository unter
-`services/nameplated/openapi.json`; Clients lassen sich daraus erzeugen.
+Everything the [desk](@/docs/desk.md) shows comes through this API, and nothing
+beyond it: what the desk can do, your system can do too. The OpenAPI 3.1 description is served
+at `/api/v1/openapi.json` and lives in the repository at `services/nameplated/openapi.json`;
+generate clients from it.
 
-## Grundregeln
-
-- **Zwei Zeitachsen.** Jede lesende Anfrage nimmt `on` (der Stichtag, `JJJJ-MM-TT`, Vorgabe
-  heute in Berlin) und, wo es Sinn hat, `known_at` (der Kenntnisstand, RFC 3339 oder ein Tag,
-  der dann 23:59:59 Berlin bedeutet). Jede Antwort sagt unter `as_of`, wofür sie gilt.
-- **Codes englisch, Sätze deutsch.** Feldnamen und Codes sind stabil und englisch; Texte für
-  Menschen (`summary`, `detail`, Schritte der Herleitung) sind deutsch.
-- **Fehler nach RFC 9457.** `application/problem+json` mit `status`, einem stabilen `code` und
-  einem deutschen `detail`:
+## Ground rules
+- **Two time axes.** Every read takes `on` (the [*Stichtag*](@/docs/glossary.md#stichtag),
+  as-of date, `YYYY-MM-DD`, default today in Berlin) and, where it makes sense, `known_at`
+  (the [*Kenntnisstand*](@/docs/glossary.md#kenntnisstand), as-known date: RFC 3339, or a
+  day, which then means 23:59:59 Berlin time). Every answer says under `as_of` what it holds
+  for.
+- **Codes in English, sentences in German.** Field names and codes are stable and English;
+  text for people (`summary`, `detail`, the steps of a derivation) is German.
+- **Errors per RFC 9457.** `application/problem+json` with `status`, a stable `code` and a
+  German `detail`:
 
   ```json
   { "status": 404, "code": "device-unknown",
     "detail": "Zu diesem Schlüssel ist kein Gerät erfasst." }
   ```
 
-  Betrifft ein Fehler ein Feld der Anfrage, nennt `field` es, etwa `capacity` oder `scope`.
+  If an error concerns a field of the request, `field` names it, for example `capacity` or
+  `scope`.
 
-- **Anmeldung mit Bearer-Token**, wenn eingerichtet: `nameplate:read` zum Lesen,
-  `nameplate:write` zum Schreiben ([Anmeldung](@/docs/anmeldung.md)). Ohne sie nur Loopback.
+- **Bearer tokens**, when [sign-in](@/docs/sign-in.md) is set up: `nameplate:read` to
+  read, `nameplate:write` to write. Without sign-in, loopback only.
 
-## Lesen
-
-| Anfrage | Antwort |
+## Reading
+| Request | Answer |
 |---|---|
-| `GET /api/v1/devices/{key}` | ein Gerät mit Typenschild, Platz, Frist, Herleitung und Lebenslauf. `key` ist die UUID, die Gerätenummer, die DIN-Nummer oder eine externe Kennung |
-| `GET /api/v1/places/{key}` | was an einer MeLo oder einem Standort eingebaut ist, wer vorher da war, sein Gebäude und dessen andere Plätze |
-| `GET /api/v1/devices?q=` | die Geräte zu einer [Abfrage](@/docs/abfragen.md), nach Fälligkeit; blättern mit `cursor` und `limit` (höchstens 500) |
-| `GET /api/v1/findings` | die [Befunde](@/docs/befunde.md) zum Stichtag: alle neun Prüfungen, die dringendste zuerst |
-| `GET /api/v1/horizon` | je Bauart: überfällig, ohne Frist, fällig in diesem und den acht folgenden Jahren; in `totals.planned` die davon geplanten |
-| `GET /api/v1/plans`, `GET /api/v1/plans/{id}` | die [Pläne](@/docs/plaene.md), einer mit Wellen und Fortschritt |
-| `GET /api/v1/plans/{id}/work`, `GET /api/v1/work/{reference}` | die [Aufträge](@/docs/auftraege.md#in-der-api) eines Plans, einer mit Zeilen und Rückmeldungen |
-| `GET /api/v1/lots`, `GET /api/v1/lots/{id}` | die [Lose](@/docs/lose.md) mit spätestem sicheren Prüfbeginn; `land` und `capacity` sind Pflicht. `…/losakte.csv` die Losakte |
-| `GET /api/v1/search?q=` | eine Kennung, genau, nicht unscharf: Gerät vor Platz |
-| `GET /api/v1/events` | die [Ereignisse](@/docs/ereignisse.md) als Feed, mit `cursor` und `limit` |
+| `GET /api/v1/devices/{key}` | one device with nameplate data, place, Frist, derivation and history. `key` is the UUID, the device number, the DIN number or an external identifier |
+| `GET /api/v1/places/{key}` | what is installed at a [MeLo](@/docs/glossary.md#melo) or a site, who was there before, its building and the building's other places |
+| `GET /api/v1/devices?q=` | the devices for a [query](@/docs/queries.md), by due date; page with `cursor` and `limit` (at most 500) |
+| `GET /api/v1/findings` | the [Befunde](@/docs/findings.md) on the Stichtag: all fourteen checks, most urgent first |
+| `GET /api/v1/horizon` | per Bauart: overdue, without a Frist, due this year and in each of the eight following years; in `totals.planned` how many of them are planned |
+| `GET /api/v1/plans`, `GET /api/v1/plans/{id}` | the [plans](@/docs/plans.md); a single one with waves and progress |
+| `GET /api/v1/plans/{id}/work`, `GET /api/v1/work/{reference}` | a plan's [work requests](@/docs/work-requests.md#in-the-api); a single one with lines and field reports |
+| `GET /api/v1/gateways?filter=` | the [gateways](@/docs/gateways.md) as imsys last reported them, with the register alongside; `filter` is `all`, `unknown`, `certificate`, `silent` or `foreign` |
+| `GET /api/v1/lots`, `GET /api/v1/lots/{id}` | the [Lose](@/docs/lots.md) (lots) with the latest safe start of testing; `land` and `capacity` are required. `…/losakte.csv` is the lot file |
+| `GET /api/v1/search?q=` | one identifier, exact, not fuzzy: device before place |
+| `GET /api/v1/events` | the [events](@/docs/events.md) as a feed, with `cursor` and `limit` |
 
 ```console
 $ curl -s 'localhost:8080/api/v1/devices?q=befund:vorzeitig&limit=2' | jq -c '.items[]'
@@ -53,17 +55,15 @@ $ curl -s 'localhost:8080/api/v1/devices?q=befund:vorzeitig&limit=2' | jq -c '.i
 {"device":"015678de-8c10-7b26-a20c-e509714002f1","number":"E-0045371","flag":"XMA","bauart":"Musterzähler E3","row":"6.3","due":"2025-01-15","status":"ended-early","place":"DE9999901234500000000000000039008","role":"meter","findings":["ended-early-installed"]}
 ```
 
-Die Antwort nennt die Abfrage in `query` so, wie nameplate sie gelesen hat, ihre Bedingungen
-in `terms` und auf der ersten Seite die Gesamtzahl in `total`. Eine Seite endet mit
-`next_cursor`, solange es weitergeht; gib ihn mit derselben Abfrage als `cursor` zurück. Der
-Cursor ist ein Schlüssel (Fälligkeit und Gerät), keine Seitenzahl: was währenddessen dazukommt,
-verschiebt keine Zeile auf eine andere Seite. Eine Abfrage, die nameplate nicht lesen kann, ist
-ein `400 query-invalid` mit `position` und `hint`. Jede Abfrage läuft lesend und höchstens zehn
-Sekunden; was länger braucht, bricht nameplate ab und antwortet `503 query-too-slow`. Noch
-einmal fragen hilft dann nicht, eine engere Abfrage schon.
+The answer gives the query in `query` as nameplate read it, its conditions in `terms`, and on
+the first page the total count in `total`. A page ends with `next_cursor` as long as there is
+more; send it back as `cursor` with the same query. The cursor is a key (due date and device),
+not a page number: what is added meanwhile moves no row to another page. A query nameplate
+cannot read is a `400 query-invalid` with `position` and `hint`. Every query runs read-only
+for at most ten seconds; nameplate cancels anything slower and answers `503 query-too-slow`.
+Asking again does not help then; a narrower query does.
 
-### Ein Gerät
-
+### One device
 ```console
 $ curl -s localhost:8080/api/v1/devices/E-0005308 | jq '.frist | del(.steps)'
 {
@@ -80,93 +80,94 @@ $ curl -s localhost:8080/api/v1/devices/E-0005308 | jq '.frist | del(.steps)'
 }
 ```
 
-`ended_early_on` ist der Tag, an dem eine Frist vorzeitig endete (MessEG § 37 Abs. 2).
-`findings` nennt die [Befunde](@/docs/befunde.md) des Geräts. `reason` sagt, warum es keine Frist gibt (die Bauart setzt keine, etwa ein Smart-Meter-Gateway,
-oder kein Fristbeginn ist bekannt); dann ist `due` `null`.
-`steps` enthält die [Herleitung](@/docs/herleitung.md): je Schritt `text`, `rule`, `quote`
-(der Wortlaut), `result` und `inference`. `cache_matches` sagt, ob die gespeicherte Frist mit
-einer frischen Herleitung übereinstimmt. `history` ist der Lebenslauf, mit Korrekturen.
+`ended_early_on` is the day a Frist ended early (MessEG § 37 Abs. 2). `findings` names the
+device's [Befunde](@/docs/findings.md). `reason` says why there is no Frist (the Bauart sets
+none, as for a [smart meter gateway](@/docs/glossary.md#smart-meter-gateway), or no start
+is known); `due` is then `null`. `steps` holds the [derivation](@/docs/derivation.md): per
+step `text`, `rule`, `quote` (the wording), `result` and `inference`. `cache_matches` says
+whether the stored Frist matches a fresh derivation. `history` is the device's history,
+corrections included.
 
-## Schreiben
-
+## Writing
 ```http
 POST /api/v1/facts
 Content-Type: application/json
 ```
 
-Der Körper ist ein [Fakt](@/docs/register.md#fakten) `nameplate.fact/1` oder eine Liste von
-höchstens 10.000 (16 MiB). Entweder werden alle erfasst oder keiner; eine Ablehnung nennt den
-Index des ersten abgelehnten Fakts und sein Feld.
+The body is one [fact](@/docs/register.md#facts) `nameplate.fact/1` or a list of at most
+10,000 (16 MiB). Either all are recorded or none; a rejection names the index of the first
+rejected fact and its field.
 
 ```console
 $ curl -s localhost:8080/api/v1/facts -H 'content-type: application/json' --data-binary @fakten.json
 {"recorded":1204,"already_recorded":0}
 ```
 
-| Antwort | Wann |
+| Answer | When |
 |---|---|
-| `201` `{"recorded", "already_recorded"}` | mindestens ein Fakt war neu |
-| `200` dieselbe Form | nichts war neu: ein wiederholter Stapel |
-| `422` mit `index` und `field` | ein Fakt wurde abgelehnt, z. B. `device-known`, `recorded-backwards`; nichts wurde erfasst |
-| `400` `body-malformed` | kein UTF-8 oder kein JSON |
-| `401`, `403` | mit Anmeldung: kein gültiges Token oder nur `nameplate:read` |
-| `403` `host-refused` | ohne Anmeldung: der `Host`-Kopf ist nicht `localhost`, `127.x` oder `::1` |
-| `413` `request-too-large` | über 16 MiB |
-| `415` `media-type-unsupported` | nicht `application/json` |
+| `201` `{"recorded", "already_recorded"}` | at least one fact was new |
+| `200` same shape | nothing was new: a repeated batch |
+| `422` with `index` and `field` | a fact was rejected, e.g. `device-known`, `recorded-backwards`; nothing was recorded |
+| `400` `body-malformed` | not UTF-8 or not JSON |
+| `401`, `403` | with sign-in: no valid token, or only `nameplate:read` |
+| `403` `host-refused` | without sign-in: the `Host` header is not `localhost`, `127.x` or `::1` |
+| `413` `request-too-large` | over 16 MiB |
+| `415` `media-type-unsupported` | not `application/json` |
 
 ```json
 { "status": 422, "code": "device-known", "detail": "Ein Gerät XMA mit der Seriennummer 10005308 ist schon erfasst.",
   "index": 1, "field": "serial" }
 ```
 
-`application/json` und die Prüfung des `Host`-Kopfs sind ohne Anmeldung zusammen der Schutz
-gegen Cross-Site-Anfragen und DNS-Rebinding: eine fremde Webseite kann keinen Fakt einschleusen.
-Mit Anmeldung schützt das Token.
+Without sign-in, `application/json` and the `Host` check together protect against cross-site
+requests and DNS rebinding: a foreign web page cannot slip in a fact. With sign-in, the token
+protects.
 
-**Sicher zu wiederholen.** Derselbe Fakt unter derselben `id` noch einmal ist kein Fehler:
-wer nach einem Abbruch nicht weiß, ob sein Stapel ankam, schickt ihn einfach erneut. Ein
-anderer Fakt unter einer schon vergebenen `id` wird abgelehnt (`fact-known`).
+**Safe to retry.** The same fact under the same `id` again is not an error: if a connection
+broke and you do not know whether your batch arrived, send it again. A different fact under
+an `id` already taken is rejected (`fact-known`).
 
-Einen ganzen ERP-Export übernimmst du nicht als Fakten, sondern als Datei: `POST
-/api/v1/imports/preview` zeigt, was sich ändern würde, `POST /api/v1/imports` übernimmt es.
-Beide nehmen die Datei als `text/csv`; die Regeln stehen beim [Abgleich](@/docs/abgleich.md#uber-http).
+You do not take over a whole ERP export as facts but as a file: `POST
+/api/v1/imports/preview` shows what would change, `POST /api/v1/imports` takes it over. Both
+take the file as `text/csv`, and `GET /api/v1/profiles` lists the profiles; the rules are under [Abgleich](@/docs/erp-import.md#over-http).
 
-Einen [Plan](@/docs/plaene.md#in-der-api) rechnest du mit `POST /api/v1/plans/preview`, legst
-ihn mit `POST /api/v1/plans` als Entwurf an und schreibst ihn mit `POST
-/api/v1/plans/{id}/commit` fest. Den Bescheid zu einem [Los](@/docs/lose.md#bescheid) erfasst
-`POST /api/v1/lots/{id}/bescheid`, für alle Mitglieder in einem Zug. Hinweise an einem
-[Auftrag](@/docs/auftraege.md#in-der-api) erledigt `POST …/lines/{line}/settle`. Für alle
-gelten dieselben Regeln für Anmeldung, `Host` und JSON.
+You compute a [plan](@/docs/plans.md#in-the-api) with `POST /api/v1/plans/preview`, create
+it as a draft with `POST /api/v1/plans`, change it with `PUT /api/v1/plans/{id}` or delete it with
+`DELETE`, commit it with `POST /api/v1/plans/{id}/commit` and withdraw it with `POST …/withdraw`.
+`POST /api/v1/lots/{id}/bescheid` records the *Bescheid* (the authority's decision) on a
+[Los](@/docs/lots.md#decision), for all members in one go. `POST …/lines/{line}/settle`
+settles notes on a [work request](@/docs/work-requests.md#in-the-api); `POST …/lines/{line}/retry`
+applies a line again once a person has recorded what was missing. The same rules for
+sign-in, `Host` and JSON apply to all of them.
 
-Jeder neu erfasste Fakt wird ein [Ereignis](@/docs/ereignisse.md) `de.nameplate.fact.recorded`;
-bewegt er eine Frist, kommt `de.nameplate.frist.changed` dazu. Beide liest du im Feed
-`GET /api/v1/events` oder bekommst sie als Webhook.
+Every newly recorded fact becomes an [event](@/docs/events.md)
+`de.nameplate.fact.recorded`; if it moves a Frist, `de.nameplate.frist.changed` follows. Read
+both from the feed `GET /api/v1/events` or receive them as webhooks.
 
-## KI-Vorschläge
+## AI proposals
+With a [model](@/docs/ai.md) configured, the register proposes what a person then takes
+over. nameplate has already judged every proposal, and each carries
+`generated: {model, disclosure}`; none writes anything. The same rules for `Host` and media
+type apply as for writing.
 
-Mit einem eingerichteten [Modell](@/docs/ki.md) schlägt das Register vor, was ein Mensch dann
-übernimmt. Jeder Vorschlag ist schon von nameplate beurteilt und trägt
-`generated: {model, disclosure}`; keiner schreibt etwas. Es gelten dieselben Regeln für `Host`
-und Medientyp wie beim Schreiben.
-
-| Anfrage | Körper | Antwort |
+| Request | Body | Answer |
 |---|---|---|
-| `GET /api/v1/proposals` | – | `{model, processor, kinds}`: was mit diesem Modell geht |
-| `POST /api/v1/proposals/query` | `{"question": "…"}`, höchstens 500 Zeichen | die Abfrage, ihre Bedingungen |
-| `POST /api/v1/proposals/profile?profile=P` | der Export als `text/csv` | das Profil als TOML, Urteil `better`, `same`, `worse` oder `invalid`, Zeilen vorher und nachher |
-| `POST /api/v1/proposals/bauart` | `{"bauart": "…"}` | eine Zeile der Anlage 7, eine Ausnahme oder eine Rückfrage, Urteil `fits`, `contradicts` oder `unknown` |
-| `POST /api/v1/proposals/plate?device=G` | das Foto als `image/jpeg`, `image/png` oder `image/webp`, höchstens 8 MiB | jedes Feld `equal`, `differs`, `unread` oder `inconsistent`, das Fristende mit beiden Kennzeichnungen |
-| `POST /api/v1/proposals/bauart/confirm` | `{"bauart", "row", "by"}` | `201`: die Korrektur des Bauart-Fakts |
-| `POST /api/v1/proposals/plate/confirm` | `{"device", "marking" oder "serial", "by"}` | `201`: die Korrektur des Geräte-Fakts |
+| `GET /api/v1/proposals` | – | `{model, processor, kinds}`: what this model can do |
+| `POST /api/v1/proposals/query` | `{"question": "…"}`, at most 500 characters | the query and its conditions |
+| `POST /api/v1/proposals/profile?profile=P` | the export as `text/csv` | the profile as TOML, verdict `better`, `same`, `worse` or `invalid`, rows before and after |
+| `POST /api/v1/proposals/bauart` | `{"bauart": "…"}` | a row of Anlage 7, an exception or a follow-up question, verdict `fits`, `contradicts` or `unknown` |
+| `POST /api/v1/proposals/plate?device=G` | the photo as `image/jpeg`, `image/png` or `image/webp`, at most 8 MiB | each field `equal`, `differs`, `unread` or `inconsistent`, the end of the Frist with both markings |
+| `POST /api/v1/proposals/bauart/confirm` | `{"bauart", "row", "by"}` | `201`: the correction of the Bauart fact |
+| `POST /api/v1/proposals/plate/confirm` | `{"device", "marking" or "serial", "by"}` | `201`: the correction of the device fact |
 
-Eine bestätigte Korrektur nennt als Quelle `ki:<art>:<modell>:<kürzel>` und gilt ab dem Tag
-des korrigierten Fakts.
+A confirmed correction names `ai:<kind>:<model>:<initials>` as its source and applies from
+the day of the corrected fact.
 
-| Antwort | Wann |
+| Answer | When |
 |---|---|
-| `501` `model-unconfigured` | kein `NAMEPLATE_MODEL`: nameplate arbeitet ohne |
-| `403` `processor-required` | ein Foto, aber das Modell ist nicht als Auftragsverarbeiter erklärt |
-| `422` `question-unanswered` | auch der zweite Versuch ergab keine lesbare Abfrage |
-| `502` `model-answer-invalid`, `model-refused` | die Antwort hatte nicht die verlangte Form, oder der Anbieter lehnte ab |
-| `503` `model-busy` | schon vier Vorschläge in Arbeit |
-| `504` `model-timeout` | keine Antwort in 60 Sekunden |
+| `501` `model-unconfigured` | no `NAMEPLATE_MODEL`: nameplate works without one |
+| `403` `processor-required` | a photo, but the model is not declared a data processor |
+| `422` `question-unanswered` | the second attempt still gave no readable query |
+| `502` `model-answer-invalid`, `model-refused` | the answer did not have the required shape, or the provider refused |
+| `503` `model-busy` | four proposals are already in progress |
+| `504` `model-timeout` | no answer within 60 seconds |

@@ -327,8 +327,9 @@ async fn the_store_answers_what_the_core_means() {
         }
     }
     // Every check finds something here, and the wildcards matched literally.
-    // `auftrag` needs a field report, which only the store holds (tests/work.rs).
-    for c in Check::ALL.into_iter().filter(|c| *c != Check::Auftrag) {
+    // `auftrag` needs a field report and the gateway checks imsys's state, which only the
+    // store holds (tests/work.rs, tests/gateway.rs).
+    for c in Check::ALL.into_iter().filter(|c| *c != Check::Auftrag && !c.is_gateway()) {
         let q = Query::parse(&format!("befund:{}", c.word())).unwrap();
         assert!(!pure(&w.entries, &q, on).is_empty(), "{} finds nothing", c.code());
     }
@@ -355,6 +356,8 @@ async fn the_befunde_count_what_the_checks_find() {
             SubjectKind::Bauart => {
                 hit.iter().map(|e| e.bauart).collect::<std::collections::HashSet<_>>().len()
             }
+            // No gateway state in this world (tests/gateway.rs).
+            SubjectKind::Gateway => 0,
         };
         assert_eq!(t.subjects, subjects as u64, "{}", t.check.code());
         assert_eq!(t.since, hit.iter().filter_map(|e| t.check.since(e, on)).min(), "{}", t.check.code());

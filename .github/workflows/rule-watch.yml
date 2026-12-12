@@ -1,0 +1,44 @@
+name: Rule watch
+
+# Every Monday: does every sentence nameplate quotes as law still stand where it says? A
+# quote that moved opens an issue (or comments on the open one); an unreachable source is
+# a failed run, not an issue.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo build --locked -q -p nameplate
+      - id: watch
+        run: |
+          set +e
+          target/debug/nameplate quellen --json | node scripts/rule-watch.mjs > report.md
+          code=$?
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" -ne 2 ]
+      - if: steps.watch.outputs.code == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label rule-watch --state open --json number --jq '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body-file report.md
+          else
+            gh label create rule-watch --repo "$GITHUB_REPOSITORY" --color 6E56CF --force
+            gh issue create --repo "$GITHUB_REPOSITORY" --label rule-watch \
+              --title "Regelwächter: zitierte Rechtstexte haben sich geändert" --body-file report.md
+          fi

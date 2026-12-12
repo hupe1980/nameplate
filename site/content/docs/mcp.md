@@ -1,45 +1,43 @@
 +++
 title = "MCP"
-description = "Eichfristen für KI-Assistenten: Befunde, Geräte, Plätze, Pläne, Aufträge, Lose und Horizont per Model Context Protocol, nur lesend, mit Herleitung."
+description = "Verification periods for AI assistants: findings, devices, places, plans, work requests, lots and horizon over the Model Context Protocol, read-only, with derivation."
 weight = 90
 
 [extra]
-group = "Anbinden"
+group = "Integrate"
 +++
 
-„Welche Gaszähler in der Südstadt werden 2027 fällig, und warum dieser hier schon 2026?"
-Ein Assistent, der das [Model Context Protocol](https://modelcontextprotocol.io) spricht,
-kann das Register so fragen. `nameplated serve` bietet dafür einen MCP-Server unter `/mcp`,
-auf derselben Adresse wie Schreibtisch und API.
+“Which gas meters in the south of town fall due in 2027, and why is this one due in 2026
+already?” An assistant that speaks the [Model Context Protocol](https://modelcontextprotocol.io)
+can ask the register questions like this. `nameplated serve` offers an MCP server for it at
+`/mcp`, on the same address as the desk and the API.
 
-## Verbinden
-
+## Connect
 Claude Code:
 
 ```sh
 claude mcp add --transport http nameplate http://127.0.0.1:8080/mcp
 ```
 
-Oder in der `.mcp.json` eines Projekts, für jeden Client, der Streamable HTTP spricht:
+Or in a project's `.mcp.json`, for any client that speaks Streamable HTTP:
 
 ```json
 { "mcpServers": { "nameplate": { "type": "http", "url": "http://127.0.0.1:8080/mcp" } } }
 ```
 
-Ein Client, der nur lokale Prozesse startet, erreicht den Server über eine Brücke:
+A client that only starts local processes reaches the server through a bridge:
 
 ```json
 { "mcpServers": { "nameplate": {
     "command": "npx", "args": ["-y", "mcp-remote", "http://127.0.0.1:8080/mcp"] } } }
 ```
 
-## Werkzeuge
+## Tools
+Every tool is the counterpart of an [API](@/docs/api.md) request and answers with exactly
+its JSON (`structuredContent`, with an output schema), plus one German sentence that
+summarises the result. What the assistant says can thus be checked against the derivation.
 
-Jedes Werkzeug ist das Gegenstück einer [API](@/docs/api.md)-Anfrage und antwortet mit
-genau deren JSON (`structuredContent`, mit Ausgabeschema), dazu einem deutschen Satz, der
-das Ergebnis zusammenfasst. Was der Assistent sagt, lässt sich so an der Herleitung prüfen.
-
-| Werkzeug | Eingabe | Gegenstück |
+| Tool | Input | Counterpart |
 |---|---|---|
 | `horizon` | `on`, `known_at` | `GET /api/v1/horizon` |
 | `list_findings` | `on` | `GET /api/v1/findings` |
@@ -48,25 +46,29 @@ das Ergebnis zusammenfasst. Was der Assistent sagt, lässt sich so an der Herlei
 | `place` | `key`, `on`, `known_at` | `GET /api/v1/places/{key}` |
 | `search` | `q` | `GET /api/v1/search` |
 | `list_plans` | | `GET /api/v1/plans` |
-| `get_plan` | `id` (Id oder `P-3`) | `GET /api/v1/plans/{id}` |
+| `get_plan` | `id` (id or `P-3`) | `GET /api/v1/plans/{id}` |
 | `plan_work` | `id`, `state`, `after` | `GET /api/v1/plans/{id}/work` |
 | `work_request` | `reference` | `GET /api/v1/work/{reference}` |
 | `list_lots` | `land`, `capacity`, `on` | `GET /api/v1/lots` |
 | `get_lot` | `id`, `land`, `capacity`, `on`, `category` | `GET /api/v1/lots/{id}` |
+| `list_gateways` | `filter`, `on` | `GET /api/v1/gateways` |
 
-Eine Ablehnung (etwa ein unbekanntes Gerät) kommt als Werkzeugfehler mit `code: detail`,
-damit der Assistent sie lesen und anders fragen kann; bei einer [Abfrage](@/docs/abfragen.md)
-mit der Stelle, an der sie hakt, und dem nächsten bekannten Wort. Ein Assistent, der „welche
-Gaszähler sind überfällig?" beantworten soll, ruft `find_devices` mit
-`befund:überfällig sparte:gas` und kann jede Zeile mit `device` begründen.
+`on` is the *[Stichtag](@/docs/glossary.md#stichtag)* (as-of date), `known_at` the
+*[Kenntnisstand](@/docs/glossary.md#kenntnisstand)* (what the register knew at that time);
+see [Register](@/docs/register.md#two-time-axes).
 
-## Nur lesen
+A refusal (an unknown device, for example) comes as a tool error with `code: detail`, so the
+assistant can read it and ask differently; for a [query](@/docs/queries.md), with the
+position where it fails and the nearest known word. An assistant asked “which gas meters are
+overdue?” calls `find_devices` with `befund:überfällig sparte:gas` and can justify every row
+with `device`.
 
-Alle Werkzeuge tragen `readOnlyHint: true`. Ein Assistent kann nichts erfassen, nichts
-berichtigen und keinen Plan anlegen oder festschreiben; Fakten kommen nur über `POST /api/v1/facts` oder `nameplated record`, also von
-einem System oder Menschen, der dafür einsteht.
+## Read-only
+Every tool carries `readOnlyHint: true`. An assistant cannot record anything, correct
+anything, or create or commit a plan; facts come only through `POST /api/v1/facts` or
+`nameplated record`, that is, from a system or a person who answers for them.
 
-Der Server ist zustandslos (keine Sitzungen). Ohne Anmeldung bindet er nur an Loopback und
-lässt nur den `Host` `localhost`, `127.0.0.1` und `::1` durch, so dass eine fremde Webseite ihn
-nicht über DNS-Rebinding erreicht. Mit [Anmeldung](@/docs/anmeldung.md) braucht jede Anfrage
-ein Token; `nameplate:read` genügt, denn der Server liest nur.
+The server is stateless (no sessions). Without sign-in it binds only to loopback and lets
+through only the `Host` values `localhost`, `127.0.0.1` and `::1`, so a foreign web page
+cannot reach it through DNS rebinding. With [sign-in](@/docs/sign-in.md), every request
+needs a token; `nameplate:read` is enough, because the server only reads.

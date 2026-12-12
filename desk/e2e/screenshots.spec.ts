@@ -1,5 +1,6 @@
 // The README's and the docs' screenshots, light and dark, from Stadtwerke Musterstadt
-// (seed 1, Stichtag 02.11.2026): `just screenshots`. Skipped unless asked for.
+// (seed 1, Stichtag 02.11.2026) and imsys's example states (`just gateway-example`):
+// `just screenshots`. Skipped unless asked for.
 
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -75,6 +76,12 @@ test("a lot as a countdown", async ({ page }) => {
 test("findings", async ({ page }) => {
   await page.goto("/befunde");
   await shoot(page, "findings");
+});
+
+// Needs `just gateway-example` after `just serve`: imsys's three states.
+test("gateways", async ({ page }) => {
+  await page.goto("/gateways");
+  await shoot(page, "gateways");
 });
 
 test("devices, a query", async ({ page }) => {
@@ -172,7 +179,7 @@ test.describe("with the reference model", () => {
     await page.goto("/geraet/G-0011686");
     await page
       .locator('input[type="file"]')
-      .setInputFiles(resolve(evals, "typenschilder/img/typenschilder-001.png"));
+      .setInputFiles(resolve(evals, "nameplates/img/nameplates-001.png"));
     const note = page.getByRole("region", { name: "Typenschild prüfen" });
     await expect(note).toContainText("weicht ab");
     await note.getByRole("textbox", { name: "Dein Kürzel" }).fill("mk");

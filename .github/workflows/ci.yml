@@ -55,7 +55,7 @@ jobs:
       - run: cargo build --locked -p nameplate-wasm --profile wasm --target wasm32-unknown-unknown
       - run: cargo build --locked -p nameplate
       - run: node scripts/wasm-parity.mjs target/wasm32-unknown-unknown/wasm/nameplate_wasm.wasm target/debug/nameplate
-      - run: mkdir -p site/static/rechner && cp target/wasm32-unknown-unknown/wasm/nameplate_wasm.wasm site/static/rechner/nameplate.wasm
+      - run: mkdir -p site/static/wasm && cp target/wasm32-unknown-unknown/wasm/nameplate_wasm.wasm site/static/wasm/nameplate.wasm
       - run: |
           curl -sSfL https://github.com/getzola/zola/releases/download/v0.23.6/zola-v0.23.6-x86_64-unknown-linux-gnu.tar.gz | tar xz
           (cd site && ../zola build)
@@ -98,13 +98,13 @@ jobs:
       - run: rustup target add wasm32-unknown-unknown
       - run: |
           cargo build --locked -p nameplate-wasm --profile wasm --target wasm32-unknown-unknown
-          mkdir -p site/static/rechner && cp target/wasm32-unknown-unknown/wasm/nameplate_wasm.wasm site/static/rechner/nameplate.wasm
+          mkdir -p site/static/wasm && cp target/wasm32-unknown-unknown/wasm/nameplate_wasm.wasm site/static/wasm/nameplate.wasm
       - run: |
           curl -sSfL https://github.com/getzola/zola/releases/download/v0.23.6/zola-v0.23.6-x86_64-unknown-linux-gnu.tar.gz | tar xz -C /usr/local/bin
       # The eval sets as the generator writes them, the plate photos rendered, every set at
       # its gate with the reference answers.
       - run: node evals/make.mjs --plates && git diff --exit-code -- evals
-      - run: target/debug/nameplated eval alle
+      - run: target/debug/nameplated eval all
       # Two desks: without a model (no AI affordance) and with the reference stand-in.
       - run: |
           target/debug/nameplated serve --today 2026-11-02 &

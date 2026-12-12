@@ -10,7 +10,7 @@ use jiff::civil::Date;
 use nameplate_core::finding::Check;
 use nameplate_core::plan::{Month, PlanSettings, Reason};
 use nameplate_core::register::Fact;
-use nameplate_core::work::{Outcome, State};
+use nameplate_core::work::State;
 use nameplated::musterstadt::{Plan, generate, load};
 use nameplated::plans::PlanRef;
 use nameplated::store::{Error, Store};
@@ -180,7 +180,7 @@ async fn scene(db: &common::TestDb) -> (String, Value) {
 }
 
 async fn deliver(store: &Store, id: &str, outcome: &Value) -> Result<ApplyReport, Error> {
-    let o = Outcome::parse(outcome.to_string().as_bytes()).unwrap();
+    let o = nameplated::contract::outcome(outcome.to_string().as_bytes()).unwrap();
     store
         .apply_outcome(&Received { source: "urn:test:field", id, digest: &"0".repeat(64), outcome: &o })
         .await

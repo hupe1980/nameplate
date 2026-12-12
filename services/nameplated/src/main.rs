@@ -59,6 +59,14 @@ enum Command {
         /// loading it; needs no database.
         #[arg(long, value_name = "FILE")]
         export: Option<std::path::PathBuf>,
+        /// Also write fieldlink's `sites.csv`: an invented address in Musterstadt for every
+        /// building and every place without one (nameplate keeps no addresses).
+        #[arg(long, value_name = "FILE")]
+        sites: Option<std::path::PathBuf>,
+        /// A register that already holds facts is left as it is, and that is no error: for a
+        /// demo that starts again.
+        #[arg(long)]
+        once: bool,
     },
     /// Compare an ERP export with the register; `--commit` records it.
     Import {
@@ -183,7 +191,7 @@ enum Command {
     /// Score a model on an eval set: `NAMEPLATE_MODEL`, else the sets' reference
     /// answers. Exit 1 below the gate.
     Eval {
-        /// `fragen`, `bauarten`, `dialekte`, `typenschilder` or `alle`.
+        /// `questions`, `bauarten`, `dialects`, `nameplates`, several with commas, or `all`.
         set: String,
         /// The eval folder.
         #[arg(long, default_value = "evals")]
@@ -191,12 +199,19 @@ enum Command {
         /// Answer each case with the next case's reference: the run must fail its gate.
         #[arg(long)]
         perturbed: bool,
+        /// Also write the run as JSON to this file: model, day, machine, each set's score.
+        /// Nothing is written when a set cannot run.
+        #[arg(long, value_name = "FILE")]
+        report: Option<std::path::PathBuf>,
     },
     /// Ask the model (`NAMEPLATE_MODEL`) for a proposal. Records nothing.
     Propose {
         #[command(subcommand)]
         what: ProposeWhat,
     },
+    /// Ask the running daemon's operations listener whether it is ready (exit 0 or 1): the
+    /// image's health check, as it has no shell and no HTTP client.
+    Healthcheck,
     /// Serve the desk and its API on a loopback address.
     Serve {
         /// The built desk (`npm run build` in desk/); without it, only the API.
@@ -903,15 +918,57 @@ fn today() -> Date {
 }
 
 /// `nameplated eval`: every named set scored, exit 1 when one is below its gate.
-async fn eval(set: &str, dir: &std::path::Path, perturbed: bool, json: bool) -> ExitCode {
-    use nameplated::evals::{self, Set};
-    let sets: Vec<Set> = if set == "alle" {
-        Set::ALL.to_vec()
-    } else if let Some(s) = Set::parse(set) {
-        vec![s]
+/// The machine an eval ran on: what a reader needs to weigh its speed and its numbers.
+fn machine() -> serde_json::Value {
+    let cpu = if cfg!(target_os = "macos") {
+        std::process::Command::new("sysctl")
+            .args(["-n", "machdep.cpu.brand_string"])
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
     } else {
-        eprintln!("Kein Eval-Satz „{set}“: fragen, bauarten, dialekte, typenschilder oder alle.");
-        return ExitCode::from(2);
+        std::fs::read_to_string("/proc/cpuinfo").ok().and_then(|c| {
+            c.lines()
+                .find(|l| l.starts_with("model name"))
+                .and_then(|l| l.split_once(':'))
+                .map(|(_, v)| v.to_owned())
+        })
+    };
+    let memory = if cfg!(target_os = "macos") {
+        std::process::Command::new("sysctl")
+            .args(["-n", "hw.memsize"])
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .and_then(|s| s.trim().parse::<u64>().ok())
+            .map(|b| b >> 30)
+    } else {
+        None
+    };
+    json!({"os": std::env::consts::OS, "arch": std::env::consts::ARCH,
+           "cpu": cpu.map(|c| c.trim().to_owned()), "memory_gib": memory})
+}
+
+async fn eval(
+    set: &str,
+    dir: &std::path::Path,
+    perturbed: bool,
+    json: bool,
+    report: Option<&std::path::Path>,
+) -> ExitCode {
+    use nameplated::evals::{self, Set};
+    let sets: Vec<Set> = if set == "all" {
+        Set::ALL.to_vec()
+    } else {
+        let mut sets = Vec::new();
+        for name in set.split(',').map(str::trim) {
+            let Some(s) = Set::parse(name) else {
+                eprintln!("Kein Eval-Satz „{name}“: questions, bauarten, dialects, nameplates oder all.");
+                return ExitCode::from(2);
+            };
+            sets.push(s);
+        }
+        sets
     };
     let configured = if perturbed { Ok(None) } else { nameplated::model::Model::from_env() };
     let model = match configured.and_then(|m| m.map_or_else(|| evals::reference(dir, &sets, perturbed), Ok)) {
@@ -924,22 +981,33 @@ async fn eval(set: &str, dir: &std::path::Path, perturbed: bool, json: bool) -> 
     let mut passed = true;
     let mut out = Vec::new();
     for s in sets {
+        let started = std::time::Instant::now();
         match evals::run(&model, dir, s, today()).await {
             Ok(score) => {
                 passed &= score.passed();
-                if json {
-                    out.push(json!({"set": s.name(), "model": model.name(), "percent": score.percent(),
-                        "gate": s.gate(), "passed": score.passed(), "right": score.right, "total": score.total,
-                        "fields": score.fields.iter().map(|(f, r, t)| json!({"field": f, "right": r, "total": t})).collect::<Vec<_>>(),
-                        "misses": score.misses}));
-                } else {
+                if !json {
                     println!("{}", score.report());
                 }
+                out.push(json!({"set": s.name(), "model": model.name(), "percent": (score.percent() * 10.0).round() / 10.0,
+                    "gate": s.gate(), "passed": score.passed(), "right": score.right, "total": score.total,
+                    "seconds": started.elapsed().as_secs(),
+                    "fields": score.fields.iter().map(|(f, r, t)| json!({"field": f, "right": r, "total": t})).collect::<Vec<_>>(),
+                    "misses": score.misses}));
             }
             Err(e) => {
                 eprintln!("{e}");
                 return ExitCode::from(2);
             }
+        }
+    }
+    if let Some(path) = report {
+        let doc = json!({"model": model.name(), "effort": config::setting("model-effort").ok().flatten(),
+            "date": today().to_string(), "nameplate": env!("CARGO_PKG_VERSION"), "machine": machine(),
+            "sets": out.iter().map(|s| { let mut s = s.clone(); s.as_object_mut().map(|o| o.remove("model")); s }).collect::<Vec<_>>()});
+        let text = serde_json::to_string_pretty(&doc).unwrap_or_default() + "\n";
+        if let Err(e) = std::fs::write(path, text) {
+            eprintln!("{}: {e}", path.display());
+            return ExitCode::from(2);
         }
     }
     if json {
@@ -1114,18 +1182,37 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
             Ok(v) => v,
             Err(code) => return Ok(code),
         };
-        Store::apply_schema(&owner).await.map_err(err)?;
-        println!("Schema angelegt.");
+        if Store::apply_schema(&owner).await.map_err(err)? {
+            println!("Schema angelegt.");
+        } else {
+            println!("Schema steht schon.");
+        }
         return Ok(ExitCode::SUCCESS);
     }
     match &cli.command {
-        Command::Eval { set, dir, perturbed } => return Ok(eval(set, dir, *perturbed, json).await),
+        Command::Eval { set, dir, perturbed, report } => {
+            return Ok(eval(set, dir, *perturbed, json, report.as_deref()).await);
+        }
+        Command::Healthcheck => {
+            let ops = serve::public_address("127.0.0.1:8080").and_then(serve::ops_address);
+            let said = match ops {
+                Ok(addr) => nameplate_service::health::probe(addr).await,
+                Err(e) => Err(e.to_string()),
+            };
+            return Ok(match said {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("{e}");
+                    ExitCode::from(1)
+                }
+            });
+        }
         Command::Propose { what } => return Ok(propose(what, json).await),
         _ => {}
     }
     // SR-011: without sign-in the desk is for this machine only; refused before anything
     // connects, as is a half-set sign-in or hook.
-    let (public, sign_in, hooks) = match &cli.command {
+    let (public, sign_in, hooks, dev) = match &cli.command {
         Command::Serve { bind, .. } => {
             let sign_in = match nameplate_service::auth::SignIn::from_env() {
                 // The MCP server only reads.
@@ -1135,16 +1222,33 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
                     return Ok(ExitCode::from(2));
                 }
             };
+            // SR-006: only the development switch opens the desk without sign-in.
+            let dev = match serve::dev_public() {
+                Ok(true) if sign_in.is_some() => Err(serve::ServerError::DevPublicWithSignIn),
+                other => other,
+            };
+            let dev = match dev {
+                Ok(d) => d,
+                Err(e) => {
+                    eprintln!("{e}");
+                    return Ok(ExitCode::from(2));
+                }
+            };
+            if dev {
+                eprintln!(
+                    "⚠ {}=true: ohne Anmeldung auf jeder Adresse – nur zum Entwickeln.",
+                    config::env_var(serve::DEV_PUBLIC)
+                );
+            }
             let public = bind
                 .map_or_else(|| serve::public_address("127.0.0.1:8080"), Ok)
-                .and_then(|a| if sign_in.is_some() { Ok(a) } else { serve::loopback_only(a) });
+                .and_then(|a| if sign_in.is_some() || dev { Ok(a) } else { serve::loopback_only(a) });
             let hooks = serve::hooks_address().map_err(|e| e.to_string()).and_then(|bind| {
-                let hook =
-                    nameplated::work_hook::Hook::from_env(bind.is_some()).map_err(|e| e.to_string())?;
-                Ok(bind.zip(hook))
+                let hooks = nameplated::hooks::Hooks::from_env(bind.is_some()).map_err(|e| e.to_string())?;
+                Ok(bind.zip(hooks))
             });
             match (public, hooks) {
-                (Ok(a), Ok(h)) => (Some(a), sign_in, h),
+                (Ok(a), Ok(h)) => (Some(a), sign_in, h, dev),
                 (Err(e), _) => {
                     eprintln!("{e}");
                     return Ok(ExitCode::from(2));
@@ -1155,9 +1259,19 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
                 }
             }
         }
-        _ => (None, None, None),
+        _ => (None, None, None, false),
     };
-    if let Command::Seed { scale, seed, on, export: Some(path) } = &cli.command {
+    if let Command::Seed { scale, seed, on, sites: Some(path), .. } = &cli.command {
+        let on = on.unwrap_or_else(today);
+        let sites = musterstadt::generate(Plan { scale: *scale, seed: *seed, on }).sites();
+        if let Err(e) = std::fs::write(path, &sites) {
+            eprintln!("{}: {e}", path.display());
+            return Ok(ExitCode::from(2));
+        }
+        let n = sites.split(|b| *b == b'\n').filter(|l| !l.is_empty()).count().saturating_sub(1);
+        eprintln!("{n} Standorte für fieldlink in {}.", path.display());
+    }
+    if let Command::Seed { scale, seed, on, export: Some(path), .. } = &cli.command {
         let on = on.unwrap_or_else(today);
         let estate = musterstadt::generate(Plan { scale: *scale, seed: *seed, on });
         let bytes = estate.export(on);
@@ -1225,12 +1339,20 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
     let pool = database::connect(&url, me, 16).await.map_err(|e| (Error::Db(e), json))?;
     let store = Store::from_pool(pool);
     match cli.command {
-        Command::Schema | Command::Eval { .. } | Command::Propose { .. } => unreachable!("handled above"),
-        Command::Seed { scale, seed, on, .. } => {
+        Command::Schema | Command::Eval { .. } | Command::Propose { .. } | Command::Healthcheck => {
+            unreachable!("handled above")
+        }
+        Command::Seed { scale, seed, on, once, .. } => {
             let on = on.unwrap_or_else(today);
             let started = std::time::Instant::now();
             let estate = musterstadt::generate(Plan { scale, seed, on });
-            let loaded = musterstadt::load(&store, &estate).await.map_err(err)?;
+            let loaded = match musterstadt::load(&store, &estate).await {
+                Err(Error::Refused(r)) if once && r.code == "register-not-empty" => {
+                    println!("Das Register ist schon gefüllt; nichts geladen.");
+                    return Ok(ExitCode::SUCCESS);
+                }
+                loaded => loaded.map_err(err)?,
+            };
             if json {
                 println!(
                     "{}",
@@ -1592,7 +1714,17 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
             }
         }
         Command::Serve { today, desk, .. } => {
-            let webhook = match nameplated::delivery::Webhook::from_env() {
+            let allow = match nameplated::delivery::AllowHosts::from_env() {
+                Ok(a) => a,
+                Err(e) => {
+                    eprintln!("{e}");
+                    return Ok(ExitCode::from(2));
+                }
+            };
+            if !allow.hosts().is_empty() {
+                eprintln!("Unverschlüsselt (http://) erreichbar: {}.", allow.hosts().join(", "));
+            }
+            let webhook = match nameplated::delivery::Webhook::from_env(&allow) {
                 Ok(w) => w,
                 Err(e) => {
                     eprintln!("{e}");
@@ -1625,7 +1757,7 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
             if let Some(hook) = webhook {
                 nameplated::delivery::spawn(store.clone(), hook, readiness.clone(), shutdown.clone());
             }
-            let sending = match nameplated::work_send::Sender::from_env() {
+            let sending = match nameplated::work_send::Sender::from_env(&allow) {
                 Ok(Some(sender)) => {
                     let origin = sender.origin();
                     eprintln!("Aufträge gehen an {origin}.");
@@ -1657,10 +1789,18 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
                 );
             }
             let signed_in = sign_in.is_some();
-            let mut server = Server::new(me, readiness, shutdown).signed_in(sign_in);
-            if let Some((addr, hook)) = hooks {
-                server = server.with_hooks(addr, nameplated::work_hook::router(store.clone(), hook));
-                eprintln!("Rückmeldungen: http://{addr}{}", nameplated::work_hook::PATH);
+            let mut server = match Server::new(me, readiness, shutdown).signed_in(sign_in).dev_public(dev) {
+                Ok(s) => s,
+                Err(e) => {
+                    eprintln!("{e}");
+                    return Ok(ExitCode::from(2));
+                }
+            };
+            if let Some((addr, hooks)) = hooks {
+                for path in hooks.paths() {
+                    eprintln!("Empfang: http://{addr}{path}");
+                }
+                server = server.with_hooks(addr, hooks.router(&store));
             }
             let api = Api { store, today, profiles: std::sync::Arc::new(profiles), model, sending };
             server = server.with(api::router(api.clone())).with(nameplated::mcp::router(api));

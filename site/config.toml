@@ -1,15 +1,15 @@
 # Zola configuration: https://www.getzola.org/documentation/getting-started/configuration/
 #
-# The landing page, the calculator „Eichfrist berechnen" and the documentation of the
-# rule, the register, its desk and its interfaces. No page
+# The landing page, the calculator and the documentation of the rule, the register, its
+# desk and its interfaces, in English (at /) and German (at /de/). No page
 # carries an inline script or style, so the content security policy holds as written;
 # scripts/site-check.mjs proves it on every build.
 
 base_url = "https://hupe1980.github.io/nameplate"
 title = "nameplate"
-description = "Eichfristen für Strom-, Gas-, Wasser- und Wärmezähler nach MessEV § 34 und Anlage 7, mit Herleitung: jedes Datum nennt seine Vorschrift und zitiert sie wörtlich."
+description = "Eichfrist (legal verification period) of German electricity, gas, water and heat meters under MessEV § 34 and Annex 7, every date derived and every provision quoted."
 
-default_language = "de"
+default_language = "en"
 compile_sass = true
 minify_html = true
 generate_feeds = false
@@ -32,12 +32,59 @@ dark_theme = "ayu-dark"
 # are examples for your own machine.
 skip_prefixes = ["https://github.com/hupe1980/nameplate", "https://hupe1980.github.io/nameplate/", "http://127.0.0.1", "http://localhost"]
 
-[extra]
+[translations]
+nav_main = "Main navigation"
+nav_footer = "Footer"
+skip = "Skip to content"
+calculator = "Calculator"
+docs = "Documentation"
+overview = "Overview"
+home = "Home"
+source = "Source"
+prev = "Previous"
+next = "Next"
+read_on = "Read on"
+language = "Language"
+other_language = "Deutsch"
+not_found = "Not found"
+not_found_text = "This page does not exist."
+to_home = "Go to the home page"
+og_alt = "The Fristenhorizont: when the verification periods of a meter estate end, by type and year"
+foot_rule = "Computes under MessEG, MessEV and GM-VA SPV."
+foot_decides = "The verification authority decides."
+tagline = "every Eichfrist, derived"
+
+[languages.de]
+title = "nameplate"
+description = "Eichfristen für Strom-, Gas-, Wasser- und Wärmezähler nach MessEV § 34 und Anlage 7, mit Herleitung: jedes Datum nennt seine Vorschrift und zitiert sie wörtlich."
+
+[languages.de.translations]
+nav_main = "Hauptnavigation"
+nav_footer = "Fußzeile"
+skip = "Zum Inhalt"
+calculator = "Rechner"
+docs = "Dokumentation"
+overview = "Übersicht"
+home = "Start"
+source = "Quelltext"
+prev = "Zurück"
+next = "Weiter"
+read_on = "Weiter lesen"
+language = "Sprache"
+other_language = "English"
+not_found = "Nicht gefunden"
+not_found_text = "Diese Seite gibt es nicht."
+to_home = "Zur Startseite"
+og_alt = "Der Fristenhorizont: wann die Eichfristen eines Bestands enden, je Bauart und Jahr"
+foot_rule = "Rechnet nach MessEG, MessEV und GM-VA SPV."
+foot_decides = "Die Entscheidung trifft die Eichbehörde."
 tagline = "jede Eichfrist, mit Herleitung"
+
+[extra]
 og_image = "og.jpg"
 author = "hupe1980"
 # The released version, for structured data; bump with the workspace.
-version = "0.4.0"
+version = "0.5.0"
 repository = "https://github.com/hupe1980/nameplate"
 license = "MIT OR Apache-2.0"
 theme_light = "#fbfaf7"

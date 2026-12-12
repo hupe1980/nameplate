@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.5.0 (2026-12-12)
+
+nameplate runs beside the stack's other platforms: as a signed image, in a demo with
+fieldlink, and with the gateways' operation from imsys. **Breaking**: the schema changed (no
+migration; recreate the database).
+
+- **Gateways**: imsys's `de.imsys.gateway.state.changed`, signed under Standard Webhooks, on
+  the hooks listener at `/hooks/gateway-state` (`NAMEPLATE_GATEWAY_HOOK_SECRET`). The latest
+  revision per gateway is kept, with the meters it hears; only a broken contract is refused,
+  so imsys's ordered stream never stalls. Five new Befunde: `zertifikat-abgelaufen` and
+  `stumm` under the new severity ● *Betrieb gestört*, `gateway-unbekannt`, `fremder-zähler`
+  and `zertifikat-endet`, quoting BSI TR-03109-4 and MsbG § 25. `/api/v1/gateways`, MCP
+  `list_gateways`, the desk's **Gateways** and „Betrieb (imsys)" on a gateway's page. DIN
+  43863-5 identifications take a hex fabrication block (`ETST0A12345678`).
+- **Image** `ghcr.io/hupe1980/nameplate-nameplated` for amd64 and arm64: distroless,
+  nonroot, the desk inside, an SBOM, SLSA provenance and a Sigstore attestation
+  (`gh attestation verify`). `nameplated healthcheck` probes without a shell.
+- **In a container**: `NAMEPLATE_DEV_PUBLIC=true` serves without sign-in on any address,
+  for development only, warned and shown on `/readyz`. `NAMEPLATE_ALLOW_HOSTS` names the
+  hosts that events and work requests may reach over plain `http://`.
+- **Demo and rehearsal**: `just demo` runs nameplate beside fieldlink 0.5.0 with one identity
+  provider; `just rehearsal` plays roadmap step 1, from a committed plan to the new meter
+  in the register, and judges it.
+- **AI**: `NAMEPLATE_MODEL_EFFORT` (`none` … `high`); `openai` with only a URL reaches a
+  local Responses API (Ollama, vLLM). `nameplated eval` takes several sets and writes a
+  report with `--report`; the first score of a local model is in `evals/results/`: qwen3:8b passes no gate.
+- `nameplated schema` leaves a schema it finds in place and refuses another version's;
+  `seed --once` leaves a filled register, `seed --sites` writes invented addresses for
+  fieldlink. Musterstadt's Bauarten carry approval numbers.
+- **nameplate-core** speaks of work requests (TMF697) and names no contract: the
+  `work-request@1` name, dataschema and document checks moved to `nameplated`.
+- **Site** in English, and in German under `/de/`, with a glossary of the German legal
+  metrology terms; every page and file name is English.
+- **English names**: the eval sets are `questions`, `bauarten`, `dialects`, `nameplates` (`eval all`);
+  a confirmed AI correction's source is `ai:<kind>:<model>:<handle>` (kinds `query`, `profile`,
+  `bauart`, `nameplate`); the rule watch is `scripts/rule-watch.mjs`.
+- `metering` 0.36; the Regelstand names it.
+
 ## 0.4.0 (2026-12-08)
 
 Plans reach the field, and the register may leave the machine. **Breaking**: the schema

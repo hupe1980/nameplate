@@ -96,6 +96,21 @@ const BAUARTEN: [(Kind, &str, &str, &str); 7] = [
 /// A second electronic Bauart, so the bulge is not one type.
 const ELECTRONIC_B: (&str, &str, &str) = ("XMA", "Musterzähler E3", "6.3");
 
+/// A Bauart's invented approval in the form of an EU type-examination certificate
+/// (`DE-<year>-<MID annex>-<body><number>`), the body `MST` for Musterstadt; a gateway has
+/// none, it is certified by the BSI. The field types it from the plate: it finds the Bauart.
+fn approval(row: &str, designation: &str) -> Option<String> {
+    let annex = match row {
+        "6.8" => return None,
+        r if r.starts_with('6') => "MI003",
+        r if r.starts_with("5.6") => "MI002",
+        r if r.starts_with("5.5") => "MI001",
+        _ => "MI004",
+    };
+    let n = BAUARTEN.iter().position(|b| b.2 == designation).map_or(BAUARTEN.len() + 1, |i| i + 1);
+    Some(format!("DE-10-{annex}-MST{n:03}"))
+}
+
 /// The generated estate: Bauart facts, then each device's facts.
 #[derive(Debug, Clone, Default)]
 pub struct Estate {
@@ -196,6 +211,71 @@ impl Estate {
     }
 }
 
+/// Streets of Musterstadt: invented, as every address of the estate.
+const STREETS: [&str; 24] = [
+    "Lindenstraße",
+    "Am Wasserturm",
+    "Zählerweg",
+    "Eichgasse",
+    "Bahnhofstraße",
+    "Kastanienallee",
+    "Am Umspannwerk",
+    "Mühlenweg",
+    "Schulstraße",
+    "Gartenstraße",
+    "Ringstraße",
+    "Am Markt",
+    "Birkenweg",
+    "Hafenstraße",
+    "Kirchplatz",
+    "Feldstraße",
+    "Brunnenweg",
+    "Am Stadtwerk",
+    "Ahornweg",
+    "Talstraße",
+    "Sonnenhang",
+    "Werkstraße",
+    "Uferweg",
+    "Rosenstraße",
+];
+
+/// The postcodes fieldlink's sample framework covers, so every site can be assigned.
+const POSTCODES: [&str; 8] = ["48143", "48144", "48145", "48146", "48147", "48148", "48149", "48151"];
+
+impl Estate {
+    /// fieldlink's `sites.csv`: one synthetic address per site a work request can name: every
+    /// building key, and every place without one. nameplate keeps no address (spec 009, FR-005);
+    /// these are invented from the key, so the same estate gives the same addresses.
+    pub fn sites(&self) -> Vec<u8> {
+        let mut keys = std::collections::BTreeSet::new();
+        for f in self.devices.iter().flatten() {
+            if let Content::Installed { place, building, .. } = &f.content {
+                keys.insert(building.clone().unwrap_or_else(|| place.to_string()));
+            }
+        }
+        let mut w = csv::WriterBuilder::new().delimiter(b';').from_writer(Vec::new());
+        let _ = w.write_record(["site", "street", "house_number", "addition", "postcode", "town"]);
+        for k in &keys {
+            // FNV-1a: stable across runs and platforms, unlike the std hasher.
+            let h = k
+                .bytes()
+                .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
+            let pick = |n: u64, len: usize| usize::try_from(n % len as u64).unwrap_or(0);
+            let number = (h >> 8) % 120 + 1;
+            let addition = if (h >> 20) % 10 == 0 { "a" } else { "" };
+            let _ = w.write_record([
+                k.as_str(),
+                STREETS[pick(h, STREETS.len())],
+                &number.to_string(),
+                addition,
+                POSTCODES[pick(h >> 32, POSTCODES.len())],
+                "Musterstadt",
+            ]);
+        }
+        w.into_inner().unwrap_or_default()
+    }
+}
+
 struct Gen {
     rng: Rng,
     on: Date,
@@ -262,7 +342,7 @@ impl Gen {
                 bauart: id,
                 flag: flag.into(),
                 designation: designation.into(),
-                approval: None,
+                approval: approval(row, designation),
                 row: Some(row.into()),
                 period: None,
                 exempt: None,
@@ -293,7 +373,12 @@ impl Gen {
             Kind::Water => 'W',
             Kind::Heat => 'H',
         };
-        let din = matches!(kind, Kind::Electronic | Kind::Ferraris).then(|| format!("1{flag}00{serial}"));
+        // A gateway's fabrication block is hex (DIN 43863-5 § 2.3): imsys names it so.
+        let din = match kind {
+            Kind::Electronic | Kind::Ferraris => Some(format!("1{flag}00{serial}")),
+            Kind::Gateway => Some(format!("E{flag}0A{serial}")),
+            _ => None,
+        };
         let at = self.at(received);
         let device = self.id(at);
         // One in a thousand came without a known start: neither marking nor Eichung on
@@ -599,6 +684,24 @@ pub async fn load(store: &Store, estate: &Estate) -> Result<Loaded> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn every_site_has_an_address_fieldlink_can_place() {
+        let e = super::generate(super::Plan { scale: 1, seed: 1, on: "2026-11-02".parse().unwrap() });
+        let text = String::from_utf8(e.sites()).unwrap();
+        let mut lines = text.lines();
+        assert_eq!(lines.next(), Some("site;street;house_number;addition;postcode;town"));
+        let rows: Vec<&str> = lines.collect();
+        assert!(rows.len() > 1_000, "{}", rows.len());
+        assert!(rows.iter().any(|r| r.starts_with("MS-")), "building keys");
+        assert!(rows.iter().any(|r| r.starts_with("DE")), "places without a building");
+        for r in &rows {
+            let f: Vec<&str> = r.split(';').collect();
+            assert_eq!(f.len(), 6, "{r}");
+            assert!(super::POSTCODES.contains(&f[4]), "{r}");
+        }
+        assert_eq!(e.sites(), e.sites(), "the same estate, the same addresses");
+    }
+
     use super::*;
 
     #[test]

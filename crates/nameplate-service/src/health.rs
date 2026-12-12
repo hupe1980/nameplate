@@ -155,6 +155,45 @@ macro_rules! identity {
     };
 }
 
+/// How long [`probe`] waits for the answer.
+pub const PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Ask the operations listener at `addr` whether the daemon is ready: `GET /readyz` over a
+/// plain connection, `Ok` on `200`. An unspecified address (`0.0.0.0`, `::`) is asked on
+/// loopback. A distroless image has no HTTP client, so the daemon probes itself with this.
+///
+/// # Errors
+///
+/// No connection, no answer within [`PROBE_TIMEOUT`], or another status; in German.
+pub async fn probe(addr: std::net::SocketAddr) -> Result<(), String> {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    let mut addr = addr;
+    if addr.ip().is_unspecified() {
+        addr.set_ip(if addr.is_ipv4() {
+            std::net::Ipv4Addr::LOCALHOST.into()
+        } else {
+            std::net::Ipv6Addr::LOCALHOST.into()
+        });
+    }
+    let ask = async {
+        let mut c = tokio::net::TcpStream::connect(addr).await.map_err(|e| format!("{addr}: {e}"))?;
+        c.write_all(b"GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+            .await
+            .map_err(|e| format!("{addr}: {e}"))?;
+        let mut head = [0u8; 64];
+        let n = c.read(&mut head).await.map_err(|e| format!("{addr}: {e}"))?;
+        let line = String::from_utf8_lossy(&head[..n]);
+        match line.split_whitespace().nth(1) {
+            Some("200") => Ok(()),
+            Some(code) => Err(format!("{addr}/readyz antwortet {code}: nicht bereit.")),
+            None => Err(format!("{addr}/readyz antwortet nicht mit HTTP.")),
+        }
+    };
+    tokio::time::timeout(PROBE_TIMEOUT, ask)
+        .await
+        .map_err(|_| format!("{addr}/readyz antwortet nicht binnen {} s.", PROBE_TIMEOUT.as_secs()))?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -212,5 +251,26 @@ mod tests {
         let readiness = Readiness::new().expecting("zeta").expecting("alpha");
         let names: Vec<String> = readiness.report().into_iter().map(|(n, _)| n).collect();
         assert_eq!(names, vec!["alpha".to_owned(), "zeta".to_owned()]);
+    }
+
+    #[tokio::test]
+    async fn the_probe_reads_readyz() {
+        use crate::serve::Server;
+        use crate::shutdown::Shutdown;
+        for (ready, ok) in [(true, true), (false, false)] {
+            let readiness = Readiness::new().expecting("db");
+            if ready {
+                readiness.up("db");
+            }
+            let ops = Server::new(crate::identity!(), readiness, Shutdown::new()).ops_router();
+            let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind");
+            let mut at = l.local_addr().expect("addr");
+            tokio::spawn(async move { axum::serve(l, ops).await });
+            at.set_ip(std::net::Ipv4Addr::UNSPECIFIED.into());
+            assert_eq!(probe(at).await.is_ok(), ok, "ready {ready}");
+        }
+        let free =
+            tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind").local_addr().expect("addr");
+        assert!(probe(free).await.is_err(), "nothing listens");
     }
 }

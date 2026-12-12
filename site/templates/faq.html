@@ -1,0 +1,9 @@
+<section class="wrap faq" aria-labelledby="faq">
+  <h2 id="faq">{% if lang == "en" %}Frequently asked questions{% else %}Häufige Fragen{% endif %}</h2>
+  {%- for f in section.extra.faq %}
+  <details>
+    <summary><h3>{{ f.q }}</h3></summary>
+    <p>{{ f.a }}</p>
+  </details>
+  {%- endfor %}
+</section>

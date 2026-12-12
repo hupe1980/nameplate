@@ -10,7 +10,7 @@
 //! A 2xx answer marks the request `sent` (and keeps a returned work order id); `400`, `409`
 //! or `422` marks it `rejected` with the receiver's reason; a `401` drops the token once;
 //! anything else is tried again after the [`Backoff`]. Endpoints are `https://`, or
-//! `http://` to this machine; redirects are not followed.
+//! `http://` to this machine or a host in `NAMEPLATE_ALLOW_HOSTS`; redirects are not followed.
 
 use std::time::{Duration, Instant};
 
@@ -23,7 +23,7 @@ use sqlx::Row as _;
 use sqlx::postgres::PgPool;
 use tokio::sync::Mutex;
 
-use crate::delivery::{Backoff, endpoint};
+use crate::delivery::{AllowHosts, Backoff, endpoint};
 use crate::store::Store;
 
 /// The name under which `/readyz` reports the sender.
@@ -79,12 +79,13 @@ pub struct Sender {
 
 impl Sender {
     /// From the environment; `None` without `NAMEPLATE_WORK_URL` (Schattenbetrieb).
-    pub fn from_env() -> Result<Option<Self>, SettingsError> {
+    pub fn from_env(allow: &AllowHosts) -> Result<Option<Self>, SettingsError> {
         let get = |k| config::setting(k).map_err(SettingsError::Config);
         let Some(url) = get("work-url")? else { return Ok(None) };
-        let url = endpoint(&url).map_err(|e| SettingsError::Endpoint("work-url", e))?;
+        let url = endpoint(&url, allow).map_err(|e| SettingsError::Endpoint("work-url", e))?;
         let token_url = get("work-token-url")?.ok_or(SettingsError::Missing("work-token-url"))?;
-        let token_url = endpoint(&token_url).map_err(|e| SettingsError::Endpoint("work-token-url", e))?;
+        let token_url =
+            endpoint(&token_url, allow).map_err(|e| SettingsError::Endpoint("work-token-url", e))?;
         let client_id = get("work-client-id")?.ok_or(SettingsError::Missing("work-client-id"))?;
         let client_secret = config::secret("work-client-secret")
             .map_err(SettingsError::Config)?

@@ -1,33 +1,49 @@
 <!DOCTYPE html>
-<html lang="de">
+{%- if lang == "de" %}{% set sfx = ".de" %}{% set other = "en" %}{% set locale = "de_DE" %}{% set other_locale = "en_US" %}
+{%- else %}{% set sfx = "" %}{% set other = "de" %}{% set locale = "en_US" %}{% set other_locale = "de_DE" %}{% endif %}
+<html lang="{{ lang }}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{%- set home = get_url(path="@/_index.md") %}
+{%- set translations = [] %}
 {%- if page -%}
-  {%- set t = page.title ~ " · " ~ config.title -%}{%- set d = page.description | default(value=config.description) -%}{%- set c = page.permalink -%}
-{%- elif section and section.path != "/" -%}
-  {%- set t = section.title ~ " · " ~ config.title -%}{%- set d = section.description | default(value=config.description) -%}{%- set c = section.permalink -%}
+  {%- set t = page.title ~ " · " ~ config.title -%}{%- set d = page.description | default(value=config.description) -%}{%- set c = page.permalink -%}{%- set translations = page.translations -%}
+{%- elif section and not section.relative_path is starting_with(pat="_index") -%}
+  {%- set t = section.title ~ " · " ~ config.title -%}{%- set d = section.description | default(value=config.description) -%}{%- set c = section.permalink -%}{%- set translations = section.translations -%}
+{%- elif section -%}
+  {%- set t = config.title ~ ": " ~ trans(key="tagline", lang=lang) -%}{%- set d = section.description | default(value=config.description) -%}{%- set c = section.permalink -%}{%- set translations = section.translations -%}
 {%- else -%}
-  {%- set t = config.title ~ ": " ~ config.extra.tagline -%}{%- set d = section?.description or config.description -%}{%- set c = config.base_url ~ "/" -%}
+  {%- set t = trans(key="not_found", lang=lang) ~ " · " ~ config.title -%}{%- set d = config.description -%}{%- set c = home -%}
 {%- endif %}
 {%- set og = get_url(path=config.extra.og_image) %}
+{#- The same page in the other language, else the other language's home. -#}
+{%- set alt_url = "" %}
+{%- for tr in translations %}{% if tr.lang == other %}{% set_global alt_url = tr.permalink %}{% endif %}{% endfor %}
+{%- if not alt_url %}{% set alt_url = get_url(path="@/_index.md", lang=other) %}{% endif %}
 <title>{{ t }}</title>
 <meta name="description" content="{{ d }}">
 <meta name="author" content="{{ config.extra.author }}">
 <link rel="canonical" href="{{ c | safe }}">
-<link rel="alternate" hreflang="de" href="{{ c | safe }}">
+{%- for tr in translations %}
+<link rel="alternate" hreflang="{{ tr.lang }}" href="{{ tr.permalink | safe }}">
+{%- if tr.lang == "en" %}
+<link rel="alternate" hreflang="x-default" href="{{ tr.permalink | safe }}">
+{%- endif %}
+{%- endfor %}
 <meta property="og:type" content="{% if page %}article{% else %}website{% endif %}">
 <meta property="og:site_name" content="{{ config.title }}">
-<meta property="og:locale" content="de_DE">
+<meta property="og:locale" content="{{ locale }}">
+<meta property="og:locale:alternate" content="{{ other_locale }}">
 <meta property="og:url" content="{{ c | safe }}">
 <meta property="og:title" content="{{ t }}">
 <meta property="og:description" content="{{ d }}">
 <meta property="og:image" content="{{ og | safe }}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Der Fristenhorizont: wann die Eichfristen eines Bestands enden, je Bauart und Jahr">
+<meta property="og:image:alt" content="{{ trans(key='og_alt', lang=lang) }}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="{{ config.extra.theme_light }}">
@@ -35,19 +51,20 @@
 <link rel="icon" href="{{ get_url(path='favicon.svg') | safe }}" type="image/svg+xml">
 <link rel="stylesheet" href="{{ get_url(path='style.css', cachebust=true) | safe }}">
 {%- block structured %}{% endblock %}
-{%- if page and current_path is starting_with(pat="/docs") %}
-{%- set home = config.base_url ~ "/" %}
+{%- if page and page.relative_path is starting_with(pat="docs/") %}
 <script type="application/ld+json">{
   "@context": "https://schema.org",
   "@graph": [
     { "@type": "TechArticle", "headline": {{ page.title | json_encode() | safe }},
-      "description": {{ d | json_encode() | safe }}, "inLanguage": "de",
+      "description": {{ d | json_encode() | safe }}, "inLanguage": {{ lang | json_encode() | safe }},
       "url": {{ c | json_encode() | safe }}, "image": {{ og | json_encode() | safe }},
+      {%- if page.updated or page.date %} "dateModified": {{ page.updated | default(value=page.date) | json_encode() | safe }},{% endif %}
       "author": { "@type": "Person", "name": {{ config.extra.author | json_encode() | safe }} },
-      "isPartOf": { "@type": "WebSite", "name": {{ config.title | json_encode() | safe }}, "url": {{ config.base_url | json_encode() | safe }} } },
+      "about": { "@type": "SoftwareApplication", "name": "nameplate", "url": {{ home | json_encode() | safe }} },
+      "isPartOf": { "@type": "WebSite", "name": {{ config.title | json_encode() | safe }}, "url": {{ home | json_encode() | safe }} } },
     { "@type": "BreadcrumbList", "itemListElement": [
-      { "@type": "ListItem", "position": 1, "name": "Start", "item": {{ home | json_encode() | safe }} },
-      { "@type": "ListItem", "position": 2, "name": "Dokumentation", "item": {{ get_url(path='@/docs/_index.md') | json_encode() | safe }} },
+      { "@type": "ListItem", "position": 1, "name": {{ trans(key="home", lang=lang) | json_encode() | safe }}, "item": {{ home | json_encode() | safe }} },
+      { "@type": "ListItem", "position": 2, "name": {{ trans(key="docs", lang=lang) | json_encode() | safe }}, "item": {{ get_url(path="@/docs/_index.md") | json_encode() | safe }} },
       { "@type": "ListItem", "position": 3, "name": {{ page.title | json_encode() | safe }}, "item": {{ c | json_encode() | safe }} } ] }
   ]
 }</script>
@@ -55,33 +72,39 @@
 {% block scripts %}{% endblock %}
 </head>
 <body>
-<a class="skip" href="#main">Zum Inhalt</a>
+<a class="skip" href="#main">{{ trans(key="skip", lang=lang) }}</a>
+{%- set here = current_url | default(value="") %}
+{%- set cal = get_url(path="@/calculator.md") %}
+{%- set reg = get_url(path="@/docs/register.md") %}
+{%- set api = get_url(path="@/docs/api.md") %}
+{%- set docs = get_url(path="@/docs/_index.md") %}
 <header class="site-head">
   <div class="wrap">
-    <a class="brand" href="{{ get_url(path='@/_index.md') | safe }}">
+    <a class="brand" href="{{ home | safe }}">
       <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="5.5" cy="8" r="1"/><circle cx="18.5" cy="8" r="1"/><circle cx="5.5" cy="16" r="1"/><circle cx="18.5" cy="16" r="1"/></svg>
       <span>{{ config.title }}</span>
     </a>
-    {%- set here = current_path | default(value="") %}
-    <nav aria-label="Hauptnavigation">
-      <a href="{{ get_url(path='@/rechner.md') | safe }}"{% if here is starting_with(pat="/rechner") %} aria-current="page"{% endif %}>Rechner</a>
-      <a href="{{ get_url(path='@/docs/register.md') | safe }}"{% if here is starting_with(pat="/docs/register") %} aria-current="page"{% endif %}>Register</a>
-      <a href="{{ get_url(path='@/docs/api.md') | safe }}"{% if here is starting_with(pat="/docs/api") %} aria-current="page"{% endif %}>API</a>
-      <a href="{{ get_url(path='@/docs/_index.md') | safe }}"{% if here is starting_with(pat="/docs") and not here is starting_with(pat="/docs/register") and not here is starting_with(pat="/docs/api") %} aria-current="page"{% endif %}>Dokumentation</a>
+    <nav aria-label="{{ trans(key='nav_main', lang=lang) }}">
+      <a href="{{ cal | safe }}"{% if here is starting_with(pat=cal) %} aria-current="page"{% endif %}>{{ trans(key="calculator", lang=lang) }}</a>
+      <a href="{{ reg | safe }}"{% if here is starting_with(pat=reg) %} aria-current="page"{% endif %}>Register</a>
+      <a href="{{ api | safe }}"{% if here is starting_with(pat=api) %} aria-current="page"{% endif %}>API</a>
+      <a href="{{ docs | safe }}"{% if here is starting_with(pat=docs) and not here is starting_with(pat=reg) and not here is starting_with(pat=api) %} aria-current="page"{% endif %}>{{ trans(key="docs", lang=lang) }}</a>
       <a href="{{ config.extra.repository }}">GitHub</a>
+      <a class="lang" href="{{ alt_url | safe }}" hreflang="{{ other }}" lang="{{ other }}" title="{{ trans(key='language', lang=lang) }}">{{ trans(key="other_language", lang=lang) }}</a>
     </nav>
   </div>
 </header>
 <main id="main">{% block content %}{% endblock %}</main>
 <footer class="site-foot">
   <div class="wrap foot-grid">
-    <p><strong>{{ config.title }}</strong> · {{ config.extra.tagline }}<br>{{ config.extra.license }} · Rechnet nach MessEG, MessEV und GM-VA SPV. <strong>Die Entscheidung trifft die Eichbehörde.</strong></p>
-    <nav aria-label="Fußzeile">
-      <a href="{{ get_url(path='@/docs/einstieg.md') | safe }}">Einstieg</a>
-      <a href="{{ get_url(path='@/docs/herleitung.md') | safe }}">Herleitung</a>
-      <a href="{{ get_url(path='@/docs/betrieb.md') | safe }}">Betrieb</a>
+    <p><strong>{{ config.title }}</strong> · {{ trans(key="tagline", lang=lang) }}<br>{{ config.extra.license }} · {{ trans(key="foot_rule", lang=lang) }} <strong>{{ trans(key="foot_decides", lang=lang) }}</strong></p>
+    <nav aria-label="{{ trans(key='nav_footer', lang=lang) }}">
+      {%- for name in ["getting-started", "derivation", "glossary", "operations"] %}
+      {%- set p = get_page(path="docs/" ~ name ~ sfx ~ ".md") %}
+      <a href="{{ p.permalink | safe }}">{{ p.title }}</a>
+      {%- endfor %}
       <a href="{{ get_url(path='llms.txt') | safe }}">llms.txt</a>
-      <a href="{{ config.extra.repository }}">Quelltext</a>
+      <a href="{{ config.extra.repository }}">{{ trans(key="source", lang=lang) }}</a>
       <a href="https://hupe1980.github.io/open-utility-stack/">Open Utility Stack</a>
     </nav>
   </div>

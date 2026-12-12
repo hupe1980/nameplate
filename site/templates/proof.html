@@ -1,0 +1,12 @@
+{%- if lang == "en" %}
+{%- set items = [["4", "utilities: electricity, gas, water, heat"], ["14", "checks over meters and gateways"], ["1.1 M", "devices, horizon in 145 ms"], ["0", "bytes sent by the calculator"]] %}
+{%- else %}
+{%- set items = [["4", "Sparten: Strom, Gas, Wasser, Wärme"], ["14", "Prüfungen über Zähler und Gateways"], ["1,1 Mio.", "Geräte, Horizont in 145 ms"], ["0", "Bytes sendet der Rechner"]] %}
+{%- endif %}
+<section class="wrap proof" aria-label="{% if lang == 'en' %}In numbers{% else %}In Zahlen{% endif %}">
+  <ul>
+  {%- for i in items %}
+    <li><strong>{{ i[0] }}</strong><span>{{ i[1] }}</span></li>
+  {%- endfor %}
+  </ul>
+</section>

@@ -16,7 +16,7 @@
 
 # Built site and the module it serves (just wasm copies it in).
 /site/public/
-/site/static/rechner/
+/site/static/wasm/
 
 # Eval photos: rendered by `node evals/make.mjs --plates`
-evals/typenschilder/img/
+evals/nameplates/img/

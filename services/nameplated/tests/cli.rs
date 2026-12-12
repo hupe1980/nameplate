@@ -23,6 +23,21 @@ fn serve_refuses_an_address_that_is_not_loopback() {
     }
 }
 
+/// The development switch is `true` or `false`, nothing else (009-zusammenspiel/SR-006).
+#[test]
+fn serve_takes_only_true_for_the_dev_switch() {
+    let out = Command::new(env!("CARGO_BIN_EXE_nameplated"))
+        .arg("serve")
+        .env("NAMEPLATE_HTTP_BIND", "0.0.0.0:8080")
+        .env("NAMEPLATE_DEV_PUBLIC", "yes")
+        .env_remove("NAMEPLATE_DATABASE_URL")
+        .output()
+        .expect("nameplated runs");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2), "{stderr}");
+    assert!(stderr.contains("NAMEPLATE_DEV_PUBLIC"), "{stderr}");
+}
+
 mod common;
 
 /// The app role's URL of a test database.

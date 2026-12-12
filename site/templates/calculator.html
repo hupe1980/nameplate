@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block scripts %}<script type="module" src="{{ get_url(path='js/calculator.js', cachebust=true) | safe }}"></script>{% endblock %}
+{% block content %}
+{% set en = lang == "en" %}
+<div class="wrap calculator" data-wasm="{{ get_url(path='wasm/nameplate.wasm') | safe }}">
+  <header class="calculator-head">
+    <h1>{{ page.title }}</h1>
+    <p class="lede">{{ page.description }}</p>
+    {%- if lang == "en" %}<p class="hint">The answer quotes German law and names device kinds as Annex 7 does, so steps and results read in German. The <a href="{{ get_url(path='@/docs/glossary.md') | safe }}">glossary</a> explains the terms.</p>{% endif %}
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="{% if en %}What to calculate?{% else %}Was berechnen?{% endif %}">
+    <button role="tab" id="tab-geraet" aria-controls="form-geraet" aria-selected="true">{% if en %}A device{% else %}Ein Gerät{% endif %}</button>
+    <button role="tab" id="tab-los" aria-controls="form-los" aria-selected="false" tabindex="-1">{% if en %}A lot{% else %}Ein Los{% endif %}</button>
+    <button role="tab" id="tab-losnummer" aria-controls="form-losnummer" aria-selected="false" tabindex="-1">Losnummer</button>
+  </div>
+
+  <div class="calculator-grid">
+    <div class="forms">
+      <form id="form-geraet" role="tabpanel" aria-labelledby="tab-geraet" data-op="eichfrist" novalidate>
+        <div class="field">
+          <label for="row">{% if en %}Device (MessEV Anlage 7){% else %}Gerät (MessEV Anlage 7){% endif %}</label>
+          <select id="row" name="row"><option value="6.3">6.3 · Elektronischer Elektrizitätszähler · 8 Jahre</option></select>
+          <p class="error" id="row-error" hidden></p>
+        </div>
+        <fieldset class="field">
+          <legend>{% if en %}The period starts with{% else %}Die Frist beginnt mit{% endif %}</legend>
+          <div class="segmented">
+            <label><input type="radio" name="start" value="marking" checked> {% if en %}Marking (Kennzeichnung){% else %}Kennzeichnung{% endif %}</label>
+            <label><input type="radio" name="start" value="verified"> {% if en %}Verification (Eichung){% else %}Eichung{% endif %}</label>
+            <label><input type="radio" name="start" value="placed_on_market"> {% if en %}Placing on the market{% else %}Inverkehrbringen{% endif %}</label>
+            <label><input type="radio" name="start" value="reverified"> {% if en %}Re-verification{% else %}Nacheichung{% endif %}</label>
+          </div>
+        </fieldset>
+        <div class="field" data-when="start=marking">
+          <label for="marking">{% if en %}Marking on the nameplate{% else %}Kennzeichnung auf dem Typenschild{% endif %}</label>
+          <input id="marking" name="marking" value="M19" autocomplete="off" spellcheck="false" placeholder="{% if en %}M19, DE-M19, 19 or 2019{% else %}M19, DE-M19, 19 oder 2019{% endif %}" aria-describedby="marking-hint">
+          <p class="hint" id="marking-hint">{% if en %}“M” with two digits is the year 20yy. Two digits without “M” nameplate reads as 1950–2049 and says so.{% else %}„M" mit zwei Ziffern ist das Jahr 20yy. Zwei Ziffern ohne „M" liest nameplate als 1950–2049 und sagt es dazu.{% endif %}</p>
+          <p class="error" id="marking-error" hidden></p>
+        </div>
+        <div class="field" data-when="start=verified">
+          <label for="verified">{% if en %}Verified on{% else %}Geeicht am{% endif %}</label>
+          <input id="verified" name="verified" type="date">
+          <p class="error" id="verified-error" hidden></p>
+        </div>
+        <div class="field" data-when="start=placed_on_market">
+          <label for="placed_on_market">{% if en %}Demonstrably placed on the market on{% else %}Nachweislich in Verkehr gebracht am{% endif %}</label>
+          <input id="placed_on_market" name="placed_on_market" type="date">
+          <p class="error" id="placed_on_market-error" hidden></p>
+        </div>
+        <div class="field-row" data-when="start=reverified">
+          <div class="field">
+            <label for="on">{% if en %}Re-verified on{% else %}Nachgeeicht am{% endif %}</label>
+            <input id="on" name="on" type="date">
+            <p class="error" id="on-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="previous_last_day">{% if en %}Previous period ended on{% else %}Bisherige Frist endete am{% endif %}</label>
+            <input id="previous_last_day" name="previous_last_day" type="date">
+            <p class="error" id="previous_last_day-error" hidden></p>
+          </div>
+          <label class="check"><input type="checkbox" name="unused_over_a_year"> {% if en %}Unused for more than a year after expiry{% else %}Nach Ablauf länger als ein Jahr nicht verwendet{% endif %}</label>
+        </div>
+
+        <details class="more">
+          <summary>{% if en %}Application, sampling, early end{% else %}Antrag, Stichprobe, vorzeitiges Ende{% endif %}</summary>
+          <fieldset class="field-row">
+            <legend>{% if en %}Verification applied for (MessEG § 38){% else %}Eichung beantragt (MessEG § 38){% endif %}</legend>
+            <div class="field"><label for="applied">{% if en %}Applied on{% else %}Antrag am{% endif %}</label><input id="applied" name="applied" type="date"><p class="error" id="applied-error" hidden></p></div>
+            <div class="field"><label for="checked">{% if en %}Checked on{% else %}Geprüft am{% endif %}</label><input id="checked" name="checked" type="date"><p class="error" id="checked-error" hidden></p></div>
+          </fieldset>
+          <fieldset class="field-row">
+            <legend>{% if en %}Lot passed the sampling (GM-VA SPV 1){% else %}Los hat die Stichprobe bestanden (GM-VA SPV 1){% endif %}</legend>
+            <div class="field"><label for="tests_began">{% if en %}Tests began in year{% else %}Prüfungen begonnen im Jahr{% endif %}</label><input id="tests_began" name="tests_began" inputmode="numeric" placeholder="2027"><p class="error" id="tests_began-error" hidden></p></div>
+            <div class="field"><label for="ext_years">{% if en %}Extended by years{% else %}Verlängert um Jahre{% endif %}</label><input id="ext_years" name="ext_years" inputmode="numeric" placeholder="5"><p class="error" id="ext_years-error" hidden></p></div>
+          </fieldset>
+          <fieldset class="field-row">
+            <legend>{% if en %}Early end (MessEG § 37 Abs. 2){% else %}Vorzeitiges Ende (MessEG § 37 Abs. 2){% endif %}</legend>
+            <div class="field"><label for="early_on">{% if en %}Found on{% else %}Festgestellt am{% endif %}</label><input id="early_on" name="early_on" type="date"><p class="error" id="early_on-error" hidden></p></div>
+            <div class="field"><label for="ground">{% if en %}Ground{% else %}Grund{% endif %}</label>
+              <select id="ground" name="ground">
+                <option value="1">{% if en %}Nr. 1: error limits exceeded{% else %}Nr. 1: Fehlergrenzen überschritten{% endif %}</option>
+                <option value="2">{% if en %}Nr. 2: interference affecting the measurement{% else %}Nr. 2: Eingriff mit Einfluss auf die Messung{% endif %}</option>
+                <option value="3">{% if en %}Nr. 3: marking damaged or removed{% else %}Nr. 3: Kennzeichnung beschädigt oder entfernt{% endif %}</option>
+                <option value="4">{% if en %}Nr. 4: modification or interference{% else %}Nr. 4: Änderung oder Eingriff{% endif %}</option>
+                <option value="5">{% if en %}Nr. 5: does not meet the requirements{% else %}Nr. 5: nicht den Anforderungen entsprechend{% endif %}</option>
+              </select>
+            </div>
+          </fieldset>
+        </details>
+      </form>
+
+      <form id="form-los" role="tabpanel" aria-labelledby="tab-los" data-op="stichprobe" hidden novalidate>
+        <div class="field">
+          <label for="device">{% if en %}Device type{% else %}Geräteart{% endif %}</label>
+          <select id="device" name="device">
+            <option value="electricity-induction">{% if en %}Electricity meter, induction{% else %}Elektrizitätszähler mit Induktionsmesswerk{% endif %}</option>
+            <option value="electricity-electronic">{% if en %}Electricity meter, electronic{% else %}Elektrizitätszähler mit elektronischem Messwerk{% endif %}</option>
+            <option value="auxiliary">{% if en %}Electronic auxiliary devices{% else %}Elektronische Zusatzeinrichtungen{% endif %}</option>
+            <option value="gas">{% if en %}Gas meter{% else %}Gaszähler{% endif %}</option>
+            <option value="water">{% if en %}Water meter{% else %}Wasserzähler{% endif %}</option>
+            <option value="heat">{% if en %}Heat meter{% else %}Wärmezähler{% endif %}</option>
+            <option value="heat-part">{% if en %}Heat meter sub-assemblies{% else %}Wärme-Teilgeräte{% endif %}</option>
+          </select>
+          <p class="error" id="device-error" hidden></p>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="size">{% if en %}Devices in the lot{% else %}Geräte im Los{% endif %}</label><input id="size" name="size" inputmode="numeric" value="4812"><p class="error" id="size-error" hidden></p></div>
+          <div class="field"><label for="years">{% if en %}Marking or verification years{% else %}Kennzeichnungs- oder Eichjahre{% endif %}</label><input id="years" name="years" value="2011" placeholder="2011, 2012" aria-describedby="years-hint"><p class="hint" id="years-hint">{% if en %}Comma-separated; the earliest year binds the lot.{% else %}Kommagetrennt; das früheste Jahr bindet das Los.{% endif %}</p><p class="error" id="years-error" hidden></p></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="period_years">{% if en %}Eichfrist (years){% else %}Eichfrist (Jahre){% endif %}</label><input id="period_years" name="period_years" inputmode="numeric" value="16"><p class="error" id="period_years-error" hidden></p></div>
+          <div class="field"><label for="category">{% if en %}Category (GM-VA SPV 4){% else %}Kategorie (GM-VA SPV 4){% endif %}</label>
+            <select id="category" name="category"><option value="4.1">4.1</option><option value="4.2">4.2</option><option value="4.3">4.3</option></select>
+            <p class="error" id="category-error" hidden></p></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="capacity_per_day">{% if en %}Replacements per working day{% else %}Wechsel pro Arbeitstag{% endif %}</label><input id="capacity_per_day" name="capacity_per_day" inputmode="numeric" value="60"><p class="error" id="capacity_per_day-error" hidden></p></div>
+          <div class="field"><label for="state">{% if en %}State (public holidays){% else %}Bundesland (Feiertage){% endif %}</label>
+            <select id="state" name="state">
+              <option value="BW">Baden-Württemberg</option><option value="BY">Bayern</option><option value="BE">Berlin</option><option value="BB">Brandenburg</option>
+              <option value="HB">Bremen</option><option value="HH">Hamburg</option><option value="HE">Hessen</option><option value="MV">Mecklenburg-Vorpommern</option>
+              <option value="NI">Niedersachsen</option><option value="NW" selected>Nordrhein-Westfalen</option><option value="RP">Rheinland-Pfalz</option><option value="SL">Saarland</option>
+              <option value="SN">Sachsen</option><option value="ST">Sachsen-Anhalt</option><option value="SH">Schleswig-Holstein</option><option value="TH">Thüringen</option>
+            </select><p class="error" id="state-error" hidden></p></div>
+        </div>
+        <details class="more">
+          <summary>{% if en %}Plan, earlier extensions, as-of date{% else %}Plan, frühere Verlängerungen, Stichtag{% endif %}</summary>
+          <div class="field-row">
+            <div class="field"><label for="plan">{% if en %}Sampling plan (Stichprobenanweisung){% else %}Stichprobenanweisung{% endif %}</label>
+              <select id="plan" name="plan">{% if en %}<option value="">automatic</option><option value="A">A (single)</option><option value="A2">A (double)</option><option value="B">B (variables)</option>{% else %}<option value="">automatisch</option><option value="A">A (einfach)</option><option value="A2">A (doppelt)</option><option value="B">B (Variablen)</option>{% endif %}</select>
+              <p class="error" id="plan-error" hidden></p></div>
+            <div class="field"><label for="as_of">{% if en %}As-of date (Stichtag){% else %}Stichtag{% endif %}</label><input id="as_of" name="as_of" type="date"><p class="error" id="as_of-error" hidden></p></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label for="prior_extension_years">{% if en %}Extended so far (years){% else %}Bisher verlängert (Jahre){% endif %}</label><input id="prior_extension_years" name="prior_extension_years" inputmode="numeric" value="0"><p class="error" id="prior_extension_years-error" hidden></p></div>
+            <div class="field"><label for="last_day">{% if en %}Current end of period{% else %}Aktuelles Fristende{% endif %}</label><input id="last_day" name="last_day" type="date"><p class="error" id="last_day-error" hidden></p></div>
+          </div>
+          <label class="check"><input type="checkbox" name="half"> {% if en %}Category 4.3: half the Eichfrist{% else %}Kategorie 4.3: halbe Eichfrist{% endif %}</label>
+          <label class="check"><input type="checkbox" name="ptb_lot"> {% if en %}Induction meter lot under PTB-Mitteilungen{% else %}Induktionszähler-Los nach PTB-Mitteilungen{% endif %}</label>
+        </details>
+      </form>
+
+      <form id="form-losnummer" role="tabpanel" aria-labelledby="tab-losnummer" data-op="losnummer" hidden novalidate>
+        <div class="field">
+          <label for="value">{% if en %}Nationwide Losnummer (lot number){% else %}Bundeseinheitliche Losnummer{% endif %}</label>
+          <input id="value" name="value" value="E19 00057 03-01" autocomplete="off" spellcheck="false" class="mono" aria-describedby="value-hint">
+          <p class="hint" id="value-hint">{% if en %}XXX XXXXX XX-XX under GM-VA SPV Anhang 7.{% else %}XXX XXXXX XX-XX nach GM-VA SPV Anhang 7.{% endif %}</p>
+          <p class="error" id="value-error" hidden></p>
+        </div>
+      </form>
+
+      <p class="share"><button type="button" id="copy-link" class="button">{% if en %}Copy link{% else %}Link kopieren{% endif %}</button> <span id="copied" role="status"></span></p>
+      <details class="dev">
+        <summary>{% if en %}For developers{% else %}Für Entwickler{% endif %}</summary>
+        <p>{% if en %}The same answer on the command line:{% else %}Dieselbe Antwort auf der Kommandozeile:{% endif %}</p>
+        <pre><code id="cli"></code></pre>
+        <p>{% if en %}The request <code>nameplate.rule/1</code>:{% else %}Die Anfrage <code>nameplate.rule/1</code>:{% endif %}</p>
+        <pre><code id="request"></code></pre>
+        <p>{% if en %}The answer, byte for byte the command line’s:{% else %}Die Antwort, Byte für Byte die der Kommandozeile:{% endif %}</p>
+        <pre><code id="answer"></code></pre>
+      </details>
+    </div>
+
+    <section class="result" aria-live="polite" aria-busy="true" id="result">
+      <noscript><p class="notice">{% if en %}The calculator needs JavaScript and WebAssembly. Without them: {% else %}Der Rechner braucht JavaScript und WebAssembly. Ohne: {% endif %}<code>nameplate eichfrist 6.3 M19</code>.</p></noscript>
+      <div id="card"></div>
+      <div id="why"></div>
+    </section>
+  </div>
+</div>
+{% endblock %}

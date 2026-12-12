@@ -1,4 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="wrap prose"><h1>Nicht gefunden</h1><p>Diese Seite gibt es nicht. <a href="{{ get_url(path='@/_index.md') | safe }}">Zur Startseite</a>.</p></div>
+<div class="wrap prose">
+  <h1>Not found <span lang="de">· Nicht gefunden</span></h1>
+  <p>This page does not exist. <a href="{{ get_url(path='@/_index.md') | safe }}">Go to the home page</a>.</p>
+  <p lang="de">Diese Seite gibt es nicht. <a href="{{ get_url(path='@/_index.md', lang='de') | safe }}">Zur deutschen Startseite</a>.</p>
+</div>
 {% endblock %}

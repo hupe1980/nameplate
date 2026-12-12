@@ -9,6 +9,11 @@
 //! Without sign-in ([`crate::auth`]) the public and the operations listener bind loopback
 //! only ([`loopback_only`]): the register's history is its operator's, and an address that
 //! is reachable by accident is a leak. The hooks listener may bind any address.
+//!
+//! A container's loopback is not its host's: publishing a port needs a non-loopback bind
+//! inside. Only the development switch `NAMEPLATE_DEV_PUBLIC=true` ([`dev_public`]) allows
+//! that without sign-in; it is refused together with sign-in, warned at start and reported
+//! on `/readyz` as `info.exposure`, and the API's `Host` check stays on.
 
 use std::net::SocketAddr;
 use std::time::Duration;
@@ -37,6 +42,8 @@ pub enum ServerError {
     Config(ConfigError),
     /// The address is not loopback.
     NotLoopback(SocketAddr),
+    /// The development switch is on and sign-in is set.
+    DevPublicWithSignIn,
     /// The address could not be bound.
     Bind(SocketAddr, std::io::Error),
     /// Serving failed.
@@ -50,10 +57,18 @@ impl std::fmt::Display for ServerError {
             Self::NotLoopback(a) => {
                 write!(
                     f,
-                    "Ohne Anmeldung ({}) lauscht der Dienst nur auf dieser Maschine (127.0.0.1 oder ::1), nicht auf {a}.",
-                    config::env_var("auth-issuer")
+                    "Ohne Anmeldung ({}) lauscht der Dienst nur auf dieser Maschine (127.0.0.1 oder ::1), nicht auf {a}. \
+                     Nur zum Entwickeln, etwa in einem Container mit Port auf 127.0.0.1: {}=true.",
+                    config::env_var("auth-issuer"),
+                    config::env_var(DEV_PUBLIC)
                 )
             }
+            Self::DevPublicWithSignIn => write!(
+                f,
+                "{}=true ist nur für die Entwicklung ohne Anmeldung; mit Anmeldung ({}) entfällt es.",
+                config::env_var(DEV_PUBLIC),
+                config::env_var("auth-issuer")
+            ),
             Self::Bind(a, e) => write!(f, "{a} ist nicht frei: {e}"),
             Self::Serve(e) => write!(f, "Der Dienst ist ausgefallen: {e}"),
         }
@@ -66,6 +81,18 @@ impl From<ConfigError> for ServerError {
     fn from(e: ConfigError) -> Self {
         Self::Config(e)
     }
+}
+
+/// The development switch's setting.
+pub const DEV_PUBLIC: &str = "dev-public";
+
+/// `NAMEPLATE_DEV_PUBLIC`: `true` serves without sign-in on any address. Development only.
+///
+/// # Errors
+///
+/// A value other than `true` or `false`.
+pub fn dev_public() -> Result<bool, ServerError> {
+    Ok(config::parsed(DEV_PUBLIC, "true oder false")?.unwrap_or(false))
 }
 
 /// The public address: `NAMEPLATE_HTTP_BIND`, else `fallback`.
@@ -106,13 +133,22 @@ pub struct Server {
     shutdown: Shutdown,
     routes: Router,
     sign_in: Option<Arc<SignIn>>,
+    dev_public: bool,
     hooks: Option<(SocketAddr, Router)>,
 }
 
 impl Server {
     /// A server with no routes of its own yet.
     pub fn new(identity: Identity, readiness: Readiness, shutdown: Shutdown) -> Self {
-        Self { identity, readiness, shutdown, routes: Router::new(), sign_in: None, hooks: None }
+        Self {
+            identity,
+            readiness,
+            shutdown,
+            routes: Router::new(),
+            sign_in: None,
+            dev_public: false,
+            hooks: None,
+        }
     }
 
     /// Add the daemon's routes.
@@ -127,6 +163,22 @@ impl Server {
     pub fn signed_in(mut self, sign_in: Option<SignIn>) -> Self {
         self.sign_in = sign_in.map(Arc::new);
         self
+    }
+
+    /// The development switch ([`dev_public`]): serve without sign-in on any address.
+    ///
+    /// # Errors
+    ///
+    /// [`ServerError::DevPublicWithSignIn`] when sign-in is set.
+    pub fn dev_public(mut self, on: bool) -> Result<Self, ServerError> {
+        if on && self.sign_in.is_some() {
+            return Err(ServerError::DevPublicWithSignIn);
+        }
+        self.dev_public = on;
+        if on {
+            self.readiness.inform("exposure", json!("dev-public"));
+        }
+        Ok(self)
     }
 
     /// Serve `routes` on a hooks listener at `addr`, hardened, everything else `404`.
@@ -192,9 +244,9 @@ impl Server {
             .with_state((self.identity, self.readiness.clone()))
     }
 
-    /// Refuse `addr` unless it is loopback or sign-in is set.
+    /// Refuse `addr` unless it is loopback, sign-in is set, or the development switch is on.
     pub fn allowed(&self, addr: SocketAddr) -> Result<SocketAddr, ServerError> {
-        if self.sign_in.is_some() { Ok(addr) } else { loopback_only(addr) }
+        if self.sign_in.is_some() || self.dev_public { Ok(addr) } else { loopback_only(addr) }
     }
 
     /// Bind the listeners and serve until `SIGTERM` or `Ctrl-C`: then report unready,
@@ -202,6 +254,12 @@ impl Server {
     pub async fn run(self, public: SocketAddr) -> Result<(), ServerError> {
         let public = self.allowed(public)?;
         let ops = self.allowed(ops_address(public)?)?;
+        if self.dev_public {
+            tracing::warn!(
+                setting = %config::env_var(DEV_PUBLIC),
+                "dev-public: serving without sign-in on any address; for development only"
+            );
+        }
         let bind = |addr| async move {
             tokio::net::TcpListener::bind(addr).await.map_err(|e| ServerError::Bind(addr, e))
         };
@@ -339,5 +397,33 @@ mod tests {
         let v: serde_json::Value = serde_json::from_slice(&body).expect("json");
         assert_eq!(v["info"]["webhook"]["pending"], 3);
         assert_eq!(ask("/livez").await.expect("response").status(), StatusCode::OK);
+    }
+
+    #[test]
+    fn the_dev_switch_lifts_loopback_only_and_never_with_sign_in() {
+        let any = "0.0.0.0:8080".parse().expect("addr");
+        let server = || Server::new(crate::identity!(), Readiness::new(), Shutdown::new());
+        assert!(matches!(server().allowed(any), Err(ServerError::NotLoopback(_))));
+        assert_eq!(server().dev_public(true).expect("no sign-in").allowed(any).ok(), Some(any));
+        assert_eq!(server().dev_public(false).expect("off").allowed(any).ok(), None);
+        let signed = server().signed_in(Some(crate::auth::tests::sign_in()));
+        assert!(matches!(signed.dev_public(true), Err(ServerError::DevPublicWithSignIn)));
+        let said = ServerError::NotLoopback(any).to_string();
+        assert!(said.contains("NAMEPLATE_DEV_PUBLIC=true"), "{said}");
+    }
+
+    /// The switch on is never silent: `/readyz` says so (009-zusammenspiel/SR-006).
+    #[tokio::test]
+    async fn readyz_reports_the_dev_switch() {
+        let exposure = |server: Server| async move {
+            let r =
+                server.ops_router().oneshot(Request::get("/readyz").body(Body::empty()).expect("request"));
+            let body =
+                axum::body::to_bytes(r.await.expect("response").into_body(), 4096).await.expect("body");
+            serde_json::from_slice::<serde_json::Value>(&body).expect("json")["info"]["exposure"].clone()
+        };
+        let server = || Server::new(crate::identity!(), Readiness::new(), Shutdown::new());
+        assert_eq!(exposure(server().dev_public(true).expect("on")).await, "dev-public");
+        assert_eq!(exposure(server().dev_public(false).expect("off")).await, serde_json::Value::Null);
     }
 }

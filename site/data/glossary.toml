@@ -1,0 +1,113 @@
+# The glossary, both languages: docs/glossary.md and docs/glossary.de.md render it.
+
+[[term]]
+id = "eichfrist"
+see = "derivation"
+de = { term = "Eichfrist", d = "Der Zeitraum, in dem ein geeichtes Messgerät im geschäftlichen Verkehr verwendet werden darf. Die Länge steht in MessEV Anlage 7, Beginn und Ende in MessEV § 34; Fristen ab einem Jahr enden mit dem Ende des Kalenderjahres. Danach wird das Gerät nachgeeicht, per Stichprobe verlängert oder getauscht." }
+en = { term = "Eichfrist (verification period)", d = "The period during which a verified meter may be used for billing. Its length is set by MessEV Anlage 7, its start and end by MessEV § 34; periods of a year or more end at the end of the calendar year. Afterwards the meter is re-verified, extended by sampling, or replaced." }
+
+[[term]]
+id = "anlage-7"
+see = "derivation"
+de = { term = "Anlage 7 (MessEV)", d = "Die Tabelle der Eichfristen je Geräteart, z. B. Nr. 6.3 elektronische Elektrizitätszähler 8 Jahre, Nr. 5.5.1 Kaltwasserzähler 6 Jahre. Smart-Meter-Gateways (Nr. 6.8) sind nicht befristet." }
+en = { term = "Anlage 7 (Annex 7 of the MessEV)", d = "The table of verification periods by device kind, e.g. Nr. 6.3 electronic electricity meters 8 years, Nr. 5.5.1 cold water meters 6 years. Smart meter gateways (Nr. 6.8) have no period." }
+
+[[term]]
+id = "messeg"
+de = { term = "MessEG, MessEV", d = "Mess- und Eichgesetz und Mess- und Eichverordnung: das deutsche Eichrecht. Das MessEG verbietet, ein Gerät nach Ablauf der Eichfrist zu verwenden (§ 37 Abs. 1); die MessEV regelt die Fristen." }
+en = { term = "MessEG, MessEV", d = "The Measures and Verification Act and Ordinance: German legal metrology. The MessEG forbids using a meter after its period has run out (§ 37 Abs. 1); the MessEV sets the periods." }
+
+[[term]]
+id = "eichung"
+de = { term = "Eichung, Nacheichung", d = "Prüfung und Kennzeichnung eines Messgeräts durch die Eichbehörde oder eine staatlich anerkannte Prüfstelle. Die Nacheichung vor Ablauf lässt die neue Frist mit dem Ende der alten beginnen (MessEV § 34 Abs. 3)." }
+en = { term = "Eichung, Nacheichung (verification, re-verification)", d = "Testing and marking of a meter by the verification authority or a state-approved test body. A re-verification before the period ends starts the new period when the old one ends (MessEV § 34 Abs. 3)." }
+
+[[term]]
+id = "inverkehrbringen"
+de = { term = "Inverkehrbringen", d = "Das erste Bereitstellen eines neuen Messgeräts auf dem Markt nach Konformitätsbewertung. Mit ihm beginnt die erste Eichfrist." }
+en = { term = "Inverkehrbringen (placing on the market)", d = "The first making available of a new meter after conformity assessment. It starts the first period." }
+
+[[term]]
+id = "kennzeichnung"
+see = "derivation"
+de = { term = "Kennzeichnung", d = "Die Metrologie-Kennzeichnung auf dem Typenschild, z. B. „M19“: das Jahr, in dem die Konformität gekennzeichnet wurde. Ist nur sie bekannt, wird vermutet, dass das Gerät in diesem Jahr in Verkehr gebracht wurde (MessEV § 34 Abs. 2 Satz 2)." }
+en = { term = "Kennzeichnung (marking)", d = "The metrology marking on the nameplate, e.g. “M19”: the year the conformity was marked. When only the marking is known, the meter is presumed placed on the market in that year (MessEV § 34 Abs. 2 Satz 2)." }
+
+[[term]]
+id = "bauart"
+see = "register"
+de = { term = "Bauart", d = "Ein Gerätetyp eines Herstellers mit seiner Baumusterprüfbescheinigung, z. B. DE-10-MI003-…: MI003 ist der Anhang der Messgeräterichtlinie (MID) für Elektrizitätszähler, MI002 Gas, MI001 Wasser, MI004 Wärme. Die Bauart bestimmt die Zeile der Anlage 7." }
+en = { term = "Bauart (meter type)", d = "A manufacturer's meter type with its type-examination certificate, e.g. DE-10-MI003-…: MI003 is the annex of the Measuring Instruments Directive (MID) for electricity meters, MI002 gas, MI001 water, MI004 heat. The type determines the Annex 7 row." }
+
+[[term]]
+id = "eichbehoerde"
+de = { term = "Eichbehörde", d = "Die Landesbehörde, die das Eichrecht vollzieht: sie eicht, überwacht und entscheidet über Verlängerungen per Stichprobe. nameplate rechnet nach, die Eichbehörde entscheidet." }
+en = { term = "Eichbehörde (verification authority)", d = "The state authority that enforces legal metrology: it verifies, supervises and decides on extensions by sampling. nameplate computes; the Eichbehörde decides." }
+
+[[term]]
+id = "stichprobenverfahren"
+see = "sampling"
+de = { term = "Stichprobenverfahren (GM-VA SPV)", d = "Die Vollzugsanleitung der Eichbehörden, nach der ein Los gleichartiger Zähler seine Eichfrist verlängern kann, wenn eine Stichprobe die Prüfung besteht: Plan, Umfang, Annahmezahlen und Fristen." }
+en = { term = "Stichprobenverfahren (sampling procedure, GM-VA SPV)", d = "The authorities' guideline under which a lot of identical meters may extend its period when a sample passes the test: plan, sample size, acceptance numbers and deadlines." }
+
+[[term]]
+id = "los"
+see = "lots"
+de = { term = "Los, Losnummer", d = "Eine Gruppe gleichartiger Geräte (eine Bauart, dasselbe Fristende, dieselben früheren Verlängerungen), die gemeinsam per Stichprobe geprüft wird. Die bundeseinheitliche Losnummer hat die Form XXX XXXXX XX-XX (GM-VA SPV Anhang 7)." }
+en = { term = "Los, Losnummer (lot, lot number)", d = "A group of identical meters (one type, the same period end, the same prior extensions) tested together by sampling. The nationwide lot number has the form XXX XXXXX XX-XX (GM-VA SPV Anhang 7)." }
+
+[[term]]
+id = "messstellenbetreiber"
+de = { term = "Messstellenbetreiber (MSB)", d = "Wer Zähler einbaut, betreibt und wartet und dafür sorgt, dass sie geeicht sind. Grundzuständig ist meist der Verteilnetzbetreiber oder das Stadtwerk. nameplate ist das Register des Messstellenbetreibers." }
+en = { term = "Messstellenbetreiber (metering point operator, MSB)", d = "Whoever installs, runs and maintains the meters and keeps them verified; usually the distribution system operator or the municipal utility. nameplate is the metering point operator's register." }
+
+[[term]]
+id = "melo"
+see = "register"
+de = { term = "Messlokation (MeLo)", d = "Der Ort, an dem gemessen wird, mit einer bundesweit eindeutigen 33-stelligen ID (DE…). Ein Zähler wird an einer MeLo eingebaut; Wasser- und Wärmezähler sitzen oft an einem Standort ohne MeLo." }
+en = { term = "Messlokation, MeLo (metering location)", d = "The place where something is measured, with a nationwide unique 33-character ID (DE…). A meter is installed at a MeLo; water and heat meters often sit at a site without one." }
+
+[[term]]
+id = "sparte"
+de = { term = "Sparte", d = "Die Versorgungsart: Strom, Gas, Wasser, Wärme. In Abfragen `sparte:gas`." }
+en = { term = "Sparte (utility)", d = "The kind of supply: Strom (electricity), Gas, Wasser (water), Wärme (heat). In queries: `sparte:gas`." }
+
+[[term]]
+id = "imsys"
+de = { term = "iMSys, mME", d = "Ein intelligentes Messsystem (iMSys) ist eine moderne Messeinrichtung (mME, ein digitaler Zähler) mit einem Smart-Meter-Gateway. Den Rollout und seine Ankündigungsfristen regelt das Messstellenbetriebsgesetz (MsbG)." }
+en = { term = "iMSys, mME (smart metering system, modern metering device)", d = "An intelligent metering system (iMSys) is a modern metering device (mME, a digital meter) with a smart meter gateway. The Metering Point Operation Act (MsbG) governs the rollout and its notice periods." }
+
+[[term]]
+id = "smart-meter-gateway"
+see = "gateways"
+de = { term = "Smart-Meter-Gateway (SMGW)", d = "Die Kommunikationseinheit eines iMSys nach BSI TR-03109. Sie hat keine Eichfrist, aber ein TLS-Zertifikat aus der Smart-Metering-PKI (TR-03109-4); ist es abgelaufen, kann das Gateway nicht mehr verbinden." }
+en = { term = "Smart meter gateway (SMGW)", d = "The communication unit of an iMSys under BSI TR-03109. It has no verification period, but a TLS certificate from the smart metering PKI (TR-03109-4); once it has expired, the gateway can no longer connect." }
+
+[[term]]
+id = "gateway-administrator"
+see = "gateways"
+de = { term = "Gateway-Administrator", d = "Wer Smart-Meter-Gateways technisch betreibt: Zertifikate, Firmware, Kommunikation. In der Open Utility Stack ist das imsys; es meldet nameplate jeden Zustand eines Gateways." }
+en = { term = "Gateway administrator", d = "Whoever operates smart meter gateways technically: certificates, firmware, communication. In the Open Utility Stack that is imsys; it reports every state of a gateway to nameplate." }
+
+[[term]]
+id = "din-43863-5"
+de = { term = "DIN 43863-5 (Herstellerübergreifende Identifikationsnummer)", d = "Die Gerätenummer auf dem Typenschild, z. B. 1XMB0A61597890: Sparte (1 = Strom, E = Gateway), Herstellerkennung (FLAG, drei Buchstaben), Fabrikationsblock (zwei Hex-Ziffern), Seriennummer (acht Ziffern)." }
+en = { term = "DIN 43863-5 (manufacturer-independent identification number)", d = "The device number on the nameplate, e.g. 1XMB0A61597890: utility (1 = electricity, E = gateway), manufacturer code (FLAG, three letters), fabrication block (two hex digits), serial number (eight digits)." }
+
+[[term]]
+id = "befund"
+see = "findings"
+de = { term = "Befund", d = "Etwas, das du tun musst, aus den Fakten des Registers bei jedem Lesen hergeleitet und nie gespeichert: z. B. eingebaut nach Ablauf der Eichfrist. Ein Befund endet, wenn sich die Fakten ändern." }
+en = { term = "Befund (finding)", d = "Something you must act on, derived from the register's facts on every read and never stored: e.g. installed after the period ran out. A finding ends when the facts change." }
+
+[[term]]
+id = "stichtag"
+see = "register"
+de = { term = "Stichtag", d = "Der Tag, an dem etwas galt. Jeder Fakt im Register hat einen Stichtag; die Zeitreise zeigt den Bestand zu einem Stichtag." }
+en = { term = "Stichtag (as-of date)", d = "The day something was true. Every fact in the register has one; time travel shows the estate as of a day." }
+
+[[term]]
+id = "kenntnisstand"
+see = "register"
+de = { term = "Kenntnisstand", d = "Der Tag, an dem das Register einen Fakt erfuhr. Mit Stichtag und Kenntnisstand lässt sich zeigen, was galt und was man damals wusste." }
+en = { term = "Kenntnisstand (as-known date)", d = "The day the register learnt a fact. With both dates nameplate shows what was true and what was known at the time." }

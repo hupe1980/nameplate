@@ -341,7 +341,7 @@ async fn a_bauart_row_is_judged_against_its_devices_and_confirmed_as_a_correctio
         "the DIN numbers say gas"
     );
     let source = p["generated"]["source"].as_str().unwrap().to_owned();
-    assert_eq!(source, "ki:bauart:claude-test");
+    assert_eq!(source, "ai:bauart:claude-test");
     assert_eq!(facts(&db).await, before);
 
     // The person confirms the right row: one corrected fact, its source naming model and person.
@@ -357,7 +357,7 @@ async fn a_bauart_row_is_judged_against_its_devices_and_confirmed_as_a_correctio
         post(&app, "/api/v1/proposals/bauart/confirm", json!({"bauart": r.gas, "row": "5.6.2", "by": "mk"}))
             .await;
     assert_eq!(s, StatusCode::CREATED, "{c}");
-    assert_eq!(c["source"], "ki:bauart:claude-test:mk");
+    assert_eq!(c["source"], "ai:bauart:claude-test:mk");
     assert_eq!(facts(&db).await, before + 1);
     let (_, d) = send(&app, "GET", "/api/v1/devices/G-0", LOCAL, "application/json", vec![]).await;
     assert_eq!(
@@ -370,7 +370,7 @@ async fn a_bauart_row_is_judged_against_its_devices_and_confirmed_as_a_correctio
         .fetch_one(&mut *c)
         .await
         .unwrap();
-    assert_eq!(source, "ki:bauart:claude-test:mk", "the fact shows its source");
+    assert_eq!(source, "ai:bauart:claude-test:mk", "the fact shows its source");
 }
 
 #[tokio::test]
@@ -408,7 +408,7 @@ async fn a_plate_is_compared_field_by_field_only_by_a_processor() {
     )
     .await;
     assert_eq!(s, StatusCode::CREATED, "{c}");
-    assert_eq!(c["source"], "ki:typenschild:claude-test:mk");
+    assert_eq!(c["source"], "ai:nameplate:claude-test:mk");
     let (_, d) = send(&app, "GET", "/api/v1/devices/Z-1", LOCAL, "application/json", vec![]).await;
     assert_eq!((d["marking"].as_str(), d["received"].as_str()), (Some("M18"), Some("2020-02-01")), "{d}");
 }

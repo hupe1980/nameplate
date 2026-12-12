@@ -104,7 +104,7 @@ pub(crate) async fn freeze(
             refs.push(b.request.client_reference.clone());
             visits.push(i32::try_from(n).unwrap_or(i32::MAX));
             parts.push(i32::try_from(b.part).unwrap_or(i32::MAX));
-            docs.push(serde_json::to_string(&b.request).unwrap_or_default());
+            docs.push(serde_json::to_string(&crate::contract::Document::of(&b.request)).unwrap_or_default());
         }
     }
     sqlx::query(

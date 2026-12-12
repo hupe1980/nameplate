@@ -26,6 +26,7 @@ import { Head, Pending, SeverityBadge, toneOf } from "../design/parts.tsx";
 import { day, instant, month } from "../format/format.ts";
 import { t } from "../i18n/de.ts";
 import { details, kindOf } from "./describe.ts";
+import { Operation } from "./Gateways.tsx";
 
 const route = getRouteApi("/geraet/$key");
 
@@ -118,6 +119,7 @@ function Overview({ d }: { d: Device }) {
         <Plate d={d} />
         <Where d={d} />
       </div>
+      {d.operation && <Operation g={d.operation} />}
       <CheckPlate d={d} />
       {f.steps.length > 0 && <Why steps={f.steps} />}
     </>

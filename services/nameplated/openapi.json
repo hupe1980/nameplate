@@ -7,7 +7,7 @@
       "name": "MIT OR Apache-2.0",
       "identifier": "MIT OR Apache-2.0"
     },
-    "version": "0.4.0"
+    "version": "0.5.0"
   },
   "servers": [
     {
@@ -436,6 +436,70 @@
           },
           "503": {
             "description": "The database did not answer in time (`store-unavailable`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gateways": {
+      "get": {
+        "tags": [
+          "register"
+        ],
+        "summary": "The gateways imsys operates, beside the register.",
+        "description": "imsys's latest state per gateway, the device that carries its identification, and the\nmeters it hears with where the register has them. `checks` are the gateway Befunde on the\nStichtag; `counts` say how many each filter shows.",
+        "operationId": "listGateways",
+        "parameters": [
+          {
+            "name": "on",
+            "in": "query",
+            "description": "The Stichtag (`YYYY-MM-DD`; default: today in Berlin).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-12-12"
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "`all` (default), `unknown` (no device carries it), `certificate` (ends within 90\ndays or has ended), `silent` (no contact for over 14 days), `foreign` (hears a meter\ninstalled elsewhere).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "certificate"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The gateways",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GatewayList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed Stichtag (`date-invalid`) or filter (`filter-unknown`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer (`store-unavailable`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1958,7 +2022,7 @@
         "tags": [
           "proposals"
         ],
-        "summary": "Record a confirmed row or exemption: a `corrected` fact of the Bauart's\n`bauart-recorded`, source `ki:bauart:<model>:<handle>`. Every device of the Bauart\ngets its Frist from the rule.",
+        "summary": "Record a confirmed row or exemption: a `corrected` fact of the Bauart's\n`bauart-recorded`, source `ai:bauart:<model>:<handle>`. Every device of the Bauart\ngets its Frist from the rule.",
         "operationId": "confirmBauart",
         "requestBody": {
           "content": {
@@ -2137,7 +2201,7 @@
         "tags": [
           "proposals"
         ],
-        "summary": "Record a confirmed plate reading: a `corrected` fact of the device's\n`device-received` with the marking or serial read, source `ki:typenschild:<model>:<handle>`.",
+        "summary": "Record a confirmed plate reading: a `corrected` fact of the device's\n`device-received` with the marking or serial read, source `ai:nameplate:<model>:<handle>`.",
         "operationId": "confirmPlate",
         "requestBody": {
           "content": {
@@ -3269,7 +3333,7 @@
           "source": {
             "type": "string",
             "description": "Its source.",
-            "example": "ki:bauart:claude-sonnet-5-5:mk"
+            "example": "ai:bauart:claude-sonnet-5-5:mk"
           }
         }
       },
@@ -3501,6 +3565,17 @@
               "$ref": "#/components/schemas/HistoryEntry"
             },
             "description": "What happened, in record order, corrections beside what they correct."
+          },
+          "operation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GatewayRow",
+                "description": "For a gateway imsys operates, its latest state (only for now)."
+              }
+            ]
           }
         }
       },
@@ -3640,6 +3715,25 @@
           "done": {
             "type": "boolean",
             "description": "A removal, Eichung, retirement or disposal was recorded since the commit."
+          }
+        }
+      },
+      "DeviceRef": {
+        "type": "object",
+        "description": "A device, briefly.",
+        "required": [
+          "id",
+          "number"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Its id."
+          },
+          "number": {
+            "type": "string",
+            "description": "The operator's device number."
           }
         }
       },
@@ -3987,7 +4081,7 @@
           },
           "severity": {
             "type": "string",
-            "description": "`illegal` (a use against MessEG § 37), `data` (a fact is missing) or `deadline`.",
+            "description": "`illegal` (a use against MessEG § 37), `operation` (a gateway does not work), `data`\n(a fact is missing) or `deadline`.",
             "example": "illegal"
           },
           "title": {
@@ -4009,7 +4103,7 @@
           },
           "subject": {
             "type": "string",
-            "description": "`device` or `bauart`."
+            "description": "`device`, `bauart` or `gateway`."
           },
           "subjects": {
             "type": "integer",
@@ -4041,7 +4135,7 @@
       },
       "FindingSubject": {
         "type": "object",
-        "description": "One subject of a check: a device, or for `no-basis` a Bauart.",
+        "description": "One subject of a check: a device, for `no-basis` a Bauart, for `gateway-unknown` a gateway.",
         "required": [
           "label",
           "detail"
@@ -4062,6 +4156,14 @@
             ],
             "format": "uuid",
             "description": "The Bauart, for `no-basis`."
+          },
+          "gateway": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The gateway's identification as imsys reports it, for `gateway-unknown`.",
+            "example": "ETST0000000001"
           },
           "label": {
             "type": "string",
@@ -4278,6 +4380,202 @@
           }
         }
       },
+      "GatewayCounts": {
+        "type": "object",
+        "description": "How many gateways each filter shows.",
+        "required": [
+          "all",
+          "unknown",
+          "certificate",
+          "silent",
+          "foreign"
+        ],
+        "properties": {
+          "all": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Every gateway kept.",
+            "minimum": 0
+          },
+          "unknown": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Active, no device carries it.",
+            "minimum": 0
+          },
+          "certificate": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Certificate ends within 90 days or has ended.",
+            "minimum": 0
+          },
+          "silent": {
+            "type": "integer",
+            "format": "int64",
+            "description": "No contact for over 14 days.",
+            "minimum": 0
+          },
+          "foreign": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Hears a meter installed elsewhere.",
+            "minimum": 0
+          }
+        }
+      },
+      "GatewayList": {
+        "type": "object",
+        "description": "The gateways on a Stichtag.",
+        "required": [
+          "as_of",
+          "filter",
+          "items",
+          "counts"
+        ],
+        "properties": {
+          "as_of": {
+            "$ref": "#/components/schemas/AsOf",
+            "description": "As of."
+          },
+          "filter": {
+            "type": "string",
+            "description": "The filter applied."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GatewayRow"
+            },
+            "description": "The gateways, by identification."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/GatewayCounts",
+            "description": "How many each filter shows."
+          }
+        }
+      },
+      "GatewayRow": {
+        "type": "object",
+        "description": "One gateway as imsys last reported it.",
+        "required": [
+          "recipient",
+          "identification",
+          "active",
+          "revision",
+          "tr_edition",
+          "certificate_expires",
+          "received_at",
+          "meters",
+          "checks"
+        ],
+        "properties": {
+          "recipient": {
+            "type": "string",
+            "description": "imsys's key: the wake-up recipient, 18 hex digits.",
+            "example": "0e5453540000000001"
+          },
+          "identification": {
+            "type": "string",
+            "description": "The DIN 43863-5 identification as imsys gives it.",
+            "example": "ETST0000000001"
+          },
+          "device": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DeviceRef",
+                "description": "The device that carries it; none: „Gateway unbekannt“."
+              }
+            ]
+          },
+          "place": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where that device is installed on the Stichtag."
+          },
+          "active": {
+            "type": "boolean",
+            "description": "False once imsys retired it."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The inventory revision kept."
+          },
+          "tr_edition": {
+            "type": "string",
+            "description": "The TR-03109-1 edition: `1.1` or `2.0`."
+          },
+          "certificate_expires": {
+            "type": "string",
+            "description": "When its TLS certificate ends (RFC 3339)."
+          },
+          "last_contact": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it last answered."
+          },
+          "read_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When imsys last read its state."
+          },
+          "manufacturer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its manufacturer."
+          },
+          "firmware": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its firmware."
+          },
+          "firmware_update": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its firmware update process."
+          },
+          "clock_synchronized": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether it considers its clock valid."
+          },
+          "received_at": {
+            "type": "string",
+            "description": "When nameplate received this state."
+          },
+          "meters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeardMeter"
+            },
+            "description": "The meters it hears."
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The gateway Befunde that hold on the Stichtag, gravest first."
+          }
+        }
+      },
       "Generated": {
         "type": "object",
         "description": "The marking every proposal carries (Art. 50 KI-Verordnung).",
@@ -4299,7 +4597,49 @@
           "source": {
             "type": "string",
             "description": "The source a fact from it carries, before `:<handle>`.",
-            "example": "ki:bauart:claude-sonnet-5-5"
+            "example": "ai:bauart:claude-sonnet-5-5"
+          }
+        }
+      },
+      "HeardMeter": {
+        "type": "object",
+        "description": "A meter a gateway hears.",
+        "required": [
+          "identification",
+          "last_seen",
+          "elsewhere"
+        ],
+        "properties": {
+          "identification": {
+            "type": "string",
+            "description": "FLAG and serial, as the gateway names it.",
+            "example": "EMH12345678"
+          },
+          "last_seen": {
+            "type": "string",
+            "description": "When the gateway last received it."
+          },
+          "device": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DeviceRef",
+                "description": "The device with that FLAG and serial."
+              }
+            ]
+          },
+          "place": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where the register has it installed on the Stichtag."
+          },
+          "elsewhere": {
+            "type": "boolean",
+            "description": "Installed at another building than the gateway (another place when either has none)."
           }
         }
       },
@@ -6898,7 +7238,7 @@
     },
     {
       "name": "proposals",
-      "description": "KI-Vorschläge: a model proposes, a deterministic judge checks, a person commits. Only with `NAMEPLATE_MODEL`; without one every proposal is 501 `model-unconfigured` and nameplate is complete. Nothing is recorded but the two confirmations, each one `corrected` fact with the source `ki:<kind>:<model>:<handle>`. Every answer is marked as generated."
+      "description": "KI-Vorschläge: a model proposes, a deterministic judge checks, a person commits. Only with `NAMEPLATE_MODEL`; without one every proposal is 501 `model-unconfigured` and nameplate is complete. Nothing is recorded but the two confirmations, each one `corrected` fact with the source `ai:<kind>:<model>:<handle>`. Every answer is marked as generated."
     },
     {
       "name": "events",

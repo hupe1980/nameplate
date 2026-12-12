@@ -178,9 +178,40 @@ impl Store {
         &self.pool
     }
 
-    /// Apply [`SCHEMA`] through a connection of the owner role.
-    pub async fn apply_schema(owner_url: &nameplate_service::config::Secret) -> Result<()> {
-        Ok(nameplate_service::database::apply(owner_url, SCHEMA).await?)
+    /// Apply [`SCHEMA`] through a connection of the owner role, once: the schema's digest is
+    /// kept as the comment on `clock`, so a second run finds the same schema and leaves it
+    /// (`false`), and a database with another schema is refused rather than half changed.
+    pub async fn apply_schema(owner_url: &nameplate_service::config::Secret) -> Result<bool> {
+        use sha2::Digest as _;
+        use sqlx::Connection as _;
+        let digest =
+            format!("nameplate schema sha256:{}", crate::work_hook::hex(&sha2::Sha256::digest(SCHEMA)));
+        let mut c = PgConnection::connect(owner_url.expose()).await?;
+        let found: Option<Option<String>> = sqlx::query_scalar(
+            "SELECT obj_description(to_regclass('clock'), 'pg_class') WHERE to_regclass('clock') IS NOT NULL",
+        )
+        .fetch_optional(&mut c)
+        .await?;
+        let applied = match found {
+            None => {
+                sqlx::raw_sql(sqlx::AssertSqlSafe(SCHEMA)).execute(&mut c).await?;
+                sqlx::raw_sql(sqlx::AssertSqlSafe(format!("COMMENT ON TABLE clock IS '{digest}'")))
+                    .execute(&mut c)
+                    .await?;
+                true
+            }
+            Some(Some(d)) if d == digest => false,
+            Some(_) => {
+                return Err(crate::bulk::refused(
+                    "schema-other",
+                    "Die Datenbank trägt das Schema einer anderen Version. Ohne Migrationen: \
+                     leere sie und lege das Schema neu an."
+                        .into(),
+                ));
+            }
+        };
+        c.close().await?;
+        Ok(applied)
     }
 
     /// Record facts, all or none: the index of the first refused one on refusal.

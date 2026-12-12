@@ -1,38 +1,48 @@
 # nameplate
 
-> nameplate computes the Eichfrist (legal verification period) of utility meters in Germany (electricity, gas, water, heat) under MessEV § 34 and Anlage 7, and the sampling plan of a lot under GM-VA SPV. Every date names the provision that produces it and quotes it verbatim. It runs as a calculator in the browser (WebAssembly), a command line, a Rust library, and a self-hosted register (`nameplated`, PostgreSQL 18) with a web desk, a REST API, CloudEvents/Standard Webhooks and a read-only MCP server. Open source, MIT OR Apache-2.0. The site is in German; code and wire format are English. nameplate computes; the Eichbehörde decides.
+> nameplate computes the Eichfrist (legal verification period) of utility meters in Germany (electricity, gas, water, heat) under MessEV § 34 and Anlage 7, and the sampling plan of a lot under GM-VA SPV. Every date names the provision that produces it and quotes it verbatim. It runs as a calculator in the browser (WebAssembly), a command line, a Rust library, and a self-hosted register (`nameplated`, PostgreSQL 18) with a web desk, a REST API, CloudEvents/Standard Webhooks and a read-only MCP server, as a binary or a signed container image. Open source, MIT OR Apache-2.0. The site is in English (/) and German (/de/); the product's UI and statutory terms are German, code and wire format English. nameplate computes; the Eichbehörde decides.
 
 Key facts:
 
 - Electronic electricity meter: 8 years (Anlage 7 Nr. 6.3); Ferraris meter: 16 years (Nr. 6.1); cold and warm water meters: 6 years (Nr. 5.5.1, 5.5.2); heat meters: 6 years (Nr. 7.1); smart meter gateways: no period (Nr. 6.8).
 - Periods of a year or more end at the end of the calendar year in which they end arithmetically (MessEV § 34 Abs. 2 Satz 1). A meter marked "M19" is presumed placed on the market in 2019 (§ 34 Abs. 2 Satz 2), so an 8-year meter marked M19 may be used until 31.12.2027.
-- Befunde (findings) are derived on every read, never stored: installed after the Eichfrist ran out (MessEG § 37 Abs. 1 Satz 1 Nr. 1), installed after an early end (Nr. 2), the ERP states another Frist, no Fristbeginn known, a Bauart without a basis, installed and due within six months, a planned visit after the Frist. Each cites its rule verbatim and names a first action.
+- Befunde (findings) are derived on every read, never stored: fourteen checks over the register and the gateways' operation, most urgent first: installed after the Eichfrist ran out (MessEG § 37 Abs. 1 Satz 1 Nr. 1) or after an early end (Nr. 2), a gateway whose TLS certificate has ended or that has gone silent (BSI TR-03109-4, MsbG § 25), the ERP states another Frist, no Fristbeginn known, a Bauart without a basis, a work request that failed, a gateway the register does not know, a meter a gateway hears that the register has installed elsewhere, installed and due within six months, a planned visit after the Frist. Each cites its rule verbatim and names a first action.
 - One query grammar everywhere (desk, API `GET /api/v1/devices?q=`, `nameplated find`, MCP `find_devices`): `frist:2027 sparte:gas -hersteller:EMH`; spaces are and, commas or, `-` negates; a query it cannot read is refused with its position, never guessed.
 - Pläne (plans) turn a query into monthly visits under a capacity a person types, one visit per building across media; no optimiser. Scenarios side by side (bundled, separate, a second capacity), late devices with their risk days; iMSys plans keep MsbG § 37 Abs. 2 (notice plus three months). A committed plan is frozen and numbered (P-1); progress comes from the register (removal, Eichung, retirement or disposal after the commit).
 - Lose (lots) are formed from the register: installed devices of one Bauart whose Frist ends in the same year, with the same prior extensions. Each shows its latest safe test start under GM-VA SPV (given the Bundesland and the exchanges per working day), the sample plan, what was checked for homogeneity, a Losakte (CSV) for the test body, and takes the Bescheid once for all members (one `lot-extended` fact each).
+- Aufträge (work requests): a committed plan becomes work requests for the field service (TMF697), sent signed to a field platform such as fieldlink; signed outcomes come back as removal, receipt and installation facts in the register.
+- Gateways: imsys reports each smart meter gateway's whole state (certificate end, last contact, firmware, the meters it hears) as a signed event; nameplate keeps the latest and derives Befunde from it.
+- Runs as a signed container image `ghcr.io/hupe1980/nameplate-nameplated` (amd64, arm64; distroless, nonroot, SBOM, SLSA provenance, Sigstore attestation).
 - The register keeps facts on two time axes: the Stichtag (when it was true) and the Kenntnisstand (when the register learnt it). Facts are never changed; corrections cite the fact they correct.
 
 ## Docs
 
-- [Einstieg](https://hupe1980.github.io/nameplate/docs/einstieg/): run the register with 48,000 synthetic meters in five minutes
-- [Abfragen](https://hupe1980.github.io/nameplate/docs/abfragen/): the query grammar: keys frist, status, ist, sparte, zeile, hersteller, bauart, platz, befund, plan, los
+- [Getting started](https://hupe1980.github.io/nameplate/docs/getting-started/): run the register with 48,000 synthetic meters in five minutes
+- [Queries](https://hupe1980.github.io/nameplate/docs/queries/): the query grammar: keys frist, status, ist, sparte, zeile, hersteller, bauart, platz, befund, plan, los
 - [Register](https://hupe1980.github.io/nameplate/docs/register/): facts, identity, two time axes, corrections, the Frist of a device
-- [Befunde](https://hupe1980.github.io/nameplate/docs/befunde/): the eight checks, their rules, first actions and order
-- [Pläne](https://hupe1980.github.io/nameplate/docs/plaene/): plans: a query, a capacity per month, one visit per building, scenarios, commit, progress
-- [Lose](https://hupe1980.github.io/nameplate/docs/lose/): lots from the register: latest safe test start, sample, homogeneity, Losakte, Bescheid
-- [Herleitung](https://hupe1980.github.io/nameplate/docs/herleitung/): how an Eichfrist is derived, step by step, and where nameplate interprets
-- [Stichprobe](https://hupe1980.github.io/nameplate/docs/stichprobe/): the GM-VA SPV sampling procedure, plan and latest safe test start
-- [Abgleich](https://hupe1980.github.io/nameplate/docs/abgleich/): import an ERP export (CSV, SAP IS-U) through a profile: preview, commit as one change set, idempotent re-import; the ERP's Eichfrist is kept as a claim, never as a Frist
-- [KI-Vorschläge](https://hupe1980.github.io/nameplate/docs/ki/): a model proposes (question → query, profile for an export, Anlage 7 row, plate photo), nameplate judges, a person commits; what the model sees, Art. 50 marking, eval sets and gates, the Regelwächter
+- [Desk](https://hupe1980.github.io/nameplate/docs/desk/): the web desk: overview, devices, Befunde, plans, lots, gateways
+- [Findings](https://hupe1980.github.io/nameplate/docs/findings/): the fourteen checks, their rules, first actions and order
+- [Plans](https://hupe1980.github.io/nameplate/docs/plans/): plans: a query, a capacity per month, one visit per building, scenarios, commit, progress
+- [Work requests](https://hupe1980.github.io/nameplate/docs/work-requests/): work requests from a committed plan to the field service, signed outcomes back into the register; beside fieldlink
+- [Gateways](https://hupe1980.github.io/nameplate/docs/gateways/): imsys's gateway state: certificate, last contact, heard meters, the Befunde from them
+- [Lots](https://hupe1980.github.io/nameplate/docs/lots/): lots from the register: latest safe test start, sample, homogeneity, Losakte, Bescheid
+- [Glossary](https://hupe1980.github.io/nameplate/docs/glossary/): the German legal metrology terms (Eichfrist, Kennzeichnung, Bauart, Los, MeLo, iMSys) in English
+- [Derivation](https://hupe1980.github.io/nameplate/docs/derivation/): how an Eichfrist is derived, step by step, and where nameplate interprets
+- [Sampling](https://hupe1980.github.io/nameplate/docs/sampling/): the GM-VA SPV sampling procedure, plan and latest safe test start
+- [ERP import](https://hupe1980.github.io/nameplate/docs/erp-import/): import an ERP export (CSV, SAP IS-U) through a profile: preview, commit as one change set, idempotent re-import; the ERP's Eichfrist is kept as a claim, never as a Frist
+- [AI proposals](https://hupe1980.github.io/nameplate/docs/ai/): a model proposes (question → query, profile for an export, Anlage 7 row, plate photo), nameplate judges, a person commits; what the model sees, Art. 50 marking, eval sets and gates, the Regelwächter
 - [API](https://hupe1980.github.io/nameplate/docs/api/): REST API, OpenAPI 3.1, RFC 9457 problems, writing facts, proposals
-- [Ereignisse und Webhooks](https://hupe1980.github.io/nameplate/docs/ereignisse/): CloudEvents feed and Standard Webhooks
+- [Events and webhooks](https://hupe1980.github.io/nameplate/docs/events/): CloudEvents feed and Standard Webhooks
 - [MCP](https://hupe1980.github.io/nameplate/docs/mcp/): read-only tools for AI assistants
-- [Vertrag nameplate.rule/1](https://hupe1980.github.io/nameplate/docs/vertrag/): the JSON contract shared by browser, CLI and Rust
-- [Betrieb](https://hupe1980.github.io/nameplate/docs/betrieb/): settings, PostgreSQL roles, probes, logs, security
+- [Contract nameplate.rule/1](https://hupe1980.github.io/nameplate/docs/contract/): the JSON contract shared by browser, CLI and Rust
+- [Your own service](https://hupe1980.github.io/nameplate/docs/own-service/): build a Rust service beside nameplate with nameplate-service
+- [Operations](https://hupe1980.github.io/nameplate/docs/operations/): settings, PostgreSQL roles, container image, demo with fieldlink, probes, logs, security
+- [Sign-in](https://hupe1980.github.io/nameplate/docs/sign-in/): on the network: RFC 9068 access tokens from your identity provider, read and write scopes, RFC 9728 metadata
 
 ## Optional
 
-- [Rechner](https://hupe1980.github.io/nameplate/rechner/): the calculator in the browser
-- [Kommandozeile](https://hupe1980.github.io/nameplate/docs/kommandozeile/): every command of `nameplate` and `nameplated`
-- [Grenzen](https://hupe1980.github.io/nameplate/docs/grenzen/): what nameplate deliberately does not do
+- [Calculator](https://hupe1980.github.io/nameplate/calculator/): the calculator in the browser
+- [Command line](https://hupe1980.github.io/nameplate/docs/command-line/): every command of `nameplate` and `nameplated`
+- [Status and limits](https://hupe1980.github.io/nameplate/docs/limits/): what nameplate deliberately does not do
 - [Source](https://github.com/hupe1980/nameplate)
+- [Deutsche Fassung](https://hupe1980.github.io/nameplate/de/): the same site in German

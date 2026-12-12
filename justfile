@@ -13,7 +13,9 @@ wasm_built := "target/wasm32-unknown-unknown/wasm/nameplate_wasm.wasm"
 pg := "postgres://{role}:{role}@127.0.0.1:55434/nameplate"
 owner_url := replace(pg, "{role}", "nameplate_owner")
 app_url := replace(pg, "{role}", "nameplate_app")
-wasm_site := "site/static/rechner/nameplate.wasm"
+wasm_site := "site/static/wasm/nameplate.wasm"
+# imsys's signing key for `serve`'s hooks listener: development only, never reused.
+dev_gateway_secret := "whsec_zrjCnl7X/tMGZdKaZRWP+Dzl49P74vPZ"
 
 # 📋 List all recipes
 default:
@@ -67,7 +69,7 @@ doc:
 # 🧊 The browser module, copied where the calculator loads it
 wasm:
     cargo build -p nameplate-wasm --profile wasm --target wasm32-unknown-unknown
-    mkdir -p site/static/rechner
+    mkdir -p site/static/wasm
     cp {{wasm_built}} {{wasm_site}}
 
 # ⚖️ The module and the command line answer every golden case with the same bytes
@@ -114,9 +116,25 @@ schema:
 seed scale="1" on="2026-11-02":
     NAMEPLATE_DATABASE_URL={{app_url}} cargo run -q --release -p nameplated -- seed --scale {{scale}} --on {{on}}
 
-# 🖥️ The desk and its API at http://127.0.0.1:8080, on a fixed day for stable pictures
+# 🖥️ The desk and its API at http://127.0.0.1:8080, on a fixed day for stable pictures; imsys's hook at :8280
 serve today="2026-11-02": desk-build
-    NAMEPLATE_DATABASE_URL={{app_url}} cargo run -q -p nameplated -- serve --today {{today}}
+    NAMEPLATE_DATABASE_URL={{app_url}} NAMEPLATE_HOOKS_BIND=127.0.0.1:8280 NAMEPLATE_GATEWAY_HOOK_SECRET={{dev_gateway_secret}} cargo run -q -p nameplated -- serve --today {{today}}
+
+# 📡 imsys's gateway states, signed, to a running `just serve`: a certificate ending, a silent gateway, an unknown one
+gateway-example:
+    NAMEPLATE_GATEWAY_HOOK_SECRET={{dev_gateway_secret}} node scripts/gateway-example.mjs
+
+# 🚚 nameplate and fieldlink 0.5.0 side by side (Compose): desk :8080, fieldlink :8090
+demo:
+    docker compose -f deploy/demo/compose.yaml up -d --wait
+
+# 🚚 Stop the demo and drop its data
+demo-down:
+    docker compose -f deploy/demo/compose.yaml down -v
+
+# 🚚 Roadmap step 1 against `just demo`: plan, send, play the field, judge the outcome
+rehearsal:
+    node scripts/rehearsal.mjs
 
 # ✦ The desk with KI-Vorschläge from the eval sets' reference answers, at :8081 (no network)
 serve-ai today="2026-11-02": desk-build
@@ -125,7 +143,7 @@ serve-ai today="2026-11-02": desk-build
 # ✦ The eval sets regenerated (plate photos rendered) and scored; `model=1` scores NAMEPLATE_MODEL
 evals model="":
     node evals/make.mjs --plates
-    {{ if model == "" { "env -u NAMEPLATE_MODEL" } else { "" } }} cargo run -q --release -p nameplated -- eval alle
+    {{ if model == "" { "env -u NAMEPLATE_MODEL" } else { "" } }} cargo run -q --release -p nameplated -- eval all
 
 # ── The desk ─────────────────────────────────────────────────────────────────
 

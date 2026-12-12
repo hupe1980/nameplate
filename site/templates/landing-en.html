@@ -1,0 +1,150 @@
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow">German legal metrology, recomputable</p>
+      <h1>Every verification period of your meters.<br>Derived.</h1>
+      <p class="lede">nameplate computes the <em lang="de">Eichfrist</em>, the legal verification period, of every electricity, gas, water and heat meter in Germany under MessEV&nbsp;§&nbsp;34 and Annex&nbsp;7. Every date names the provision that produces it and quotes it verbatim: in your browser, in the register of your whole estate, and through an API for your systems.</p>
+      <p class="actions">
+        <a class="button primary" href="{{ get_url(path='@/calculator.md') | safe }}">Calculate an Eichfrist</a>
+        <a class="button" href="{{ get_url(path='@/docs/getting-started.md') | safe }}">Start the register</a>
+      </p>
+      <p class="hint">Open source, MIT or Apache-2.0. The calculator sends nothing; you run the register yourself.</p>
+    </div>
+    <figure class="plate" aria-label="Example: nameplate of an electronic meter">
+      <span class="screw" aria-hidden="true"></span><span class="screw" aria-hidden="true"></span><span class="screw" aria-hidden="true"></span><span class="screw" aria-hidden="true"></span>
+      <p class="plate-kicker">Anlage 7 Nr. 6.3 · 8 years</p>
+      <p class="plate-label">Electronic electricity meter</p>
+      <p class="plate-mark">M19</p>
+      <p class="plate-key">Eichfrist until</p>
+      <p class="plate-date">31 Dec 2027</p>
+      <figcaption>MessEV § 34 Abs. 2 Satz 1: periods of a year or more end only at the end of the year in which they end arithmetically. <span lang="de">„… endet diese bei Eichfristen, die mindestens ein Jahr betragen, erst mit dem Ende des Jahres, in dem die Frist rechnerisch endet."</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+{% include "proof.html" %}
+
+<section class="band" aria-labelledby="desk">
+  <div class="wrap">
+    <p class="eyebrow">The desk</p>
+    <h2 id="desk">Which meters fall due when, at a glance</h2>
+    <p class="lede">The <em lang="de">Fristenhorizont</em> shows the waves of your estate by meter type and year. One click opens the list, a second the device and its derivation. The desk speaks German, the language of the law it applies.</p>
+    {{<shot name="horizon" alt="Fristenhorizont of the sample utility Stadtwerke Musterstadt: 1,988 devices overdue, the largest wave in 2027" eager={true} />}}
+  </div>
+</section>
+
+<section class="wrap features" aria-labelledby="features">
+  <h2 id="features" class="sr">What nameplate does</h2>
+  <div class="feature">
+    <div class="feature-text">
+      <p class="eyebrow">Derivation</p>
+      <h3>A period nobody can check is a claim</h3>
+      <p>Every device lists the steps: the Annex 7 row, the marking on the nameplate, the start of the period, the end of the year. Each step names its section and quotes it verbatim. Where nameplate interprets rather than reads, it says <strong>Auslegung</strong> (interpretation).</p>
+      <p><a href="{{ get_url(path='@/docs/derivation.md') | safe }}">How nameplate computes →</a></p>
+    </div>
+    {{<shot name="device" alt="Device E-0005308: verification period expired on 31.12.2025, with nameplate, place of installation and derivation" />}}
+  </div>
+  <div class="feature flip">
+    <div class="feature-text">
+      <p class="eyebrow">Two time axes</p>
+      <h3>What was true, and what the register knew then</h3>
+      <p>Every fact carries two dates: when it was true (<em lang="de">Stichtag</em>) and when the register learnt it (<em lang="de">Kenntnisstand</em>). Nothing is overwritten; a correction names the fact it corrects, and the original stays visible. Drag the slider and the page shows the state of the past.</p>
+      <p><a href="{{ get_url(path='@/docs/register.md') | safe }}">The register →</a></p>
+    </div>
+    {{<shot name="device-life" alt="A device's history: a marking M16 corrected to M17, the original struck through" />}}
+  </div>
+  <div class="feature">
+    <div class="feature-text">
+      <p class="eyebrow">Findings</p>
+      <h3>What you must do, most urgent first</h3>
+      <p>Installed after the period ran out, ended early, no known start, the ERP computes otherwise, expired in stock, a smart meter gateway whose certificate has expired or that has been silent for two weeks: fourteen checks over the whole estate, each with its provision verbatim and the first action. Nothing is ticked off; a finding ends when the facts change.</p>
+      <p><a href="{{ get_url(path='@/docs/findings.md') | safe }}">The findings →</a></p>
+    </div>
+    {{<shot name="findings" alt="Findings of Stadtwerke Musterstadt: first the devices installed after their period ran out" />}}
+  </div>
+  <div class="feature flip">
+    <div class="feature-text">
+      <p class="eyebrow">Plans</p>
+      <h3>What is due, as visits per month</h3>
+      <p>A query, your team's capacity, one visit per building across all utilities. nameplate spreads the visits by due date, shows every device that would come too late, and computes scenarios side by side. On commit each visit becomes a work request for the field service; what comes back is recorded as removal and installation, with the new period.</p>
+      <p><a href="{{ get_url(path='@/docs/plans.md') | safe }}">Plans →</a></p>
+    </div>
+    {{<shot name="plan" alt="A plan for the gas meters due in 2027: 1,242 visits in five months, none after the period, with the scenarios below" />}}
+  </div>
+  <div class="feature">
+    <div class="feature-text">
+      <p class="eyebrow">Queries</p>
+      <h3>One line finds every device</h3>
+      <p><code>frist:2027 sparte:gas -ist:lager</code>: the same query on the desk, in the API, on the command line and for AI assistants. What nameplate cannot read, it refuses and points at the position, instead of guessing.</p>
+      <p><a href="{{ get_url(path='@/docs/queries.md') | safe }}">Queries →</a></p>
+    </div>
+    {{<shot name="devices" alt="Devices for the query frist:2027 ist:eingebaut -hersteller:EMH, with chips and list" />}}
+  </div>
+  <div class="feature flip">
+    <div class="feature-text">
+      <p class="eyebrow">AI proposals</p>
+      <h3>The model proposes, nameplate checks, you accept</h3>
+      <p>A nameplate photo, field by field against the register. A question that becomes a query. An unfamiliar ERP export for which the model writes a profile and nameplate re-reads the whole file. Every proposal is labelled and measured against fixed eval sets, and a model never computes a period. Without a model nothing is missing but the proposals.</p>
+      <p><a href="{{ get_url(path='@/docs/ai.md') | safe }}">AI proposals →</a></p>
+    </div>
+    {{<shot name="ai-plate" alt="A nameplate against the register: marking M22 on the plate, M24 in the register, and the period end each would give" />}}
+  </div>
+  <div class="feature">
+    <div class="feature-text">
+      <p class="eyebrow">Search</p>
+      <h3>⌘K finds every device and place</h3>
+      <p>Device number, serial number, DIN 43863-5 number, MeLo ID or your ERP's key: one field for all. The desk works entirely by keyboard and meets WCAG 2.2 AA, light and dark.</p>
+    </div>
+    {{<shot name="palette" alt="Command palette searching for DE9999" />}}
+  </div>
+</section>
+
+<section class="band" aria-labelledby="api">
+  <div class="wrap api-grid">
+    <div>
+      <p class="eyebrow">The interface is the product</p>
+      <h2 id="api">For your systems and your assistants</h2>
+      <ul class="ticks">
+        <li><strong>REST API</strong> with OpenAPI 3.1: query devices, findings, places, the horizon, plans and work requests, and write facts; with sign-in through your identity provider. <a href="{{ get_url(path='@/docs/api.md') | safe }}">API</a></li>
+        <li><strong>Events</strong> as CloudEvents, pulled as a feed or delivered as signed Standard Webhooks. <a href="{{ get_url(path='@/docs/events.md') | safe }}">Events</a></li>
+        <li><strong>MCP</strong> for AI assistants: read, with the same derivation, never write. <a href="{{ get_url(path='@/docs/mcp.md') | safe }}">MCP</a></li>
+        <li><strong>Work requests</strong> in the open contract work-request@1 (TMF697) to your field service system, outcomes signed back; try it with fieldlink in the demo. <a href="{{ get_url(path='@/docs/work-requests.md') | safe }}">Work requests</a></li>
+        <li><strong>Gateways</strong>: the operation of every smart meter gateway, reported signed by imsys, beside the register. <a href="{{ get_url(path='@/docs/gateways.md') | safe }}">Gateways</a></li>
+        <li><strong>One contract</strong> for the rule: the same bytes in the browser, on the command line and in Rust. <a href="{{ get_url(path='@/docs/contract.md') | safe }}">Contract</a></li>
+      </ul>
+    </div>
+<pre class="terminal" aria-label="Example: query a device through the API"><code><span class="prompt">$</span> curl -s localhost:8080/api/v1/devices/E-0005308 | jq .frist
+{
+  "status": "expired",
+  "last_day": "2025-12-31",
+  "period": "8 Jahre",
+  "row": "6.3",
+  "steps": [
+    { "text": "Elektronischer Elektrizitätszähler …",
+      "rule": "MessEV Anlage 7 Nr. 6.3",
+      "result": "8 Jahre" },
+    …
+  ]
+}</code></pre>
+  </div>
+</section>
+
+<section class="wrap ways" aria-labelledby="ways">
+  <h2 id="ways">Three ways, one answer</h2>
+  <ol class="cards three">
+    <li><a href="{{ get_url(path='@/calculator.md') | safe }}"><strong>In the browser</strong><span>One period, one lot, one lot number. The rule runs as WebAssembly on your device; nothing is sent.</span></a></li>
+    <li><a href="{{ get_url(path='@/docs/getting-started.md') | safe }}"><strong>In the register</strong><span>Your whole estate as facts in PostgreSQL. The desk, the API and MCP read the same derivation.</span></a></li>
+    <li><a href="{{ get_url(path='@/docs/command-line.md') | safe }}"><strong>On the command line</strong><span><code>nameplate eichfrist 6.3 M19</code>, for scripts and spot checks, and as a Rust library.</span></a></li>
+  </ol>
+</section>
+
+{% include "faq.html" %}
+
+<section class="wrap closing">
+  <h2>Try it with Stadtwerke Musterstadt</h2>
+  <p class="lede">48,000 invented meters with corrections, exchanges and lots, in three commands.</p>
+<pre class="terminal"><code><span class="prompt">$</span> docker compose up -d
+<span class="prompt">$</span> nameplated schema &amp;&amp; nameplated seed
+<span class="prompt">$</span> nameplated serve        <span class="comment"># http://127.0.0.1:8080</span></code></pre>
+  <p class="actions"><a class="button primary" href="{{ get_url(path='@/docs/getting-started.md') | safe }}">Get started</a></p>
+</section>

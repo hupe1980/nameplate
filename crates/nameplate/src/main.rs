@@ -129,7 +129,7 @@ struct EichfristArgs {
 
 #[derive(Args)]
 struct StichprobeArgs {
-    /// electricity-induction, electricity-electronic, zusatzeinrichtung, gas, wasser, waerme, waerme-teilgeraet
+    /// electricity-induction, electricity-electronic, auxiliary, gas, water, heat, heat-part
     #[arg(long, value_name = "GERÄT")]
     device: String,
     /// 4.1, 4.2 oder 4.3 (GM-VA SPV 4).

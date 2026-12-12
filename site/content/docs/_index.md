@@ -1,14 +1,18 @@
 +++
-title = "Dokumentation"
-description = "Wie nameplate rechnet, wie das Register Fakten führt, wie du es betreibst und anbindest."
+title = "Documentation"
+description = "How nameplate derives every Eichfrist, how the register keeps facts, and how you run it, connect it and build on it."
 sort_by = "weight"
 
 [extra]
-groups = ["Loslegen", "Verstehen", "Anbinden", "Betreiben"]
+groups = ["Get started", "Understand", "Integrate", "Operate"]
 +++
 
-nameplate ist die Regel aus dem Eichrecht als Code (MessEG, MessEV, GM-VA SPV) und ein
-Register, das sie auf deinen ganzen Bestand anwendet. Die Regel läuft überall: im
-[Rechner](@/rechner.md), auf der Kommandozeile, in Rust. Das Register `nameplated` führt
-deine Geräte als Fakten in PostgreSQL und zeigt sie auf dem Schreibtisch, über eine REST-API,
-als Ereignisse und für KI-Assistenten über MCP.
+nameplate is the rule of German legal metrology as code (MessEG, MessEV, GM-VA SPV) and a
+register that applies it to your whole meter estate. The rule runs everywhere: in the
+[calculator](@/calculator.md), on the command line, in Rust. The register `nameplated` keeps
+your devices as facts in PostgreSQL and shows them on the desk, through a REST API, as
+events and to AI assistants over MCP. New to German metering law? Start with the
+[glossary](@/docs/glossary.md).
+
+The product speaks German where the law does: the desk, the query words and the findings
+use the statutory terms. These pages explain each in English.

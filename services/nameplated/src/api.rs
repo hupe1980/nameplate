@@ -46,6 +46,7 @@ use crate::find::{After, Found};
 use crate::import::{self, Profiles, Report};
 use crate::store::{DeviceView, Store};
 
+pub mod gateways;
 pub mod lots;
 pub mod plans;
 pub mod proposals;
@@ -113,6 +114,7 @@ pub fn router(api: Api) -> Router {
         .route("/api/v1/work/{reference}", get(work::get_request))
         .route("/api/v1/work/{reference}/lines/{line}/settle", post(work::settle))
         .route("/api/v1/work/{reference}/lines/{line}/retry", post(work::retry))
+        .route("/api/v1/gateways", get(gateways::list))
         .route("/api/v1/lots", get(lots::list))
         .route("/api/v1/lots/{id}", get(lots::get_one))
         .route("/api/v1/lots/{id}/losakte.csv", get(lots::losakte))
@@ -635,13 +637,16 @@ pub struct RuleRef {
     pub wording: String,
 }
 
-/// One subject of a check: a device, or for `no-basis` a Bauart.
+/// One subject of a check: a device, for `no-basis` a Bauart, for `gateway-unknown` a gateway.
 #[derive(Debug, Serialize, ToSchema, JsonSchema)]
 pub struct FindingSubject {
     /// The device, for a check about devices.
     pub device: Option<Uuid>,
     /// The Bauart, for `no-basis`.
     pub bauart: Option<Uuid>,
+    /// The gateway's identification as imsys reports it, for `gateway-unknown`.
+    #[schema(example = "ETST0000000001")]
+    pub gateway: Option<String>,
     /// What it is, in German: the device number and Bauart, or the Bauart.
     pub label: String,
     /// The first day the check held for it.
@@ -661,7 +666,8 @@ pub struct FindingCheck {
     pub word: String,
     /// 1 for the gravest.
     pub rank: u8,
-    /// `illegal` (a use against MessEG § 37), `data` (a fact is missing) or `deadline`.
+    /// `illegal` (a use against MessEG § 37), `operation` (a gateway does not work), `data`
+    /// (a fact is missing) or `deadline`.
     #[schema(example = "illegal")]
     pub severity: String,
     /// What it finds, in German.
@@ -673,7 +679,7 @@ pub struct FindingCheck {
     /// The query that lists its devices.
     #[schema(example = "befund:überfällig")]
     pub query: String,
-    /// `device` or `bauart`.
+    /// `device`, `bauart` or `gateway`.
     pub subject: String,
     /// How many subjects.
     pub subjects: u64,
@@ -759,7 +765,34 @@ fn detail(c: Check, e: &Entry) -> String {
             Some(d) => format!("im Lager, vorzeitig beendet am {}", de(Some(d))),
             None => format!("im Lager, abgelaufen am {}", de(e.last)),
         },
+        Check::GatewayCertificateEnded => {
+            format!("Zertifikat abgelaufen am {}", de(e.gateway.map(|g| g.certificate_expires)))
+        }
+        Check::GatewayCertificateEnds => {
+            format!("Zertifikat endet am {}", de(e.gateway.map(|g| g.certificate_expires)))
+        }
+        Check::GatewaySilent => format!("letzter Kontakt am {}", de(e.gateway.and_then(|g| g.last_contact))),
+        Check::GatewayForeignMeter => format!(
+            "Gateway in {} hört einen Zähler, der anderswo eingebaut ist",
+            e.place.as_deref().unwrap_or("?")
+        ),
+        Check::GatewayUnknown => String::new(),
     }
+}
+
+/// A foreign meter's Befund names both places: the gateway's and each meter's (FR-020).
+async fn foreign_detail(api: &Api, on: Date, gateway: Uuid) -> Result<Option<String>, Problem> {
+    let rows = api.store.gateways(on, Some(gateway)).await.map_err(|e| failed(&e))?;
+    Ok(rows.first().map(|g| {
+        let at = |p: Option<&(String, Option<String>)>| p.map_or("?", |(p, _)| p.as_str()).to_owned();
+        let foreign: Vec<String> = g
+            .meters
+            .iter()
+            .filter(|m| m.elsewhere(g.place.as_ref()))
+            .map(|m| format!("{}{} (eingebaut in {})", m.heard.flag, m.heard.serial, at(m.place.as_ref())))
+            .collect();
+        format!("Gateway in {} hört {}", at(g.place.as_ref()), foreign.join(", "))
+    }))
 }
 
 /// The Befunde on the Stichtag of `p`.
@@ -782,6 +815,18 @@ pub async fn read_findings(api: &Api, p: &OnParam) -> Answer<Findings> {
         let c = t.check;
         let oldest = match (t.subjects, c) {
             (0, _) => Vec::new(),
+            (_, Check::GatewayUnknown) => t
+                .gateways
+                .iter()
+                .map(|g| FindingSubject {
+                    device: None,
+                    bauart: None,
+                    gateway: Some(g.clone()),
+                    label: format!("Gateway {g}"),
+                    since: iso(t.since),
+                    detail: "von imsys betrieben, im Register nicht vorhanden".to_owned(),
+                })
+                .collect(),
             (_, Check::NoBasis) => api
                 .store
                 .bauarten_without_basis(ctx.on, 3)
@@ -791,23 +836,32 @@ pub async fn read_findings(api: &Api, p: &OnParam) -> Answer<Findings> {
                 .map(|b| FindingSubject {
                     device: None,
                     bauart: Some(b.id),
+                    gateway: None,
                     label: format!("{} {}", b.flag, b.designation),
                     since: iso(b.since),
                     detail: format!("{} Geräte im Bestand", b.devices),
                 })
                 .collect(),
-            _ => t
-                .oldest
-                .iter()
-                .filter_map(|id| lines.get(id))
-                .map(|f| FindingSubject {
-                    device: Some(f.entry.id),
-                    bauart: None,
-                    label: format!("{} · {} {}", f.entry.number, f.entry.flag, f.entry.designation),
-                    since: iso(c.since(&f.entry, ctx.on)),
-                    detail: detail(c, &f.entry),
-                })
-                .collect(),
+            _ => {
+                let mut out = Vec::new();
+                for f in t.oldest.iter().filter_map(|id| lines.get(id)) {
+                    let d = if c == Check::GatewayForeignMeter {
+                        foreign_detail(api, ctx.on, f.entry.id).await?
+                    } else {
+                        None
+                    };
+                    let d = d.unwrap_or_else(|| detail(c, &f.entry));
+                    out.push(FindingSubject {
+                        device: Some(f.entry.id),
+                        bauart: None,
+                        gateway: None,
+                        label: format!("{} · {} {}", f.entry.number, f.entry.flag, f.entry.designation),
+                        since: iso(c.since(&f.entry, ctx.on)),
+                        detail: d,
+                    });
+                }
+                out
+            }
         };
         let rule = c.rule();
         checks.push(FindingCheck {
@@ -822,6 +876,7 @@ pub async fn read_findings(api: &Api, p: &OnParam) -> Answer<Findings> {
             subject: match c.subject() {
                 SubjectKind::Device => "device",
                 SubjectKind::Bauart => "bauart",
+                SubjectKind::Gateway => "gateway",
             }
             .to_owned(),
             subjects: t.subjects,
@@ -877,6 +932,8 @@ pub struct DeviceAnswer {
     pub lot: Option<String>,
     /// What happened, in record order, corrections beside what they correct.
     pub history: Vec<HistoryEntry>,
+    /// For a gateway imsys operates, its latest state (only for now).
+    pub operation: Option<gateways::GatewayRow>,
 }
 
 /// A device's visit in a committed plan, with the plan.
@@ -1068,15 +1125,24 @@ pub async fn read_device(api: &Api, key: &str, d: &Dates) -> Answer<DeviceAnswer
     match view {
         Some(v) => {
             // The ERP's claim is current; a view of the past is judged without it.
-            let (claim, plans, note) = match ctx.known_at {
+            let (claim, plans, note, gateway) = match ctx.known_at {
                 None => (
                     api.store.claim(v.device.id).await.map_err(|e| failed(&e))?,
                     api.store.device_plans(v.device.id).await.map_err(|e| failed(&e))?,
                     api.store.work_note(v.device.id).await.map_err(|e| failed(&e))?,
+                    api.store
+                        .gateways(ctx.on, Some(v.device.id))
+                        .await
+                        .map_err(|e| failed(&e))?
+                        .into_iter()
+                        .next(),
                 ),
-                Some(_) => (None, Vec::new(), None),
+                Some(_) => (None, Vec::new(), None, None),
             };
-            Ok(device_answer(&ctx, &v, claim, &plans, note))
+            let mut answer =
+                device_answer(&ctx, &v, claim, &plans, note, gateway.as_ref().and_then(gateways::ops));
+            answer.operation = gateway.map(|g| gateways::row(&g, ctx.on));
+            Ok(answer)
         }
         None if ctx.known_at.is_some() => Err(problem(
             StatusCode::NOT_FOUND,
@@ -1110,23 +1176,8 @@ fn device_findings(entry: &Entry, on: Date) -> Vec<DeviceFinding> {
         .collect()
 }
 
-fn device_answer(
-    ctx: &Ctx,
-    v: &DeviceView,
-    claim: Option<(ErpFrist, Date)>,
-    plans: &[crate::plans::DevicePlan],
-    work_note: Option<Date>,
-) -> DeviceAnswer {
-    let entry = Entry {
-        erp: claim,
-        plans: plans.iter().map(|p| p.planned).collect(),
-        work_note,
-        ..Entry::of(&v.device, &v.bauart, Some(&v.frist), ctx.on)
-    };
-    let findings = device_findings(&entry, ctx.on);
-    let d = &v.device;
-    let i = &d.identity;
-    let e = v.frist.eichfrist.as_ref();
+/// A device's facts, each with its newest correction.
+fn history(v: &DeviceView) -> Vec<HistoryEntry> {
     let mut latest: std::collections::HashMap<Uuid, &nameplate_core::register::Fact> =
         std::collections::HashMap::new();
     for f in &v.facts {
@@ -1134,8 +1185,7 @@ fn device_answer(
             latest.insert(*corrects, f);
         }
     }
-    let history = v
-        .facts
+    v.facts
         .iter()
         .filter(|f| !matches!(f.content, Content::Corrected { .. }))
         .map(|f| HistoryEntry {
@@ -1155,8 +1205,31 @@ fn device_answer(
                 },
             }),
         })
-        .collect();
+        .collect()
+}
+
+fn device_answer(
+    ctx: &Ctx,
+    v: &DeviceView,
+    claim: Option<(ErpFrist, Date)>,
+    plans: &[crate::plans::DevicePlan],
+    work_note: Option<Date>,
+    gateway: Option<nameplate_core::query::GatewayOps>,
+) -> DeviceAnswer {
+    let entry = Entry {
+        erp: claim,
+        plans: plans.iter().map(|p| p.planned).collect(),
+        work_note,
+        gateway,
+        ..Entry::of(&v.device, &v.bauart, Some(&v.frist), ctx.on)
+    };
+    let findings = device_findings(&entry, ctx.on);
+    let d = &v.device;
+    let i = &d.identity;
+    let e = v.frist.eichfrist.as_ref();
+    let history = history(v);
     DeviceAnswer {
+        operation: None,
         as_of: ctx.as_of(),
         id: d.id,
         number: i.number.clone(),
@@ -1839,7 +1912,7 @@ async fn commit_import(
     servers((url = "http://127.0.0.1:8080", description = "The default loopback address")),
     paths(horizon, devices, findings, device, place, search, record_facts, profiles, preview_import, commit_import,
           plans::list, plans::preview, plans::create, plans::get_one, plans::change, plans::delete, plans::commit,
-          plans::withdraw, work::plan_work, work::get_request, work::settle, work::retry, lots::list, lots::get_one, lots::losakte, lots::bescheid, proposals::capabilities, proposals::query, proposals::profile, proposals::bauart,
+          plans::withdraw, work::plan_work, work::get_request, work::settle, work::retry, gateways::list, lots::list, lots::get_one, lots::losakte, lots::bescheid, proposals::capabilities, proposals::query, proposals::profile, proposals::bauart,
           proposals::confirm_bauart, proposals::plate, proposals::confirm_plate, crate::feed::events),
     components(schemas(Problem)),
     tags(
@@ -1860,7 +1933,7 @@ async fn commit_import(
         (name = "proposals", description = "KI-Vorschläge: a model proposes, a deterministic judge checks, a person \
             commits. Only with `NAMEPLATE_MODEL`; without one every proposal is 501 `model-unconfigured` and nameplate \
             is complete. Nothing is recorded but the two confirmations, each one `corrected` fact with the source \
-            `ki:<kind>:<model>:<handle>`. Every answer is marked as generated."),
+            `ai:<kind>:<model>:<handle>`. Every answer is marked as generated."),
         (name = "events", description = "What the register emits, as CloudEvents 1.0: `de.nameplate.fact.recorded` for every \
             recorded fact, `de.nameplate.frist.changed` when a device's due day, last day or status moved. Read here as a \
             feed, or pushed as Standard Webhooks when `NAMEPLATE_WEBHOOK_URL` is set.")

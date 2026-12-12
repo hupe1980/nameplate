@@ -17,6 +17,9 @@ export interface paths {
   "/api/v1/findings": {
     get: operations["listFindings"];
   };
+  "/api/v1/gateways": {
+    get: operations["listGateways"];
+  };
   "/api/v1/horizon": {
     get: operations["getHorizon"];
   };
@@ -355,6 +358,7 @@ export interface components {
       lot?: string | null | undefined;
       /** What happened, in record order, corrections beside what they correct. */
       history: (components["schemas"]["HistoryEntry"])[];
+      operation?: null | components["schemas"]["GatewayRow"] | undefined;
     };
     /** One Befund of a device. */
     DeviceFinding: {
@@ -402,6 +406,13 @@ export interface components {
       month?: string | null | undefined;
       /** A removal, Eichung, retirement or disposal was recorded since the commit. */
       done: boolean;
+    };
+    /** A device, briefly. */
+    DeviceRef: {
+      /** Its id. */
+      id: string;
+      /** The operator's device number. */
+      number: string;
     };
     /** A device's state on a day. */
     DeviceStatus: "valid" | "expiring" | "expired" | "ended-early" | "no-frist";
@@ -505,7 +516,8 @@ export interface components {
       word: string;
       /** 1 for the gravest. */
       rank: number;
-      /** `illegal` (a use against MessEG § 37), `data` (a fact is missing) or `deadline`. */
+      /** `illegal` (a use against MessEG § 37), `operation` (a gateway does not work), `data`
+(a fact is missing) or `deadline`. */
       severity: string;
       /** What it finds, in German. */
       title: string;
@@ -515,7 +527,7 @@ export interface components {
       action: string;
       /** The query that lists its devices. */
       query: string;
-      /** `device` or `bauart`. */
+      /** `device`, `bauart` or `gateway`. */
       subject: string;
       /** How many subjects. */
       subjects: number;
@@ -526,12 +538,14 @@ export interface components {
       /** The oldest subjects, at most three. */
       oldest: (components["schemas"]["FindingSubject"])[];
     };
-    /** One subject of a check: a device, or for `no-basis` a Bauart. */
+    /** One subject of a check: a device, for `no-basis` a Bauart, for `gateway-unknown` a gateway. */
     FindingSubject: {
       /** The device, for a check about devices. */
       device?: string | null | undefined;
       /** The Bauart, for `no-basis`. */
       bauart?: string | null | undefined;
+      /** The gateway's identification as imsys reports it, for `gateway-unknown`. */
+      gateway?: string | null | undefined;
       /** What it is, in German: the device number and Bauart, or the Bauart. */
       label: string;
       /** The first day the check held for it. */
@@ -602,6 +616,66 @@ export interface components {
       /** With the marking read. */
       plate?: string | null | undefined;
     };
+    /** How many gateways each filter shows. */
+    GatewayCounts: {
+      /** Every gateway kept. */
+      all: number;
+      /** Active, no device carries it. */
+      unknown: number;
+      /** Certificate ends within 90 days or has ended. */
+      certificate: number;
+      /** No contact for over 14 days. */
+      silent: number;
+      /** Hears a meter installed elsewhere. */
+      foreign: number;
+    };
+    /** The gateways on a Stichtag. */
+    GatewayList: {
+      /** As of. */
+      as_of: components["schemas"]["AsOf"];
+      /** The filter applied. */
+      filter: string;
+      /** The gateways, by identification. */
+      items: (components["schemas"]["GatewayRow"])[];
+      /** How many each filter shows. */
+      counts: components["schemas"]["GatewayCounts"];
+    };
+    /** One gateway as imsys last reported it. */
+    GatewayRow: {
+      /** imsys's key: the wake-up recipient, 18 hex digits. */
+      recipient: string;
+      /** The DIN 43863-5 identification as imsys gives it. */
+      identification: string;
+      device?: null | components["schemas"]["DeviceRef"] | undefined;
+      /** Where that device is installed on the Stichtag. */
+      place?: string | null | undefined;
+      /** False once imsys retired it. */
+      active: boolean;
+      /** The inventory revision kept. */
+      revision: number;
+      /** The TR-03109-1 edition: `1.1` or `2.0`. */
+      tr_edition: string;
+      /** When its TLS certificate ends (RFC 3339). */
+      certificate_expires: string;
+      /** When it last answered. */
+      last_contact?: string | null | undefined;
+      /** When imsys last read its state. */
+      read_at?: string | null | undefined;
+      /** Its manufacturer. */
+      manufacturer?: string | null | undefined;
+      /** Its firmware. */
+      firmware?: string | null | undefined;
+      /** Its firmware update process. */
+      firmware_update?: string | null | undefined;
+      /** Whether it considers its clock valid. */
+      clock_synchronized?: boolean | null | undefined;
+      /** When nameplate received this state. */
+      received_at: string;
+      /** The meters it hears. */
+      meters: (components["schemas"]["HeardMeter"])[];
+      /** The gateway Befunde that hold on the Stichtag, gravest first. */
+      checks: (string)[];
+    };
     /** The marking every proposal carries (Art. 50 KI-Verordnung). */
     Generated: {
       /** The model that made it. */
@@ -610,6 +684,18 @@ export interface components {
       disclosure: string;
       /** The source a fact from it carries, before `:<handle>`. */
       source: string;
+    };
+    /** A meter a gateway hears. */
+    HeardMeter: {
+      /** FLAG and serial, as the gateway names it. */
+      identification: string;
+      /** When the gateway last received it. */
+      last_seen: string;
+      device?: null | components["schemas"]["DeviceRef"] | undefined;
+      /** Where the register has it installed on the Stichtag. */
+      place?: string | null | undefined;
+      /** Installed at another building than the gateway (another place when either has none). */
+      elsewhere: boolean;
     };
     /** One fact in a device's history. */
     HistoryEntry: {
@@ -1561,6 +1647,32 @@ export interface operations {
       200: {
         headers: { [name: string]: unknown };
         content: { "application/json": components["schemas"]["Findings"] };
+      };
+      400: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+      503: {
+        headers: { [name: string]: unknown };
+        content: { "application/problem+json": components["schemas"]["Problem"] };
+      };
+    };
+  };
+  listGateways: {
+    parameters: {
+      query?: {
+        on?: string | undefined;
+        filter?: string | undefined;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: { [name: string]: unknown };
+        content: { "application/json": components["schemas"]["GatewayList"] };
       };
       400: {
         headers: { [name: string]: unknown };

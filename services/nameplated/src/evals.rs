@@ -28,26 +28,26 @@ pub type Reference = Scripted;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Set {
     /// Questions → queries.
-    Fragen,
+    Questions,
     /// Type designations → Anlage 7 rows.
     Bauarten,
     /// ERP export dialects → profiles.
-    Dialekte,
+    Dialects,
     /// Plate photos → fields.
-    Typenschilder,
+    Nameplates,
 }
 
 impl Set {
     /// Every set.
-    pub const ALL: [Self; 4] = [Self::Fragen, Self::Bauarten, Self::Dialekte, Self::Typenschilder];
+    pub const ALL: [Self; 4] = [Self::Questions, Self::Bauarten, Self::Dialects, Self::Nameplates];
 
     /// Its folder under `evals/`, and its name on the command line.
     pub const fn name(self) -> &'static str {
         match self {
-            Self::Fragen => "fragen",
+            Self::Questions => "questions",
             Self::Bauarten => "bauarten",
-            Self::Dialekte => "dialekte",
-            Self::Typenschilder => "typenschilder",
+            Self::Dialects => "dialects",
+            Self::Nameplates => "nameplates",
         }
     }
 
@@ -59,19 +59,19 @@ impl Set {
     /// The gate in per cent, per set.
     pub const fn gate(self) -> f64 {
         match self {
-            Self::Fragen => 90.0,
-            Self::Bauarten | Self::Typenschilder => 95.0,
-            Self::Dialekte => 99.0,
+            Self::Questions => 90.0,
+            Self::Bauarten | Self::Nameplates => 95.0,
+            Self::Dialects => 99.0,
         }
     }
 
     /// What is counted.
     const fn unit(self) -> &'static str {
         match self {
-            Self::Fragen => "Fragen als dieselbe Abfrage",
+            Self::Questions => "Fragen als dieselbe Abfrage",
             Self::Bauarten => "Bauarten mit derselben Zeile, Ausnahme oder Rückfrage",
-            Self::Dialekte => "Zeilen gleich gelesen",
-            Self::Typenschilder => "im schwächsten Feld richtig gelesen",
+            Self::Dialects => "Zeilen gleich gelesen",
+            Self::Nameplates => "im schwächsten Feld richtig gelesen",
         }
     }
 }
@@ -108,13 +108,13 @@ pub fn cases(dir: &Path, set: Set) -> Result<Vec<Case>, String> {
 }
 
 fn photo(dir: &Path, c: &Case) -> PathBuf {
-    dir.join(Set::Typenschilder.name()).join(c.input["image"].as_str().unwrap_or_default())
+    dir.join(Set::Nameplates.name()).join(c.input["image"].as_str().unwrap_or_default())
 }
 
 fn photo_missing(dir: &Path) -> String {
     format!(
         "Die Fotos der Typenschilder fehlen unter {}: node evals/make.mjs --plates rendert sie.",
-        dir.join(Set::Typenschilder.name()).join("img").display()
+        dir.join(Set::Nameplates.name()).join("img").display()
     )
 }
 
@@ -124,7 +124,7 @@ fn needles(dir: &Path, set: Set, cases: &[Case]) -> Result<Vec<String>, String> 
         .iter()
         .map(|c| match (&c.needle, set) {
             (Some(n), _) => Ok(n.clone()),
-            (None, Set::Typenschilder) => {
+            (None, Set::Nameplates) => {
                 std::fs::read(photo(dir, c)).map(|b| hex(&Sha256::digest(b))).map_err(|_| photo_missing(dir))
             }
             (None, _) => Err(format!("{}: ohne needle", c.id)),
@@ -164,9 +164,7 @@ impl Scripted {
     pub fn load(dir: &Path) -> Result<Self, String> {
         let sets: Vec<Set> = Set::ALL
             .into_iter()
-            .filter(|&s| {
-                s != Set::Typenschilder || needles(dir, s, &cases(dir, s).unwrap_or_default()).is_ok()
-            })
+            .filter(|&s| s != Set::Nameplates || needles(dir, s, &cases(dir, s).unwrap_or_default()).is_ok())
             .collect();
         stand_in(dir, &sets, false)
     }
@@ -252,15 +250,15 @@ pub async fn run(model: &Model, dir: &Path, set: Set, today: Date) -> Result<Sco
     let cases = cases(dir, set)?;
     let mut score = Score::new(set);
     match set {
-        Set::Fragen => fragen(model, &cases, today, &mut score).await?,
+        Set::Questions => questions(model, &cases, today, &mut score).await?,
         Set::Bauarten => bauarten(model, &cases, &mut score).await?,
-        Set::Dialekte => dialekte(model, dir, &cases, &mut score).await?,
-        Set::Typenschilder => typenschilder(model, dir, &cases, &mut score).await?,
+        Set::Dialects => dialects(model, dir, &cases, &mut score).await?,
+        Set::Nameplates => nameplates(model, dir, &cases, &mut score).await?,
     }
     Ok(score)
 }
 
-async fn fragen(model: &Model, cases: &[Case], today: Date, score: &mut Score) -> Result<(), String> {
+async fn questions(model: &Model, cases: &[Case], today: Date, score: &mut Score) -> Result<(), String> {
     for c in cases {
         score.total += 1;
         let reference = c.reference["query"].as_str().unwrap_or_default();
@@ -310,10 +308,10 @@ async fn bauarten(model: &Model, cases: &[Case], score: &mut Score) -> Result<()
     Ok(())
 }
 
-async fn dialekte(model: &Model, dir: &Path, cases: &[Case], score: &mut Score) -> Result<(), String> {
+async fn dialects(model: &Model, dir: &Path, cases: &[Case], score: &mut Score) -> Result<(), String> {
     let standard = Profile::built_in("standard").ok_or("Das Profil standard fehlt.")?;
     for c in cases {
-        let file = dir.join(Set::Dialekte.name()).join(c.input["file"].as_str().unwrap_or_default());
+        let file = dir.join(Set::Dialects.name()).join(c.input["file"].as_str().unwrap_or_default());
         let bytes = std::fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?;
         let reference_toml = c.reference["toml"].as_str().unwrap_or_default();
         let reference =
@@ -343,7 +341,7 @@ async fn dialekte(model: &Model, dir: &Path, cases: &[Case], score: &mut Score) 
     Ok(())
 }
 
-async fn typenschilder(model: &Model, dir: &Path, cases: &[Case], score: &mut Score) -> Result<(), String> {
+async fn nameplates(model: &Model, dir: &Path, cases: &[Case], score: &mut Score) -> Result<(), String> {
     const FIELDS: [&str; 6] = ["flag", "designation", "serial", "marking", "approval", "din"];
     let mut right = [0usize; 6];
     for c in cases {
@@ -435,7 +433,7 @@ mod tests {
         let dir = dir();
         let sets: Vec<Set> = Set::ALL
             .into_iter()
-            .filter(|&s| s != Set::Typenschilder || needles(&dir, s, &cases(&dir, s).unwrap()).is_ok())
+            .filter(|&s| s != Set::Nameplates || needles(&dir, s, &cases(&dir, s).unwrap()).is_ok())
             .collect();
         for set in sets {
             let good = run(&reference(&dir, &[set], false).unwrap(), &dir, set, today()).await.unwrap();
@@ -450,7 +448,7 @@ mod tests {
         let dir = dir();
         let n = |s| cases(&dir, s).unwrap().len();
         assert_eq!(
-            (n(Set::Fragen), n(Set::Bauarten), n(Set::Dialekte), n(Set::Typenschilder)),
+            (n(Set::Questions), n(Set::Bauarten), n(Set::Dialects), n(Set::Nameplates)),
             (200, 500, 5, 300)
         );
     }

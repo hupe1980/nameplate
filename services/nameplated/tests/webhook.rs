@@ -64,7 +64,12 @@ async fn every_event_arrives_in_order_signed_and_again_after_a_500() {
     let outbox = db.store.events(0, 100).await.unwrap();
     assert_eq!(outbox.len(), 3, "bauart, device, its Frist");
 
-    let mut hook = Webhook::new(&format!("http://{addr}/hooks/nameplate"), SECRET).unwrap();
+    let mut hook = Webhook::new(
+        &format!("http://{addr}/hooks/nameplate"),
+        SECRET,
+        &nameplated::delivery::AllowHosts::default(),
+    )
+    .unwrap();
     hook.backoff = Backoff { first: Duration::from_millis(50), cap: Duration::from_millis(200) };
     let (readiness, shutdown) = (Readiness::new().expecting("postgres"), Shutdown::new());
     readiness.up("postgres");

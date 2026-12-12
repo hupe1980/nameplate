@@ -14,14 +14,22 @@
 //! | [`model`] | the model at the edges: the configured provider behind a gate |
 //! | [`proposals`] | what a model proposes, asked and judged per kind |
 //! | [`evals`] | the eval sets, their reference stand-in and the scorer |
+//! | [`contract`] | the stack's contract `work-request@1`: its name, dataschema and checks |
+//! | [`work`], [`work_send`] | a plan's visits as work requests, sent to the field |
+//! | [`hooks`] | the hooks listener: [`work_hook`] (the field's outcomes), [`gateway_hook`] (imsys) |
+//! | [`gateway`] | the gateways' operating state from imsys, beside the register |
 
 pub mod api;
 mod bulk;
 pub mod confirm;
+pub mod contract;
 pub mod delivery;
 pub mod evals;
 pub mod feed;
 pub mod find;
+pub mod gateway;
+pub mod gateway_hook;
+pub mod hooks;
 pub mod import;
 pub mod lots;
 pub mod mcp;

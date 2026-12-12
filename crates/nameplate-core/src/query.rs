@@ -77,6 +77,22 @@ pub struct Entry {
     /// The day the oldest note of a field outcome no person has settled arrived: work
     /// product like `plans`, so the store fills it and the replay leaves it empty.
     pub work_note: Option<Date>,
+    /// What imsys last said about the gateway this device is: work product, so the store
+    /// fills it and the replay leaves it empty.
+    pub gateway: Option<GatewayOps>,
+}
+
+/// A gateway's operating state, as imsys last reported it (spec 009).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GatewayOps {
+    /// The day its TLS certificate ends, in Berlin.
+    pub certificate_expires: Date,
+    /// The day imsys last reached it.
+    pub last_contact: Option<Date>,
+    /// The day it was first reported hearing a meter the register has elsewhere.
+    pub foreign_since: Option<Date>,
+    /// Not retired by imsys.
+    pub active: bool,
 }
 
 /// A device's visit in a committed plan.
@@ -128,6 +144,7 @@ impl Entry {
                 f.map_or(0, |f| f.extended),
             ),
             work_note: None,
+            gateway: None,
         }
     }
 
@@ -243,13 +260,18 @@ impl Key {
             Self::Befund => &[
                 "überfällig",
                 "vorzeitig",
+                "zertifikat-abgelaufen",
+                "stumm",
                 "erp",
                 "ohne-beginn",
                 "ohne-grundlage",
                 "auftrag",
+                "gateway-unbekannt",
+                "fremder-zähler",
                 "bald",
                 "nach-frist",
                 "lager",
+                "zertifikat-endet",
             ],
             Self::Plan => &["ja", "nein"],
             _ => &[],
@@ -936,6 +958,7 @@ mod tests {
     fn entry() -> Entry {
         Entry {
             work_note: None,
+            gateway: None,
             id: Uuid::nil(),
             number: "4711".into(),
             serial: "S-1".into(),

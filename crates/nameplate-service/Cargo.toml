@@ -21,7 +21,7 @@ openapi = ["dep:utoipa"]
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json"] }
 tower-http = { version = "0.6", default-features = false, features = ["fs"] }
-tokio = { version = "1.45", features = ["rt", "macros", "net", "signal", "time"] }
+tokio = { version = "1.45", features = ["rt", "macros", "net", "signal", "time", "io-util"] }
 tokio-util = { version = "0.7", default-features = false }
 serde = { workspace = true }
 serde_json = { workspace = true }

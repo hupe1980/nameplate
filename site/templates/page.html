@@ -3,14 +3,14 @@
 <div class="wrap docs">
   {% include "docs-nav.html" %}
   <article class="prose">
-    <p class="eyebrow">{{ page.extra.group or "Dokumentation" }}</p>
+    <p class="eyebrow">{{ page.extra.group or trans(key="docs", lang=lang) }}</p>
     <h1>{{ page.title }}</h1>
     {%- if page.description %}<p class="lede">{{ page.description }}</p>{% endif %}
     {{ page.content | safe }}
     {%- if page.lower or page.higher %}
-    <nav class="pager" aria-label="Weiter lesen">
-      {%- if page.lower %}<a href="{{ page.lower.permalink | safe }}" rel="prev"><span>Zurück</span>{{ page.lower.title }}</a>{% endif %}
-      {%- if page.higher %}<a href="{{ page.higher.permalink | safe }}" rel="next"><span>Weiter</span>{{ page.higher.title }}</a>{% endif %}
+    <nav class="pager" aria-label="{{ trans(key='read_on', lang=lang) }}">
+      {%- if page.lower %}<a href="{{ page.lower.permalink | safe }}" rel="prev"><span>{{ trans(key="prev", lang=lang) }}</span>{{ page.lower.title }}</a>{% endif %}
+      {%- if page.higher %}<a href="{{ page.higher.permalink | safe }}" rel="next"><span>{{ trans(key="next", lang=lang) }}</span>{{ page.higher.title }}</a>{% endif %}
     </nav>
     {%- endif %}
   </article>

@@ -11,6 +11,7 @@ import {
 import { DeviceView } from "../views/Device.tsx";
 import { DevicesView } from "../views/Devices.tsx";
 import { FindingsView } from "../views/Findings.tsx";
+import { FILTERS, type Filter, GatewaysView } from "../views/Gateways.tsx";
 import { HorizonView } from "../views/Horizon.tsx";
 import { ImportView } from "../views/Import.tsx";
 import { LotView } from "../views/Lot.tsx";
@@ -48,6 +49,18 @@ function devicesSearch(raw: Record<string, unknown>): DevicesSearch {
   const out: DevicesSearch = dates(raw);
   // The server reads and refuses; the address only bounds what it carries.
   if (typeof raw.q === "string" && raw.q.trim() !== "") out.q = raw.q.slice(0, 1000);
+  return out;
+}
+
+/** The gateways' filter, one of the API's words. */
+export interface GatewaysSearch extends Dates {
+  filter?: Filter | undefined;
+}
+
+function gatewaysSearch(raw: Record<string, unknown>): GatewaysSearch {
+  const out: GatewaysSearch = dates(raw);
+  const f = FILTERS.find((x) => x === raw.filter);
+  if (f && f !== "all") out.filter = f;
   return out;
 }
 
@@ -103,6 +116,13 @@ const lot = createRoute({
   component: LotView,
 });
 
+const gateways = createRoute({
+  getParentRoute: () => root,
+  path: "/gateways",
+  validateSearch: gatewaysSearch,
+  component: GatewaysView,
+});
+
 const importRoute = createRoute({
   getParentRoute: () => root,
   path: "/abgleich",
@@ -120,6 +140,7 @@ export const router = createRouter({
     plan,
     lots,
     lot,
+    gateways,
     importRoute,
   ]),
   defaultPreload: "intent",

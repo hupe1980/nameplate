@@ -39,12 +39,12 @@ for (const file of all.filter((f) => f.endsWith(".js"))) {
   if (m) fail(file, `writes markup or evaluates code (${m[1]})`);
 }
 
-const rechner = join(root, "rechner", "index.html");
-if (!existsSync(rechner)) fail(rechner, "missing");
+const calculator = join(root, "calculator", "index.html");
+if (!existsSync(calculator)) fail(calculator, "missing");
 else {
-  const wasm = readFileSync(rechner, "utf8").match(/data-wasm="?([^" >]+)/)?.[1];
+  const wasm = readFileSync(calculator, "utf8").match(/data-wasm="?([^" >]+)/)?.[1];
   const local = wasm && join(root, new URL(wasm).pathname.replace(/^\/nameplate\//, "").replace(/^\//, ""));
-  if (!local || !existsSync(local)) fail(rechner, `the module ${wasm} is not in the build (run just wasm)`);
+  if (!local || !existsSync(local)) fail(calculator, `the module ${wasm} is not in the build (run just wasm)`);
 }
 
 if (problems.length) {

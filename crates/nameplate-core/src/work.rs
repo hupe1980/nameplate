@@ -1,10 +1,11 @@
-//! Aufträge: a committed plan's visits as `work-request@1` requests, and the field's
-//! outcomes as facts.
+//! Aufträge: a committed plan's visits as work requests (TMF697 Work Order), and the
+//! field's outcomes as facts.
 //!
-//! The stack's contract `work-request@1` (TMF697 Work Order v4) has two halves. The asset
-//! register sends a [`Request`] per visit; the field-service system answers with outcome
-//! events whose `data` is an [`Outcome`]. This module builds the first and reads the
-//! second, with no I/O: the service freezes, sends, receives and records.
+//! A work request has two halves. The asset register sends a [`Request`] per visit; the
+//! field-service system answers with outcomes, each an [`Outcome`]. This module builds the
+//! first and reads the second, with no I/O and no contract of its own: the service names
+//! the contract it speaks, stamps it on what it sends, checks it on what it receives, and
+//! freezes, sends, receives and records.
 //!
 //! What an outcome line reports becomes facts only where nameplate can tell it is right:
 //! the removed plate must be the requested device's, the installed device's Bauart must be
@@ -24,12 +25,6 @@ use crate::query::Sparte;
 use crate::register::ids::{PlaceKey, Role};
 use crate::register::{Content, Fact};
 
-/// The contract's profile name.
-pub const PROFILE: &str = "work-request@1";
-/// The `dataschema` of an outcome event (G2: the only thing a consumer selects by).
-pub const DATASCHEMA: &str = "urn:open-utility-stack:work-request:1";
-/// The schema of a request document.
-pub const REQUEST_SCHEMA: &str = "urn:open-utility-stack:work-request:1:request";
 /// The most lines one request carries.
 pub const MAX_LINES: usize = 20;
 /// The prefix of every reference nameplate makes.
@@ -192,11 +187,9 @@ pub struct RequestLine {
     pub install: Option<Install>,
 }
 
-/// A `work-request@1` request: one part of one visit. No address: the register keeps none.
+/// A work request: one part of one visit. No address: the register keeps none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Request {
-    /// Always [`PROFILE`].
-    pub profile: &'static str,
     /// [`reference()`].
     pub client_reference: String,
     /// Where.
@@ -287,7 +280,6 @@ fn request(visit: &Visit<'_>, members: &[&Member], month: Month, client_referenc
         .collect();
     let due = members.iter().filter_map(|m| m.deadline).min().unwrap_or_else(|| month.last());
     Request {
-        profile: PROFILE,
         client_reference,
         site: Site { id: site_id, metering_point: shared },
         cause: Cause { code: cause(visit.reason), plan: format!("P-{}", visit.plan) },
@@ -538,7 +530,7 @@ pub struct OutcomeLine {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Outcome {
-    /// Always [`PROFILE`].
+    /// The contract the sender names; the receiving service checks it.
     pub profile: String,
     /// The request's reference.
     pub client_reference: String,
@@ -620,16 +612,10 @@ fn printable_ascii(s: &str) -> bool {
     !s.is_empty() && s.len() <= 128 && s.bytes().all(|b| (b' '..=b'~').contains(&b)) && s.trim() == s
 }
 
-/// Whether `s` is a DIN 43863-5 identification number.
+/// Whether `s` is a DIN 43863-5 identification number as written on the wire: 14
+/// characters, upper case, the production block `00`–`FE` in hex (§ 2.3).
 pub fn is_identification(s: &str) -> bool {
-    // Sparte, FLAG (3 letters), Fabrikationsblock (2 hex), serial (8 digits).
-    s.len() == 14
-        && s.bytes().enumerate().all(|(i, c)| match i {
-            0 => matches!(c, b'1' | b'4'..=b'9' | b'E' | b'F'),
-            1..=3 => c.is_ascii_uppercase(),
-            4 | 5 => c.is_ascii_digit() || (b'A'..=b'F').contains(&c),
-            _ => c.is_ascii_digit(),
-        })
+    crate::register::ids::DinNumber::parse(s, "identification").is_ok_and(|d| d.to_string() == s)
 }
 
 fn decimal(s: &str) -> bool {
@@ -704,18 +690,19 @@ fn why(path: &str, w: &WhyState) -> Result<(), Invalid> {
 }
 
 impl Outcome {
-    /// Read the `data` of an outcome event and check it against the contract.
+    /// Read an outcome and check the rules of a work order's outcome; the profile is the
+    /// receiving service's to check.
     pub fn parse(data: &[u8]) -> Result<Self, Invalid> {
-        let o: Self =
-            serde_json::from_slice(data).map_err(|e| bad("", format!("kein work-request@1: {e}")))?;
+        let o: Self = serde_json::from_slice(data)
+            .map_err(|e| bad("", format!("kein Arbeitsauftrag nach TMF697: {e}")))?;
         o.validate()?;
         Ok(o)
     }
 
-    /// The contract's rules serde cannot state (SR-010).
+    /// The rules serde cannot state (SR-010).
     pub fn validate(&self) -> Result<(), Invalid> {
-        if self.profile != PROFILE {
-            return Err(bad("/profile", "nicht work-request@1"));
+        if !printable_ascii(&self.profile) {
+            return Err(bad("/profile", "kein Profilname"));
         }
         if !printable_ascii(&self.client_reference) {
             return Err(bad("/client_reference", "keine Referenz (1–128 druckbare ASCII-Zeichen)"));
@@ -895,7 +882,7 @@ pub struct Applied {
 /// A fact id that is the same for the same request, line and role (R6): UUID version 8
 /// from SHA-256.
 pub fn fact_id(reference: &str, line: &str, role: &str) -> Uuid {
-    let hash = Sha256::digest(format!("{PROFILE}/{reference}/{line}/{role}").as_bytes());
+    let hash = Sha256::digest(format!("work/{reference}/{line}/{role}").as_bytes());
     let mut b = [0u8; 16];
     b.iter_mut().zip(hash.iter()).for_each(|(d, s)| *d = *s);
     b[6] = (b[6] & 0x0f) | 0x80;
@@ -1164,10 +1151,23 @@ mod tests {
         assert_eq!(State::parse("inProgress"), Some(State::InProgress));
     }
 
-    const EXAMPLE: &str = include_str!("../tests/contracts/work-request@1.example.json");
+    /// An outcome of two exchanged lines, the second with a broken seal.
+    const EXAMPLE: &str = r#"{"profile": "test@1", "client_reference": "nameplate:plan/P-7/0042",
+      "work_order": {"id": "job-2026-11873"}, "state": "completed", "firm": "firm-1",
+      "at": "2027-03-04T09:30:00Z", "lines": [
+      {"id": "1", "state": "completed", "done_on": "2027-03-04",
+       "removed": {"number": "Z-100233", "serial": "12345678", "identification": "1EMH0012345678",
+                   "manufacturer": "EMH", "marking_year": 2019, "seals_intact": true,
+                   "readings": [{"obis": "1-0:1.8.0", "value": "18342.7", "unit": "kWh", "at": "2027-03-04T08:41:00Z"}]},
+       "installed": {"serial": "60098765", "identification": "1ESY1160098765", "manufacturer": "ESY",
+                     "approval": "DE-16-MI003-PTB012", "marking_year": 2026}},
+      {"id": "2", "state": "completed", "done_on": "2027-03-04",
+       "removed": {"serial": "71234567", "manufacturer": "ITF", "marking_year": 2020, "seals_intact": false},
+       "installed": {"serial": "71998877", "manufacturer": "ITF", "marking_year": 2026},
+       "metrology_concern": {"code": "seal-broken"}}]}"#;
 
     #[test]
-    fn the_contracts_example_reads_and_is_kept_without_readings() {
+    fn an_outcome_reads_and_is_kept_without_readings() {
         let o = Outcome::parse(EXAMPLE.as_bytes()).unwrap();
         assert_eq!(o.state, State::Completed);
         assert_eq!(o.lines.len(), 2);
@@ -1176,7 +1176,7 @@ mod tests {
     }
 
     #[test]
-    fn the_contracts_rules_hold() {
+    fn the_outcome_rules_hold() {
         let mut v: serde_json::Value = serde_json::from_str(EXAMPLE).unwrap();
         v["state"] = "failed".into();
         assert_eq!(Outcome::parse(v.to_string().as_bytes()).unwrap_err().path, "/reason");
@@ -1188,26 +1188,17 @@ mod tests {
         assert!(Outcome::parse(v.to_string().as_bytes()).is_err());
         let mut v: serde_json::Value = serde_json::from_str(EXAMPLE).unwrap();
         v["surprise"] = 1.into();
-        assert!(Outcome::parse(v.to_string().as_bytes()).is_err(), "closed like the schema");
+        assert!(Outcome::parse(v.to_string().as_bytes()).is_err(), "closed");
         let mut v: serde_json::Value = serde_json::from_str(EXAMPLE).unwrap();
         v["state"] = "ready".into();
         assert_eq!(Outcome::parse(v.to_string().as_bytes()).unwrap_err().path, "/state");
-    }
-
-    #[test]
-    fn the_contracts_invalid_cases_are_refused() {
-        let cases: Vec<serde_json::Value> =
-            serde_json::from_str(include_str!("../tests/contracts/work-request@1.invalid.json")).unwrap();
-        for case in cases {
-            let mut v: serde_json::Value = serde_json::from_str(EXAMPLE).unwrap();
-            for (k, x) in case["set"].as_object().into_iter().flatten() {
-                v[k] = x.clone();
-            }
-            for k in case["drop"].as_array().into_iter().flatten() {
-                v.as_object_mut().unwrap().remove(k.as_str().unwrap());
-            }
-            assert!(Outcome::parse(v.to_string().as_bytes()).is_err(), "{}", case["why"]);
-        }
+        let mut v: serde_json::Value = serde_json::from_str(EXAMPLE).unwrap();
+        v["lines"][0]["installed"]["identification"] = "1ESY1Ff0098765".into();
+        assert_eq!(
+            Outcome::parse(v.to_string().as_bytes()).unwrap_err().path,
+            "/lines/0/installed/identification",
+            "lower case is not the wire form"
+        );
     }
 
     #[test]
@@ -1330,6 +1321,10 @@ mod tests {
         assert_eq!(marking_year("19"), None);
         assert!(is_identification("1EMH0012345678"));
         assert!(!is_identification("1EMH001234567"));
+        assert!(is_identification("ETST0A12345678"), "block 10 is 0A");
+        assert!(!is_identification("1EMHFF12345678"), "FF is not a block");
+        assert!(!is_identification("etst0a12345678"), "the wire form is upper case");
+        assert!(!is_identification("1 EMH 00 12345678"), "the wire form has no spaces");
         assert_eq!(fact_id("a", "1", "removed").get_version_num(), 8);
     }
 }
