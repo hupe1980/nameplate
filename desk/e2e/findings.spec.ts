@@ -30,11 +30,11 @@ test.beforeEach(({ page }) => {
 
 const terms = (page: Page) => page.getByRole("grid", { name: "Bedingungen" }).getByRole("row");
 
-test("the inbox lists all nine checks and leads to the devices of one", async ({ page }) => {
+test("the inbox lists all fourteen checks and leads to the devices of one", async ({ page }) => {
   await page.goto("/befunde");
   await expect(page.getByRole("heading", { level: 1, name: "Befunde" })).toBeVisible();
   // [004-befunde/SR-007] Every check is listed, also one that finds nothing; none can be hidden.
-  await expect(page.locator(".inbox > li")).toHaveCount(9);
+  await expect(page.locator(".inbox > li")).toHaveCount(14);
   await expect(
     page.getByRole("heading", { level: 2, name: /nach Ablauf der Eichfrist/ }),
   ).toBeVisible();
