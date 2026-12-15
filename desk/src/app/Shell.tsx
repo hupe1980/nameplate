@@ -78,8 +78,7 @@ export function Shell() {
       </main>
       <footer className="foot">
         <p>
-          {t.footer}{" "}
-          <a href="https://hupe1980.github.io/nameplate/de/docs/schreibtisch/">{t.footerLink}</a>
+          {t.footer} <a href="https://hupe1980.github.io/nameplate/de/docs/desk/">{t.footerLink}</a>
         </p>
       </footer>
       <CommandPalette open={searching} onOpenChange={setSearching} />

@@ -32,7 +32,7 @@ Anlage 7 hat, bekommen keinen Auftrag; der Plan zählt sie aus.
 ## Schattenbetrieb
 
 Ohne `NAMEPLATE_WORK_URL` sendet nameplate nichts. Die Aufträge sind gebaut und auf dem
-Schreibtisch zu sehen, und `nameplated work export P-3` schreibt sie als JSON Lines. So
+Desk zu sehen, und `nameplated work export P-3` schreibt sie als JSON Lines. So
 prüfst du sie, bevor ein Außendienst sie bekommt.
 
 ## Senden
@@ -49,9 +49,14 @@ dem anderen:
 | Antwort | Folge |
 |---|---|
 | `2xx` | `gesendet`; eine mitgeschickte `id` wird zur Arbeitsauftragsnummer |
-| `400`, `409`, `422` | `abgelehnt`, mit dem `detail` des Empfängers als Begründung; `409` heißt: unter diesem Schlüssel liegt schon ein anderer Auftrag |
+| `400`, `422` | `abgelehnt`, mit dem `detail` des Empfängers als Begründung; `422` heißt: unter dieser Referenz liegt schon ein anderer Auftrag |
+| `409` | der Empfänger bearbeitet die erste Sendung noch: später noch einmal, dann kommt ihre Antwort |
 | `401` | einmal ein neues Token, dann wie jeder andere Fehler |
 | alles andere | später noch einmal, nach 1 s, 2 s, 4 s … höchstens 10 min |
+
+Die Antworten folgen REF-4 des Stacks. Bei `409`, `429` und `503` legt ein `Retry-After` in
+Sekunden den frühesten nächsten Versuch fest, höchstens eine Stunde. Bis ein Auftrag gesendet
+ist, stehen die letzten Worte des Empfängers an ihm.
 
 Ziehst du den Plan zurück, werden seine ungesendeten Aufträge `zurückgezogen`. Gesendete
 markiert nameplate mit „beim Außendienst von Hand stornieren": der Vertrag kennt noch keine
@@ -118,12 +123,14 @@ Was du dabei wissen solltest:
 - `erledigt` kommt mit der Abnahme, bis zu zwei Wochen nach dem Besuch.
 - Aufträge eines Plans und Monats werden dort ein Paket für eine Firma.
 
-## Auf dem Schreibtisch
+## Auf dem Desk
 
 Ein festgeschriebener Plan zeigt seine Aufträge: Zahlen je Zustand zum Filtern, je Auftrag
 Zeitfenster, Ort, Zustand und erledigte Zeilen. Ein Auftrag öffnet sich seitlich mit seinen
 Zeilen, den Hinweisen, den Rückmeldungen und dem Auftrag als JSON zum Kopieren. Im
 Schattenbetrieb steht das oben, unübersehbar.
+
+{{ <shot name="plan-work" alt="Die zwei Aufträge eines Plans nach dem Außendienst: einer erledigt mit offener Rückmeldung, einer storniert" /> }}
 
 ## Auf der Kommandozeile
 

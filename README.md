@@ -37,7 +37,7 @@ migration; the CHANGELOG names every such change.
 | **The gateways** | The smart meter gateways' state as imsys reports it, signed: certificate end, last contact, the meters each one hears. An expired certificate, a silent gateway, an unknown one or a meter heard far from where the register installed it becomes a finding. |
 | **The lots** | The lots a Stichprobe could save, each counting down to its latest safe test start, with a Losakte for the test body. |
 | **The query** | One line for desk, API, CLI and MCP: `frist:2027 sparte:gas -hersteller:EMH`. What it cannot read, it refuses with the position. |
-| **AI at the edges** | Optional. A model proposes, nameplate judges, a person commits: a question becomes a query, an unknown export gets a profile, a Bauart an Anlage 7 row, a plate photo is compared with the register. Marked under Art. 50 of the AI Act, scored on fixed eval sets with published results: qwen3:8b on Ollama passes no gate ([results](https://hupe1980.github.io/nameplate/docs/ai/#measured)). Without a model nothing is missing but the proposals. |
+| **AI at the edges** | Optional. A model proposes, nameplate judges, a person commits: a question becomes a query, an unknown export gets a profile, a Bauart an Anlage 7 row, a plate photo is compared with the register. Marked under Art. 50 of the AI Act, scored on fixed eval sets with published results: neither qwen3:8b nor qwen3.6:35b-a3b on Ollama passes a gate yet ([results](https://hupe1980.github.io/nameplate/docs/ai/#measured)). Without a model nothing is missing but the proposals. |
 | **The desk** | Keyboard-first web UI: horizon, findings, devices, plans, lots, import, time travel, ⌘K. WCAG 2.2 AA, light and dark. |
 | **The interfaces** | REST (OpenAPI 3.1, RFC 9457), CloudEvents as a feed or signed Standard Webhooks, and a read-only MCP server. Sign-in with your identity provider's access tokens (RFC 9068); without it, loopback only. |
 
@@ -83,14 +83,17 @@ export NAMEPLATE_DATABASE_URL=postgres://nameplate_app:nameplate_app@127.0.0.1:5
 ./target/release/nameplated serve                      # http://127.0.0.1:8080
 ```
 
+With [just](https://just.systems), `just dev` does all of that and adds the desk with hot reload.
+
+
 **As a container,** for amd64 and arm64, signed with its SBOM and provenance:
 
 ```sh
-docker pull ghcr.io/hupe1980/nameplate-nameplated:0.5.0
-gh attestation verify oci://ghcr.io/hupe1980/nameplate-nameplated:0.5.0 --owner hupe1980
+docker pull ghcr.io/hupe1980/nameplate-nameplated:0.6.0
+gh attestation verify oci://ghcr.io/hupe1980/nameplate-nameplated:0.6.0 --owner hupe1980
 ```
 
-**Beside fieldlink,** the field service platform: `just demo` starts both with one identity
+**Beside fieldlink** 0.6.0, the field service platform: `just demo` starts both with one identity
 provider, `just rehearsal` plays a plan from the commit to the new meter in the register.
 
 Then ask it from anywhere:

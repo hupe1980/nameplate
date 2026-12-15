@@ -40,13 +40,18 @@ Die Kennung nimmt nameplate in Großbuchstaben; der Fabrikationsblock ist hexade
 Ein Gateway, das imsys als nicht aktiv meldet, hat keine Befunde mehr. Wie jeder Befund ist
 auch dieser hergeleitet: der nächste Zustand von imsys beendet ihn.
 
-## Auf dem Schreibtisch
-
+## Auf dem Desk
 
 **Gateways** listet alle, die imsys meldet, mit Filtern für unbekannte, Zertifikate, stumme
-und fremde Zähler; jede Zahl steht am Filter. Auf der Seite eines Gateways steht unter
+und fremde Zähler; jede Zahl steht am Filter.
+
+{{ <shot name="gateways" alt="Drei Gateways von imsys: eines dem Register unbekannt, eines stumm, eines mit endendem Zertifikat, das einen anderswo eingebauten Zähler hört" /> }}
+
+Auf der Seite eines Gateways steht unter
 „Betrieb (imsys)" sein letzter Zustand und jeder Zähler, den es hört, mit seinem Einbauort
 im Register.
+
+{{ <shot name="device-gateway" alt="Betrieb (imsys) auf der Seite eines Gateways: Zertifikatsende, letzter Kontakt, Firmware und ein gehörter Zähler, den das Register anderswo eingebaut hat" /> }}
 
 ## Anbinden
 
@@ -74,5 +79,5 @@ Freitext wie die Firmware kürzt nameplate auf 200 Zeichen und entfernt Steuerze
 `just gateway-example` schickt drei Zustände an ein laufendes `just serve`: ein Zertifikat,
 das bald endet, ein stummes Gateway und eines, das das Register nicht kennt.
 
-`GET /api/v1/gateways?filter=` liefert dasselbe wie der Schreibtisch, für KI-Assistenten
+`GET /api/v1/gateways?filter=` liefert dasselbe wie der Desk, für KI-Assistenten
 heißt es `list_gateways` ([MCP](@/docs/mcp.de.md)).

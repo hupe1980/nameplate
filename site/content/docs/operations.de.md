@@ -13,30 +13,30 @@ neu starten, ersetzen oder mehrfach betreiben; alles Wissen liegt in der Datenba
 
 ## Container
 
-Jede Version erscheint als Image für amd64 und arm64, mit eingebautem Schreibtisch, auf
+Jede Version erscheint als Image für amd64 und arm64, mit eingebautem Desk, auf
 distroless und ohne Shell, als Benutzer `nonroot`:
 
 ```sh
-docker pull ghcr.io/hupe1980/nameplate-nameplated:0.5.0
-gh attestation verify oci://ghcr.io/hupe1980/nameplate-nameplated:0.5.0 --owner hupe1980
+docker pull ghcr.io/hupe1980/nameplate-nameplated:0.6.0
+gh attestation verify oci://ghcr.io/hupe1980/nameplate-nameplated:0.6.0 --owner hupe1980
 ```
 
 Die Prüfung belegt mit Sigstore, dass das Image aus diesem Repository und seinem
 Release-Workflow stammt; SBOM und Herkunftsnachweis (SLSA) hängen am Image selbst. Für
-Kubernetes oder Compose ziehst du am besten über den Digest statt den Tag; 0.5.0 ist
-`ghcr.io/hupe1980/nameplate-nameplated@sha256:eebf5a5ecf73c350609562abc5c473daf1be8783a405d688fce7a86f54427d72`.
+Kubernetes oder Compose ziehst du am besten über den Digest statt den Tag:
+`docker buildx imagetools inspect ghcr.io/hupe1980/nameplate-nameplated:0.6.0` zeigt ihn.
 Das Image startet `serve`, und weil es keine Shell hat, prüft `nameplated healthcheck` die
 Probe selbst. `nameplated schema` und `nameplated seed` laufen im selben Image als einmalige
 Container.
 
 ## Demo
 
-`just demo` startet nameplate neben fieldlink 0.5.0, beide mit Stadtwerke Musterstadt und
+`just demo` startet nameplate neben fieldlink 0.6.0, beide mit Stadtwerke Musterstadt und
 einem gemeinsamen Identity-Provider, der RFC-9068-Tokens ausgibt:
 
 | | Adresse |
 |---|---|
-| Schreibtisch und API | `http://127.0.0.1:8080` |
+| Desk und API | `http://127.0.0.1:8080` |
 | fieldlink | `http://127.0.0.1:8090` |
 | Rückmeldungen und imsys | `http://127.0.0.1:8280` |
 
@@ -57,7 +57,7 @@ erscheinen in keinem Log.
 |---|---|---|
 | `NAMEPLATE_DATABASE_URL` / `_FILE` | Verbindung als Laufzeitrolle | – |
 | `NAMEPLATE_OWNER_URL` / `_FILE` | Verbindung als Eigentümer, nur für `nameplated schema` | – |
-| `NAMEPLATE_HTTP_BIND` | Adresse für Schreibtisch, API und MCP | `127.0.0.1:8080` |
+| `NAMEPLATE_HTTP_BIND` | Adresse für Desk, API und MCP | `127.0.0.1:8080` |
 | `NAMEPLATE_OPS_BIND` | Adresse für die Proben | Port der HTTP-Adresse + 100 |
 | `NAMEPLATE_HOOKS_BIND` | Adresse für [Rückmeldungen](@/docs/work-requests.de.md#ruckmeldungen) des Außendiensts und die Zustände der [Gateways](@/docs/gateways.de.md) | aus |
 | `NAMEPLATE_WORK_HOOK_SECRET` / `_FILE` | Schlüssel `whsec_…` des Außendiensts | – |
@@ -65,7 +65,7 @@ erscheinen in keinem Log.
 | `NAMEPLATE_AUTH_ISSUER`, `_AUDIENCE`, `_JWKS_FILE`, `NAMEPLATE_PUBLIC_URL` | [Anmeldung](@/docs/sign-in.de.md); alle vier oder keine | aus: nur Loopback |
 | `NAMEPLATE_DEV_PUBLIC` | `true`: ohne Anmeldung an jeder Adresse, etwa im Container. Nur zum Entwickeln | `false` |
 | `NAMEPLATE_ALLOW_HOSTS` | Hosts, die Ereignisse und Aufträge auch über `http://` bekommen, durch Komma getrennt | – |
-| `NAMEPLATE_DESK_DIR` | der gebaute Schreibtisch | `desk/dist` |
+| `NAMEPLATE_DESK_DIR` | der gebaute Desk | `desk/dist` |
 | `NAMEPLATE_LOG` | Filter im `tracing`-Format, z. B. `info,nameplated=debug` | `info` |
 | `NAMEPLATE_LOG_FORMAT` | `json` oder `text` | `json`, außer im Terminal |
 | `NAMEPLATE_PROFILE_DIR` | Verzeichnis mit eigenen [Profilen](@/docs/erp-import.de.md#profile) (`*.toml`) für den Abgleich | – |
@@ -97,11 +97,11 @@ Geräte zugleich denselben Platz in derselben Rolle besetzen, auch bei gleichzei
 ## Proben
 
 Die Proben antworten auf einer eigenen Adresse, nie auf der öffentlichen: ein Browser
-erreicht keine Probe, eine Probe keinen Schreibtisch.
+erreicht keine Probe, eine Probe keinen Desk.
 
 | Pfad | Antwort |
 |---|---|
-| `GET /livez` | `200 {"name": "nameplated", "version": "0.5.0"}`, solange der Prozess lebt |
+| `GET /livez` | `200 {"name": "nameplated", "version": "0.6.0"}`, solange der Prozess lebt |
 | `GET /readyz` | `200 {"ready": true, "probes": {"postgres": {"state": "up"}}, "info": {…}}`, sonst `503` mit dem, worauf es wartet; `info.webhook` zeigt die Zustellung der Ereignisse, `info.work` die der Aufträge |
 
 Die Datenbank wird alle fünf Sekunden geprüft. Fällt sie aus, wird `/readyz` `503`, und

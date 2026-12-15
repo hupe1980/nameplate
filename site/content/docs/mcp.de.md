@@ -11,7 +11,7 @@ group = "Anbinden"
 „Welche Gaszähler in der Südstadt werden 2027 fällig, und warum dieser hier schon 2026?“
 Ein Assistent, der das [Model Context Protocol](https://modelcontextprotocol.io) spricht,
 kann das Register so fragen. `nameplated serve` bietet dafür einen MCP-Server unter `/mcp`,
-auf derselben Adresse wie Schreibtisch und API.
+auf derselben Adresse wie Desk und API.
 
 ## Verbinden
 

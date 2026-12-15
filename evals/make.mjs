@@ -245,10 +245,8 @@ function bauarten() {
         needle: `Hersteller (FLAG): ${flag}\nTyp: ${designation}\n`,
         input: { flag, designation, approval, dins, devices },
         reference: {
-          row: f.row ?? null,
-          exempt: f.exempt ?? null,
-          question: f.question ?? null,
           reason: f.reason ?? f.exempt ?? f.question,
+          verdict: f.row ?? (f.exempt ? "exempt" : "question"),
         },
       });
     }

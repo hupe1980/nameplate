@@ -31,7 +31,7 @@ use nameplated::store::{Error, Store};
 use serde_json::json;
 
 #[derive(Parser)]
-#[command(name = "nameplated", version, about = "Das Register: Fakten, Eichfristen, Schreibtisch")]
+#[command(name = "nameplated", version, about = "Das Register: Fakten, Eichfristen, Desk")]
 struct Cli {
     /// Answer as JSON.
     #[arg(long, global = true)]
@@ -1744,12 +1744,12 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
             let desk = match Desk::open(&desk) {
                 Ok(d) => d,
                 Err(e) => {
-                    eprintln!("Der Schreibtisch in {} ist nicht lesbar: {e}", desk.display());
+                    eprintln!("Der Desk in {} ist nicht lesbar: {e}", desk.display());
                     return Ok(ExitCode::from(2));
                 }
             };
             if desk.is_none() {
-                eprintln!("Kein gebauter Schreibtisch gefunden (just desk-build); es läuft nur die API.");
+                eprintln!("Kein gebauter Desk gefunden (just desk-build); es läuft nur die API.");
             }
             let (readiness, shutdown) = (Readiness::new().expecting(database::PROBE), Shutdown::new());
             database::watch(store.pool().clone(), readiness.clone(), shutdown.clone());
@@ -1809,9 +1809,9 @@ async fn run(cli: Cli) -> Result<ExitCode, (Error, bool)> {
             }
             let public = public.expect("serve has its address");
             if signed_in {
-                eprintln!("Schreibtisch: http://{public}/ (Anmeldung erforderlich für /api und /mcp)");
+                eprintln!("Desk: http://{public}/ (Anmeldung erforderlich für /api und /mcp)");
             } else {
-                eprintln!("Schreibtisch: http://{public}/");
+                eprintln!("Desk: http://{public}/");
             }
             if let Err(e) = server.run(public).await {
                 eprintln!("{e}");

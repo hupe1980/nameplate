@@ -36,7 +36,7 @@ Seite eines Loses nennt, wie viele davon es sind.
 ## Die Liste
 
 Du gibst einmal dein Bundesland (seine Feiertage zählen nicht als Arbeitstage) und die
-Wechsel pro Arbeitstag an; der Schreibtisch merkt sie sich. Oben stehen die **rettbaren**
+Wechsel pro Arbeitstag an; der Desk merkt sie sich. Oben stehen die **rettbaren**
 Lose, das mit dem frühesten sicheren Prüfbeginn zuerst, darunter die, für die nur noch ein
 Tauschplan hilft: zu spät, nicht rettbar oder nicht stichprobenfähig (bis 50 Geräte).
 

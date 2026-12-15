@@ -103,7 +103,7 @@ Unter jeder Prüfung stehen die drei Geräte (oder Bauarten), die am längsten o
 ## Von einem Befund zu den Geräten
 
 Jedes Wort ist ein Wert für `befund:` in einer [Abfrage](@/docs/queries.de.md). `befund:überfällig
-sparte:gas` sind die überfälligen Gaszähler; „Geräte zeigen" im Schreibtisch öffnet genau diese
+sparte:gas` sind die überfälligen Gaszähler; „Geräte zeigen" im Desk öffnet genau diese
 Abfrage. In der Geräteliste trägt jede Zeile ihre Befunde, auf der Seite eines Geräts stehen
 sie unter dem Urteil, mit Vorschrift und erstem Schritt. Der Fristenhorizont zeigt die drei
 dringendsten über den Zahlen.

@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.6.0 (2026-12-15)
+
+Evidence: two open models measured on all four eval sets, the stack's REF-4 read as written,
+and the demo on fieldlink 0.6.0. No schema change.
+
+- **A `409` is waited for.** Under REF-4 a `409` says the receiver is still processing the
+  first send; the request stays `ready` and is sent again, never `rejected`. Only `400` and
+  `422` are final. For `409`, `429` and `503` a `Retry-After` in seconds sets the next
+  attempt (at most one hour), and the receiver's words stay on the request as its last error.
+- **Bauart proposals decide after they reason.** The schema's keys were sorted, so a model
+  had to fill `exempt` before saying anything: both measured models exempted almost every
+  meter. The answer is now `{reason, verdict}`, the verdict one of the listed rows, `exempt` or
+  `question`, enforced while decoding; when the devices' DIN numbers agree on a medium, only
+  its rows are offered. **Breaking** for a stand-in that scripts the model's raw answer.
+- **Measured**: all four sets with `qwen3:8b` and `qwen3.6:35b-a3b` on Ollama, reports in
+  `evals/results/`. Neither passes a gate; the 35B model reaches 36.0 / 55.4 / 0.0 / 59.3 %.
+  The AI page's table is checked against `evals/results/` on every site build.
+- **Demo** on fieldlink 0.6.0, native on arm64; every pulled image pinned by digest.
+- `just dev`: database, schema, Musterstadt once, the daemon and the desk with hot reload.
+  `NAMEPLATE_POSTGRES_PORT` now moves the URLs too, not only the container.
+- Root `AGENTS.md`. agentplane 0.64.
+- Site: descriptions say what nameplate is (the installed base, not only the calculator); the
+  operations page shows how to read the image digest instead of pinning one release's.
+- New screenshots: gateways, a device's gateway operation, a plan's Aufträge. Fixed: one open
+  line reads „1 Zeile mit offenen Hinweisen“.
+- The web UI is the **Desk** in German too (was „Schreibtisch"): docs, daemon messages, and
+  the German page at `/de/docs/desk/` (was `/de/docs/schreibtisch/`).
+
 ## 0.5.0 (2026-12-12)
 
 nameplate runs beside the stack's other platforms: as a signed image, in a demo with

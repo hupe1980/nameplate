@@ -43,7 +43,7 @@ rmcp = { version = "3.12", default-features = false, features = ["server", "macr
 schemars = { version = "1.2", features = ["uuid1"] }
 # The model at the edges: Anthropic, OpenAI, Gemini or any chat-completions
 # server (Ollama, vLLM), with the answer held to a JSON Schema; and a model-less stand-in.
-agentplane = { version = "0.62", default-features = false, features = ["providers", "fake-model"] }
+agentplane = { version = "0.64", default-features = false, features = ["providers", "fake-model"] }
 async-trait = "0.1"
 # A photo for the model, inline.
 base64 = "0.22"

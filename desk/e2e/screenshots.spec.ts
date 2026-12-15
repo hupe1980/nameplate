@@ -1,6 +1,7 @@
 // The README's and the docs' screenshots, light and dark, from Stadtwerke Musterstadt
 // (seed 1, Stichtag 02.11.2026) and imsys's example states (`just gateway-example`):
-// `just screenshots`. Skipped unless asked for.
+// `just screenshots`. A plan's Aufträge come from the demo after `just rehearsal`
+// (NAMEPLATE_DEMO_URL). Skipped unless asked for.
 
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -79,9 +80,22 @@ test("findings", async ({ page }) => {
 });
 
 // Needs `just gateway-example` after `just serve`: imsys's three states.
-test("gateways", async ({ page }) => {
+test("gateways, and one on its device", async ({ page, request }) => {
   await page.goto("/gateways");
+  await expect(page.getByRole("row").nth(1)).toBeVisible();
   await shoot(page, "gateways");
+  const { items } = await (await request.get("/api/v1/gateways")).json();
+  // The one that hears a meter shows the most: a certificate ending, a meter from elsewhere.
+  const known = items.find(
+    (g: { device?: { id: string } | null; meters: unknown[] }) => g.device && g.meters.length,
+  );
+  if (!known) throw new Error("no gateway on a device: run `just gateway-example` first");
+  await page.goto(`/geraet/${known.device.id}`);
+  const operation = page.getByRole("region", { name: "Betrieb (imsys)" });
+  await operation.evaluate((e) =>
+    window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 96),
+  );
+  await shoot(page, "device-gateway");
 });
 
 test("devices, a query", async ({ page }) => {
@@ -158,6 +172,28 @@ test("import preview", async ({ page }) => {
     .locator(".preview")
     .evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 72));
   await shoot(page, "import");
+});
+
+// A plan's Aufträge as they came back from fieldlink: `just demo && just rehearsal`.
+test.describe("in the demo", () => {
+  test.skip(
+    !process.env.NAMEPLATE_DEMO_URL,
+    "NAMEPLATE_DEMO_URL=http://127.0.0.1:8080 after `just rehearsal`",
+  );
+  test.use({ baseURL: process.env.NAMEPLATE_DEMO_URL ?? "http://127.0.0.1:8080" });
+
+  test("a plan's Aufträge", async ({ page, request }) => {
+    const { items } = await (await request.get("/api/v1/plans")).json();
+    const plan = items.find((p: { state: string }) => p.state === "committed");
+    if (!plan) throw new Error("no committed plan: run `just rehearsal` first");
+    await page.goto(`/plaene/${plan.id}`);
+    const work = page.getByRole("region", { name: "Aufträge", exact: true });
+    await expect(work.getByRole("row").nth(1)).toBeVisible();
+    await work.evaluate((e) =>
+      window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 72),
+    );
+    await shoot(page, "plan-work");
+  });
 });
 
 // KI-Vorschläge, from the reference stand-in (`just serve-ai`, NAMEPLATE_AI_URL).

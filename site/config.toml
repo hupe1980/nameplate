@@ -7,7 +7,7 @@
 
 base_url = "https://hupe1980.github.io/nameplate"
 title = "nameplate"
-description = "Eichfrist (legal verification period) of German electricity, gas, water and heat meters under MessEV § 34 and Annex 7, every date derived and every provision quoted."
+description = "Open-source asset register for German metering point operators: every meter's Eichfrist derived and cited (MessEV § 34, Annex 7), sampling lots, exchange plans, work requests, gateways."
 
 default_language = "en"
 compile_sass = true
@@ -56,7 +56,7 @@ tagline = "every Eichfrist, derived"
 
 [languages.de]
 title = "nameplate"
-description = "Eichfristen für Strom-, Gas-, Wasser- und Wärmezähler nach MessEV § 34 und Anlage 7, mit Herleitung: jedes Datum nennt seine Vorschrift und zitiert sie wörtlich."
+description = "Open-Source-Geräteregister für Messstellenbetreiber: jede Eichfrist mit Herleitung nach MessEV § 34 und Anlage 7, Stichprobenlose, Turnuswechselpläne, Aufträge, Gateways."
 
 [languages.de.translations]
 nav_main = "Hauptnavigation"
@@ -84,7 +84,7 @@ tagline = "jede Eichfrist, mit Herleitung"
 og_image = "og.jpg"
 author = "hupe1980"
 # The released version, for structured data; bump with the workspace.
-version = "0.5.0"
+version = "0.6.0"
 repository = "https://github.com/hupe1980/nameplate"
 license = "MIT OR Apache-2.0"
 theme_light = "#fbfaf7"

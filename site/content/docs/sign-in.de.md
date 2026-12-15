@@ -53,9 +53,9 @@ Jede `401` trägt `WWW-Authenticate: Bearer resource_metadata="…"` (RFC 6750).
 `/.well-known/oauth-protected-resource` stehen die Metadaten nach RFC 9728: Adresse,
 Aussteller, Scopes. Ein Client findet so allein heraus, wo er ein Token bekommt.
 
-## Der Schreibtisch
+## Der Desk
 
-Der Schreibtisch selbst ist eine statische Seite; seine Anfragen an `/api/` brauchen das Token.
+Der Desk selbst ist eine statische Seite; seine Anfragen an `/api/` brauchen das Token.
 Stell ein Gateway davor, das anmeldet und das Zugriffstoken als `Authorization: Bearer`
 weiterreicht, etwa [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) mit
 `--pass-access-token` hinter Caddy oder nginx. TLS übernimmt das Gateway.

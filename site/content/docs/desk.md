@@ -7,7 +7,7 @@ weight = 20
 group = "Get started"
 +++
 
-The desk (*Schreibtisch*) is the register's web interface. `nameplated serve` serves it at
+The desk is the register's web interface. `nameplated serve` serves it at
 the same address as the [API](@/docs/api.md); it reads only through that API and can do
 nothing another system could not do as well. The desk speaks German: the labels quoted on
 this page are what you see on screen.

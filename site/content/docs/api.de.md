@@ -8,8 +8,8 @@ weight = 70
 group = "Anbinden"
 +++
 
-Alles, was der [Schreibtisch](@/docs/desk.de.md) zeigt, kommt über diese API, und
-nichts darüber hinaus: was der Schreibtisch kann, kann dein System auch. Die Beschreibung als
+Alles, was der [Desk](@/docs/desk.de.md) zeigt, kommt über diese API, und
+nichts darüber hinaus: was der Desk kann, kann dein System auch. Die Beschreibung als
 OpenAPI 3.1 liegt unter `/api/v1/openapi.json` und im Repository unter
 `services/nameplated/openapi.json`; Clients lassen sich daraus erzeugen.
 

@@ -43,9 +43,15 @@ the next state from imsys ends them.
 
 ## On the desk
 **Gateways** lists every gateway imsys reports, with filters for unknown ones, certificates,
-silent ones and foreign meters; each filter shows its count. On a gateway's page,
+silent ones and foreign meters; each filter shows its count.
+
+{{ <shot name="gateways" alt="Three gateways from imsys: one unknown to the register, one silent, one whose certificate ends and that hears a meter installed elsewhere" /> }}
+
+On a gateway's page,
 „Betrieb (imsys)" shows its last state and every meter it hears, with where the register has
 that meter installed.
+
+{{ <shot name="device-gateway" alt="Betrieb (imsys) on a gateway's page: certificate end, last contact, firmware, and a heard meter the register has installed at another place" /> }}
 
 ## Connecting imsys
 imsys delivers `de.imsys.gateway.state.changed` as a CloudEvent, signed per Standard

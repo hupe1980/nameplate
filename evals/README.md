@@ -11,10 +11,10 @@ the judges the API uses; below its gate it exits 1.
 | `nameplates/` | 300 plates | each field read as on the plate, an unreadable field left empty; the weakest field counts | 95 % |
 
 ```sh
-nameplated eval all                                     # the reference answers: 100 %
-nameplated eval questions --perturbed                        # each case gets the next one's answer: must fail
+nameplated eval all                    # the reference answers: 100 %
+nameplated eval questions --perturbed  # each case gets the next one's answer: must fail
 NAMEPLATE_MODEL=anthropic:claude-sonnet-5-5 NAMEPLATE_MODEL_KEY_FILE=… nameplated eval all
-just evals                                               # regenerate (photos included), then score
+just evals                             # regenerate (photos included), then score
 ```
 
 Without `NAMEPLATE_MODEL`, `eval` answers with `reference:evals`: a stand-in that returns each

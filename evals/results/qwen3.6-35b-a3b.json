@@ -1,0 +1,128 @@
+{
+  "date": "2026-12-15",
+  "effort": "none",
+  "machine": {
+    "arch": "aarch64",
+    "cpu": "Apple M4 Pro",
+    "memory_gib": 48,
+    "os": "macos"
+  },
+  "model": "openai:qwen3.6:35b-a3b",
+  "nameplate": "0.6.0",
+  "sets": [
+    {
+      "fields": [],
+      "gate": 90.0,
+      "misses": [
+        "questions-002: „sparte:strom ist:eingebaut hersteller:LGZ status:gültig“ statt „sparte:strom status:gültig hersteller:LGZ“",
+        "questions-003: Unanswered(QueryError { position: 19, message: \"Den Befund „abgelaufen“ kenne ich nicht. Es gibt überfällig, vorzeitig, zertifikat-abgelaufen, stumm, erp, ohne-beginn, ohne-grundlage, auftrag, gateway-unbekannt, fremder-zähler, bald, nach-frist, lager, zertifikat-endet.\", hint: None })",
+        "questions-004: „ist:eingebaut bauart:eSM* frist:..2026 hersteller:LGN“ statt „zeile:6.8 frist:..2026 hersteller:ZRI,LGZ“",
+        "questions-005: „bauart:eHZ* frist:6m ist:lager plan:nein“ statt „zeile:6.3 frist:6m ist:lager plan:nein“",
+        "questions-007: „ist:eingebaut hersteller:ITR frist:31.12.2027 befund:ohne-grundlage zeile:6.8“ statt „zeile:6.8 frist:..2027 hersteller:ITR befund:ohne-grundlage“",
+        "questions-011: „sparte:wärme frist:3m befund:bald -hersteller:EMH -hersteller:ITR -hersteller:ZRI -hersteller:ELS plan:nein“ statt „sparte:wärme frist:3m status:läuft-ab hersteller:LGZ,KAM plan:nein“",
+        "questions-013: „befund:vorzeitig plan:nein“ statt „status:vorzeitig plan:nein“",
+        "questions-017: Unanswered(QueryError { position: 65, message: \"Nach „frist:“ fehlt ein Wert.\", hint: None })",
+        "questions-018: „bauart:Balgengaszähler hersteller:EMH,ELS plan:ja“ statt „zeile:5.6.2 hersteller:EMH,ELS plan:ja“",
+        "questions-019: „sparte:gas status:ohne-frist“ statt „sparte:gas frist:keine“"
+      ],
+      "passed": false,
+      "percent": 36.0,
+      "right": 72,
+      "seconds": 190,
+      "set": "questions",
+      "total": 200
+    },
+    {
+      "fields": [],
+      "gate": 95.0,
+      "misses": [
+        "bauarten-002: Question(\"Es handelt sich bei dem HYD Ultramess C3 um einen digitalen Wärmeenergiezähler, der aufgrund der gesetzlichen Regelung in Anlage 7 der Mess- und Eichverordnung als elektronische Zusatzeinrichtung für Wärme- und Kältezähler klassifiziert wird.\") statt Row(\"7.1\")",
+        "bauarten-003: Row(\"7.2\") statt Row(\"7.1\")",
+        "bauarten-004: Row(\"5.5.3\") statt Row(\"5.5.2\")",
+        "bauarten-010: Row(\"5.5.3\") statt Row(\"5.5.2\")",
+        "bauarten-011: Row(\"5.5.1\") statt Row(\"5.5.2\")",
+        "bauarten-013: Row(\"5.6.1\") statt Row(\"5.6.4\")",
+        "bauarten-015: Row(\"5.5.3\") statt Row(\"5.5.1\")",
+        "bauarten-016: Row(\"5.6.11\") statt Row(\"5.6.4\")",
+        "bauarten-019: Row(\"5.6.11\") statt Row(\"5.6.2\")",
+        "bauarten-022: Question(\"Es ist unklar, ob der Typ 'Gallus G4 6K69' einen konventionellen mechanischen Zähler (der unter 5.6.2 oder 5.6.3 fallen würde) oder eine elektronische Zusatz-/Umwarteinrichtung darstellt, da die Typbezeichnung nicht eindeutig zwischen einem Hauptzählgerät und einer Zusatzkomponente unterscheidet.\") statt Row(\"5.6.2\")"
+      ],
+      "passed": false,
+      "percent": 55.4,
+      "right": 277,
+      "seconds": 1085,
+      "set": "bauarten",
+      "total": 500
+    },
+    {
+      "fields": [],
+      "gate": 99.0,
+      "misses": [
+        "dialects-utility-excel: 200 von 200 Zeilen anders gelesen",
+        "dialects-tab-ansi: 200 von 200 Zeilen anders gelesen",
+        "dialects-english-comma: 200 von 200 Zeilen anders gelesen",
+        "dialects-pipe-short: 200 von 200 Zeilen anders gelesen",
+        "dialects-materialstamm: 200 von 200 Zeilen anders gelesen"
+      ],
+      "passed": false,
+      "percent": 0.0,
+      "right": 0,
+      "seconds": 85,
+      "set": "dialects",
+      "total": 1000
+    },
+    {
+      "fields": [
+        {
+          "field": "flag",
+          "right": 184,
+          "total": 300
+        },
+        {
+          "field": "designation",
+          "right": 293,
+          "total": 300
+        },
+        {
+          "field": "serial",
+          "right": 287,
+          "total": 300
+        },
+        {
+          "field": "marking",
+          "right": 269,
+          "total": 300
+        },
+        {
+          "field": "approval",
+          "right": 178,
+          "total": 300
+        },
+        {
+          "field": "din",
+          "right": 218,
+          "total": 300
+        }
+      ],
+      "gate": 95.0,
+      "misses": [
+        "nameplates-001: Felder falsch gelesen",
+        "nameplates-002: Felder falsch gelesen",
+        "nameplates-004: Felder falsch gelesen",
+        "nameplates-005: Felder falsch gelesen",
+        "nameplates-006: Felder falsch gelesen",
+        "nameplates-007: Felder falsch gelesen",
+        "nameplates-008: Felder falsch gelesen",
+        "nameplates-009: Felder falsch gelesen",
+        "nameplates-010: Felder falsch gelesen",
+        "nameplates-011: Felder falsch gelesen"
+      ],
+      "passed": false,
+      "percent": 59.3,
+      "right": 88,
+      "seconds": 414,
+      "set": "nameplates",
+      "total": 300
+    }
+  ]
+}

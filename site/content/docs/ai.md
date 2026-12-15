@@ -124,7 +124,7 @@ and the notice required by Art. 50 of the EU AI Act: “KI-generiert: Vorschlag 
 Sprachmodells (Art. 50 KI-Verordnung). Prüfe ihn, bevor du ihn übernimmst.” (AI-generated:
 a language model's proposal; check it before you accept it.) The API carries the same as
 `generated: {model, disclosure}`. An accepted proposal names its origin in the device history:
-`ki:typenschild:claude-sonnet-5-5:mk` means: the nameplate check, the model, your initials.
+`ai:nameplate:claude-sonnet-5-5:mk` means: the nameplate check, the model, your initials.
 
 ## Measure before you trust
 Whether a model is good enough is measured by `nameplated eval` on four sets in `evals/`, with
@@ -153,17 +153,19 @@ next one and must fail. That proves the measurement measures.
 | Model | Date | Machine | `questions` | `bauarten` | `dialects` | `nameplates` |
 |---|---|---|---|---|---|---|
 | `reference:evals` (stand-in) | every CI run | – | 100 % | 100 % | 100 % | 100 % |
-| `openai:qwen3:8b` on Ollama, effort `none` | 12 December 2026 | Apple M4 Pro, 48 GiB | 30.0 % ✗ | 3.6 % ✗ | 0.0 % ✗ | – |
+| `openai:qwen3.6:35b-a3b` on Ollama, effort `none` | 15 December 2026 | Apple M4 Pro, 48 GiB | 36.0 % ✗ | 55.4 % ✗ | 0.0 % ✗ | 59.3 % ✗ |
+| `openai:qwen3:8b` on Ollama, effort `none` | 15 December 2026 | Apple M4 Pro, 48 GiB | 30.0 % ✗ | 33.0 % ✗ | 0.0 % ✗ | 0.0 % ✗ |
 
-A small local model without reasoning passes no gate. It writes manufacturer codes
-that do not exist (`hersteller:LAG` where Landis+Gyr's FLAG is `LGZ`), confuses `befund:` with
-`status:`, drops the `zeile:` an Anlage 7 row needs, reads every row of three exports wrongly
-and runs out of time on two more.
-The gates catch exactly that, so measure a model before you switch it on for your team.
-[`evals/results/qwen3-8b.json`](https://github.com/hupe1980/nameplate/blob/main/evals/results/qwen3-8b.json)
-holds the run for `questions` and `dialects` (nameplate 0.5.0; a first run gave 30.5 % and
-0.0 %). The `bauarten` figure comes from that first run. Larger models need more memory than
-this machine has: run the command above with yours and compare.
+Local models without reasoning pass no gate. They write manufacturer codes that do not exist
+(`hersteller:LAG` where Landis+Gyr's FLAG is `LGZ`), confuse `befund:` with `status:` and drop
+the `zeile:` an Anlage 7 row needs. In `dialects` the 35B model leaves columns unmapped or
+invents keys; the 8B model reads three exports wrongly and runs out of time on two. The 8B model
+cannot see, so every nameplate is refused; the 35B model reads the serial number and designation
+well and the approval number and flag poorly. Without a fixed temperature, `questions` varies
+by a few points between runs. The gates catch exactly that, so measure a model before you switch
+it on for your team. The reports are in
+[`evals/results/`](https://github.com/hupe1980/nameplate/tree/main/evals/results), every miss
+and field included; the site build checks that this table matches them.
 
 ## The Regelwächter
 An Eichfrist is only as good as the wording it relies on. Every step of a

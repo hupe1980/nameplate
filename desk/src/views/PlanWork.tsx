@@ -113,7 +113,7 @@ export function PlanWork({ plan }: { plan: string }) {
       </ToggleButtonGroup>
       {w.open_notes > 0 && (
         <p className="notice tone-info boxed">
-          <FindingMark code="auftrag" /> {t.work.openNotes(count(w.open_notes))}
+          <FindingMark code="auftrag" /> {t.work.openNotes(w.open_notes, count(w.open_notes))}
         </p>
       )}
       {w.left_out > 0 && <p className="meta">{t.work.leftOut(count(w.left_out))}</p>}

@@ -1,7 +1,7 @@
 +++
 title = "Abfragen"
 slug = "abfragen"
-description = "Eine Zeile findet Geräte: frist:2027 sparte:gas -hersteller:EMH. Dieselbe Abfrage im Schreibtisch, in der API, auf der Kommandozeile und per MCP."
+description = "Eine Zeile findet Geräte: frist:2027 sparte:gas -hersteller:EMH. Dieselbe Abfrage im Desk, in der API, auf der Kommandozeile und per MCP."
 weight = 35
 
 [extra]
@@ -15,7 +15,7 @@ frist:2027 sparte:gas ist:eingebaut -hersteller:EMH
 ```
 
 Das heißt: Gaszähler, deren Eichfrist 2027 endet, die eingebaut sind und nicht von EMH
-stammen. Dieselbe Zeile gilt überall gleich: im Schreibtisch unter **Geräte** (und in der
+stammen. Dieselbe Zeile gilt überall gleich: im Desk unter **Geräte** (und in der
 Adresse, `/geraete?q=…`), in der API als `GET /api/v1/devices?q=…`, auf der Kommandozeile als
 `nameplated find '…'` und für einen KI-Assistenten im Werkzeug `find_devices`. Einen Link auf
 eine Abfrage kannst du verschicken: wer ihn öffnet, sieht dieselben Geräte.
@@ -55,7 +55,7 @@ Ein Tag steht als `31.12.2027` oder `2027-12-31`. Ein Bereich schließt beide En
 ## Was nameplate gelesen hat
 
 Die Antwort nennt die Abfrage so, wie nameplate sie verstanden hat, und jede Bedingung als
-deutschen Satzteil. Im Schreibtisch stehen diese als Chips unter dem Feld; ein ✕ nimmt eine
+deutschen Satzteil. Im Desk stehen diese als Chips unter dem Feld; ein ✕ nimmt eine
 Bedingung heraus. Die Gesamtzahl steht über der Liste, die Liste lädt beim Blättern nach.
 
 {{ <shot name="devices" alt="Geräte zur Abfrage frist:2027 ist:eingebaut -hersteller:EMH, mit drei Chips und der Liste" /> }}
@@ -72,7 +72,7 @@ Abgelehnt (query-invalid): Den Schlüssel „frsit“ gibt es nicht. Es gibt fri
   ^
 ```
 
-Im Schreibtisch ist die Stelle unterstrichen, und ein Knopf setzt das vorgeschlagene Wort ein.
+Im Desk ist die Stelle unterstrichen, und ein Knopf setzt das vorgeschlagene Wort ein.
 
 {{ <shot name="devices-refused" alt="Eine abgelehnte Abfrage: frsit ist rot unterstrichen, darunter der Vorschlag frist" /> }}
 

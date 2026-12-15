@@ -46,9 +46,14 @@ the other:
 | Response | Result |
 |---|---|
 | `2xx` | `gesendet` (sent); a returned `id` becomes the work order number |
-| `400`, `409`, `422` | `abgelehnt` (rejected), with the receiver's `detail` as the reason; `409` means another request already exists under this key |
+| `400`, `422` | `abgelehnt` (rejected), with the receiver's `detail` as the reason; `422` means another request already exists under this reference |
+| `409` | the receiver is still processing the first send: ask again later, which returns its answer |
 | `401` | fetch a new token once, then like any other error |
 | anything else | retry later, after 1 s, 2 s, 4 s … at most 10 min |
+
+The answers follow the stack's REF-4. For `409`, `429` and `503`, a `Retry-After` in seconds
+sets the earliest next attempt, at most one hour. Until a request is sent, the receiver's last
+words stay on it.
 
 When you withdraw the plan, its unsent work requests become `zurückgezogen` (withdrawn). Sent
 ones are marked "beim Außendienst von Hand stornieren" (cancel manually with the field
@@ -116,6 +121,8 @@ A committed plan shows its work requests: counts per state to filter by, and for
 the time window, location, state and completed lines. A work request opens in a side panel
 with its lines, notes, outcomes and the request as JSON to copy. In shadow mode a banner at the
 top says so. The desk speaks German.
+
+{{ <shot name="plan-work" alt="A plan's two work requests after the field: one completed with an outcome to check, one cancelled" /> }}
 
 ## On the command line
 | Command | |

@@ -95,7 +95,7 @@ abgewiesen sind, und mit `2`, wenn Datei oder Profil nicht lesbar sind.
 | `nameplated work export <plan>` | die Aufträge eines Plans als JSON Lines |
 | `nameplated work receive` | eine Rückmeldung von stdin übernehmen, wie zugestellt |
 | `nameplated rederive [--apply]` | jede Frist neu herleiten; ohne `--apply` nur berichten |
-| `nameplated serve [--bind ADR] [--desk DIR] [--today TAG]` | Schreibtisch, API, MCP, Ereignisse und Aufträge ausliefern |
+| `nameplated serve [--bind ADR] [--desk DIR] [--today TAG]` | Desk, API, MCP, Ereignisse und Aufträge ausliefern |
 | `nameplated propose query '<frage>'` | eine Frage als [Abfrage](@/docs/queries.de.md), vom Modell vorgeschlagen und vom Parser geprüft; braucht `NAMEPLATE_MODEL` |
 | `nameplated propose profile DATEI [--profile P]` | ein Profil für einen Export, den `P` schlecht liest, über die ganze Datei beurteilt; Exit 1, wenn es schlechter liest |
 | `nameplated eval <satz>[,<satz>…] [--dir evals] [--perturbed] [--report DATEI]` | ein Modell auf [Eval-Sätzen](@/docs/ai.de.md#messen-bevor-du-vertraust) messen: `questions`, `bauarten`, `dialects`, `nameplates` oder `all`; Exit 1 unter der Schwelle. `--report` schreibt Modell, Rechner und Ergebnis als JSON |

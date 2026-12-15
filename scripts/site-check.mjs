@@ -1,4 +1,5 @@
-// The built site keeps its content security policy (001-eichfrist-regel/SR-001).
+// The built site keeps its content security policy (001-eichfrist-regel/SR-001), and the AI
+// page shows what the eval reports hold.
 //
 // usage: node scripts/site-check.mjs [site/public]
 //
@@ -47,8 +48,30 @@ else {
   if (!local || !existsSync(local)) fail(calculator, `the module ${wasm} is not in the build (run just wasm)`);
 }
 
+// The AI page's numbers are the committed reports' (010-nachweis/FR-006): one row per
+// report in each language, each set's figure as the report has it.
+const SETS = ["questions", "bauarten", "dialects", "nameplates"];
+const reports = readdirSync("evals/results").filter((f) => f.endsWith(".json"));
+for (const [page, comma] of [["site/content/docs/ai.md", false], ["site/content/docs/ai.de.md", true]]) {
+  const rows = readFileSync(page, "utf8").split("\n").filter((l) => l.startsWith("| `"));
+  for (const name of reports) {
+    const report = JSON.parse(readFileSync(join("evals/results", name), "utf8"));
+    const row = rows.find((l) => l.startsWith(`| \`${report.model}\``));
+    if (!row) {
+      problems.push(`${page}: no row for ${name} (${report.model})`);
+      continue;
+    }
+    const cells = row.split("|").slice(1, -1).map((c) => c.trim()).slice(-SETS.length);
+    SETS.forEach((set, i) => {
+      const r = report.sets.find((x) => x.set === set);
+      const figure = r ? `${r.percent.toFixed(1)} %`.replace(".", comma ? "," : ".") : "–";
+      if (!cells[i]?.startsWith(figure)) problems.push(`${page}: ${report.model} ${set} shows "${cells[i]}", the report ${figure}`);
+    });
+  }
+}
+
 if (problems.length) {
   console.error(problems.join("\n"));
   process.exit(1);
 }
-console.log(`${all.filter((f) => f.endsWith(".html")).length} pages: policy holds, no inline code, no markup sinks`);
+console.log(`${all.filter((f) => f.endsWith(".html")).length} pages: policy holds, no inline code, no markup sinks; ${reports.length} eval reports on the AI page`);

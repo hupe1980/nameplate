@@ -15,19 +15,19 @@ Every release ships as an image for amd64 and arm64, with the desk built in, on 
 without a shell, running as the user `nonroot`:
 
 ```sh
-docker pull ghcr.io/hupe1980/nameplate-nameplated:0.5.0
-gh attestation verify oci://ghcr.io/hupe1980/nameplate-nameplated:0.5.0 --owner hupe1980
+docker pull ghcr.io/hupe1980/nameplate-nameplated:0.6.0
+gh attestation verify oci://ghcr.io/hupe1980/nameplate-nameplated:0.6.0 --owner hupe1980
 ```
 
 The verification uses Sigstore to prove that the image was built from this repository by its
 release workflow; the SBOM and the provenance attestation (SLSA) are attached to the image
-itself. For Kubernetes or Compose, pin the digest rather than the tag; 0.5.0 is
-`ghcr.io/hupe1980/nameplate-nameplated@sha256:eebf5a5ecf73c350609562abc5c473daf1be8783a405d688fce7a86f54427d72`. The image
+itself. For Kubernetes or Compose, pin the digest rather than the tag:
+`docker buildx imagetools inspect ghcr.io/hupe1980/nameplate-nameplated:0.6.0` prints it. The image
 runs `serve`, and since it has no shell, `nameplated healthcheck` calls the probe itself.
 `nameplated schema` and `nameplated seed` run from the same image as one-off containers.
 
 ## Demo
-`just demo` starts nameplate next to fieldlink 0.5.0, both loaded with the fictitious utility
+`just demo` starts nameplate next to fieldlink 0.6.0, both loaded with the fictitious utility
 Stadtwerke Musterstadt and sharing one identity provider that issues RFC 9068 tokens:
 
 | | Address |
@@ -93,7 +93,7 @@ probe, and a probe cannot reach the desk.
 
 | Path | Response |
 |---|---|
-| `GET /livez` | `200 {"name": "nameplated", "version": "0.5.0"}` while the process is alive |
+| `GET /livez` | `200 {"name": "nameplated", "version": "0.6.0"}` while the process is alive |
 | `GET /readyz` | `200 {"ready": true, "probes": {"postgres": {"state": "up"}}, "info": {…}}`, otherwise `503` with what it is waiting for; `info.webhook` shows event delivery, `info.work` the delivery of work requests |
 
 The database is checked every five seconds. If it fails, `/readyz` turns `503`, and the API

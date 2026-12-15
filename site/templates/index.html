@@ -12,7 +12,7 @@
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "Linux, macOS, Windows, Browser",
       "inLanguage": {{ lang | json_encode() | safe }},
-      "license": "https://spdx.org/licenses/MIT.html",
+      "license": ["https://spdx.org/licenses/MIT.html", "https://spdx.org/licenses/Apache-2.0.html"],
       "softwareVersion": {{ config.extra.version | json_encode() | safe }},
       "downloadUrl": "https://crates.io/crates/nameplate",
       "author": { "@type": "Person", "name": {{ config.extra.author | json_encode() | safe }} },

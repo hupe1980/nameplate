@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-12",
+  "date": "2026-12-15",
   "effort": "none",
   "machine": {
     "arch": "aarch64",
@@ -8,46 +8,121 @@
     "os": "macos"
   },
   "model": "openai:qwen3:8b",
-  "nameplate": "0.5.0",
+  "nameplate": "0.6.0",
   "sets": [
     {
       "fields": [],
       "gate": 90.0,
       "misses": [
-        "questions-003: Unanswered(QueryError { position: 66, message: \"„hersteller:LAG“ ist kein Herstellerkürzel (FLAG), etwa „EMH“.\", hint: None })",
-        "questions-004: „plan:ja frist:..2026 sparte:wärme“ statt „zeile:6.8 frist:..2026 hersteller:ZRI,LGZ“",
+        "questions-003: Unanswered(QueryError { position: 66, message: \"„hersteller:LGZ“ ist kein Herstellerkürzel (FLAG), etwa „EMH“.\", hint: None })",
+        "questions-004: „plan:ja frist:..2026 sparte:wasser,gas,strom,wärme hersteller:ZEN,LAN“ statt „zeile:6.8 frist:..2026 hersteller:ZRI,LGZ“",
         "questions-005: „-frist:6m sparte:strom ist:lager plan:nein“ statt „zeile:6.3 frist:6m ist:lager plan:nein“",
         "questions-007: „plan:nein frist:2027 hersteller:ITR -befund:ohne-grundlage“ statt „zeile:6.8 frist:..2027 hersteller:ITR befund:ohne-grundlage“",
-        "questions-011: „sparte:wärme frist:3m befund:bald -plan:ja hersteller:LMG,KAM“ statt „sparte:wärme frist:3m status:läuft-ab hersteller:LGZ,KAM plan:nein“",
-        "questions-012: „sparte:strom,gas ist:lager -hersteller:ELS“ statt „sparte:strom,gas ist:lager hersteller:ELS“",
+        "questions-011: „sparte:wärme frist:3m befund:bald -plan:ja hersteller:LAG,KAM“ statt „sparte:wärme frist:3m status:läuft-ab hersteller:LGZ,KAM plan:nein“",
         "questions-013: „befund:vorzeitig plan:nein“ statt „status:vorzeitig plan:nein“",
         "questions-014: „-hersteller:KAM sparte:wasser zeile:5.5.1“ statt „zeile:5.5.1 -hersteller:KAM“",
         "questions-016: „sparte:gas ist:eingebaut plan:ja -befund:erp“ statt „sparte:gas ist:eingebaut plan:ja befund:erp“",
-        "questions-017: Unanswered(QueryError { position: 25, message: \"„bald“ ist weder ein Jahr noch ein Tag, etwa „2027“ oder „31.12.2027“.\", hint: None })"
+        "questions-017: „sparte:strom frist:2026 ist:eingebaut -plan:ja hersteller:EMH,LAG“ statt „zeile:6.3 frist:..2026 status:läuft-ab ist:eingebaut hersteller:EMH,LGZ plan:nein“",
+        "questions-018: „hersteller:EMH,ELS sparte:gas zeile:5.6.2 plan:ja“ statt „zeile:5.6.2 hersteller:EMH,ELS plan:ja“"
       ],
       "passed": false,
       "percent": 30.0,
       "right": 60,
-      "seconds": 218,
+      "seconds": 197,
       "set": "questions",
       "total": 200
+    },
+    {
+      "fields": [],
+      "gate": 95.0,
+      "misses": [
+        "bauarten-004: Row(\"5.5.1\") statt Row(\"5.5.2\")",
+        "bauarten-010: Row(\"5.5.3\") statt Row(\"5.5.2\")",
+        "bauarten-011: Row(\"5.5.3\") statt Row(\"5.5.2\")",
+        "bauarten-012: Row(\"6.3\") statt Row(\"6.1\")",
+        "bauarten-013: Question(\"Das Gerät ist ein Gaszähler gemäß der Identifikationsnummer und der Sparte 'Gas'.\") statt Row(\"5.6.4\")",
+        "bauarten-014: Row(\"5.5.5\") statt Row(\"5.5.1\")",
+        "bauarten-015: Row(\"5.5.5\") statt Row(\"5.5.1\")",
+        "bauarten-016: Question(\"Das Gerät ist ein Gaszähler mit der Typbezeichnung BK-G16 6B99, der in der Sparte Gas eingestuft ist.\") statt Row(\"5.6.4\")",
+        "bauarten-017: Question(\"Das Gerät ist ein Stromzähler mit elektronischer Auslesung.\") statt Row(\"6.3\")",
+        "bauarten-018: Row(\"5.5.3\") statt Row(\"5.5.1\")"
+      ],
+      "passed": false,
+      "percent": 33.0,
+      "right": 165,
+      "seconds": 1172,
+      "set": "bauarten",
+      "total": 500
     },
     {
       "fields": [],
       "gate": 99.0,
       "misses": [
         "dialects-utility-excel: Model(Timeout)",
-        "dialects-tab-ansi: Model(Timeout)",
+        "dialects-tab-ansi: 200 von 200 Zeilen anders gelesen",
         "dialects-english-comma: 200 von 200 Zeilen anders gelesen",
-        "dialects-pipe-short: 200 von 200 Zeilen anders gelesen",
+        "dialects-pipe-short: Model(Timeout)",
         "dialects-materialstamm: 200 von 200 Zeilen anders gelesen"
       ],
       "passed": false,
       "percent": 0.0,
       "right": 0,
-      "seconds": 243,
+      "seconds": 226,
       "set": "dialects",
       "total": 1000
+    },
+    {
+      "fields": [
+        {
+          "field": "flag",
+          "right": 0,
+          "total": 300
+        },
+        {
+          "field": "designation",
+          "right": 0,
+          "total": 300
+        },
+        {
+          "field": "serial",
+          "right": 0,
+          "total": 300
+        },
+        {
+          "field": "marking",
+          "right": 0,
+          "total": 300
+        },
+        {
+          "field": "approval",
+          "right": 0,
+          "total": 300
+        },
+        {
+          "field": "din",
+          "right": 0,
+          "total": 300
+        }
+      ],
+      "gate": 95.0,
+      "misses": [
+        "nameplates-001: Model(Refused)",
+        "nameplates-002: Model(Refused)",
+        "nameplates-003: Model(Refused)",
+        "nameplates-004: Model(Refused)",
+        "nameplates-005: Model(Refused)",
+        "nameplates-006: Model(Refused)",
+        "nameplates-007: Model(Refused)",
+        "nameplates-008: Model(Refused)",
+        "nameplates-009: Model(Refused)",
+        "nameplates-010: Model(Refused)"
+      ],
+      "passed": false,
+      "percent": 0.0,
+      "right": 0,
+      "seconds": 2,
+      "set": "nameplates",
+      "total": 300
     }
   ]
 }

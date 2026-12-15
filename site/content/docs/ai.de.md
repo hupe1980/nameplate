@@ -19,7 +19,7 @@ berechnen kann es nicht verlässlich. Deshalb nutzt nameplate ein Modell nur an 
 3. **Du übernimmst**, oder nicht. Kein Vorschlag schreibt etwas ins Register.
 
 Die Frist, das Los, den Plan und die Befunde rechnet nameplate selbst, mit oder ohne Modell.
-**Ohne Modell fehlt nichts außer den Vorschlägen**: der Schreibtisch zeigt dann keinen
+**Ohne Modell fehlt nichts außer den Vorschlägen**: der Desk zeigt dann keinen
 KI-Knopf, die API antwortet `501`.
 
 ## Einrichten
@@ -52,7 +52,7 @@ schreibt nameplate in keine Antwort und kein Log. Alle Einstellungen stehen unte
 [Betrieb](@/docs/operations.de.md#einstellungen).
 
 Zum Ausprobieren ohne Anbieter und ohne Netz gibt es `reference:evals`: ein Ersatzmodell, das
-mit den Referenzantworten der Eval-Sätze antwortet. `just serve-ai` startet den Schreibtisch
+mit den Referenzantworten der Eval-Sätze antwortet. `just serve-ai` startet den Desk
 damit auf Port 8081.
 
 ## Fragen
@@ -64,7 +64,7 @@ gewöhnliche Abfrage: du siehst sie als Bedingungen, änderst sie und teilst ihr
 
 {{ <shot name="ai-question" alt="Die Frage „Gaszähler, deren Frist 2027 endet“ als Abfrage sparte:gas frist:2027, mit KI-Hinweis und den gefundenen Geräten" /> }}
 
-Lehnt nameplate eine Abfrage ab, die du selbst geschrieben hast, bietet der Schreibtisch an,
+Lehnt nameplate eine Abfrage ab, die du selbst geschrieben hast, bietet der Desk an,
 sie als Frage zu stellen.
 
 ## Profil vorschlagen
@@ -122,16 +122,16 @@ einem ERP-Export oft schon.
 
 Auftragsverarbeiter ist ein Modell, das bei dir läuft oder für das du einen Vertrag zur
 Auftragsverarbeitung hast. Erklärst du es mit `NAMEPLATE_MODEL_PROCESSOR=true`, sieht es Zeilen
-und Fotos. Ohne die Erklärung bietet der Schreibtisch die Prüfung des Typenschilds nicht an, und
+und Fotos. Ohne die Erklärung bietet der Desk die Prüfung des Typenschilds nicht an, und
 die API antwortet `403 processor-required`.
 
 ## Gekennzeichnet
 
-Was ein Modell geschrieben hat, steht im Schreibtisch in Violett, mit „✦ KI-Vorschlag“, dem
+Was ein Modell geschrieben hat, steht im Desk in Violett, mit „✦ KI-Vorschlag“, dem
 Namen des Modells und dem Hinweis nach Art. 50 der KI-Verordnung: „KI-generiert: Vorschlag
 eines Sprachmodells (Art. 50 KI-Verordnung). Prüfe ihn, bevor du ihn übernimmst.“ Die API
 trägt dasselbe als `generated: {model, disclosure}`. Ein übernommener Vorschlag nennt im
-Lebenslauf seine Herkunft: `ki:typenschild:claude-sonnet-5-5:mk` heißt Typenschild, Modell,
+Lebenslauf seine Herkunft: `ai:nameplate:claude-sonnet-5-5:mk` heißt Typenschild, Modell,
 dein Kürzel.
 
 ## Messen, bevor du vertraust
@@ -162,18 +162,20 @@ Antwort des nächsten und muss durchfallen. So ist sicher, dass die Messung miss
 | Modell | Datum | Rechner | `questions` | `bauarten` | `dialects` | `nameplates` |
 |---|---|---|---|---|---|---|
 | `reference:evals` (Ersatzmodell) | jeder CI-Lauf | – | 100 % | 100 % | 100 % | 100 % |
-| `openai:qwen3:8b` über Ollama, Effort `none` | 12.12.2026 | Apple M4 Pro, 48 GiB | 30,0 % ✗ | 3,6 % ✗ | 0,0 % ✗ | – |
+| `openai:qwen3.6:35b-a3b` über Ollama, Effort `none` | 15.12.2026 | Apple M4 Pro, 48 GiB | 36,0 % ✗ | 55,4 % ✗ | 0,0 % ✗ | 59,3 % ✗ |
+| `openai:qwen3:8b` über Ollama, Effort `none` | 15.12.2026 | Apple M4 Pro, 48 GiB | 30,0 % ✗ | 33,0 % ✗ | 0,0 % ✗ | 0,0 % ✗ |
 
-Ein kleines lokales Modell ohne Nachdenken besteht keine Schwelle. Es schreibt
-Herstellerkürzel, die es nicht gibt (`hersteller:LAG`, wo das FLAG von Landis+Gyr `LGZ` ist),
-verwechselt `befund:` mit `status:`, lässt die `zeile:` weg, die eine Zeile der Anlage 7 braucht,
-liest jede Zeile dreier Exporte falsch und läuft bei zwei weiteren in die Zeitgrenze.
-Genau das fangen die Schwellen ab: miss ein
-Modell, bevor du es für dein Team einschaltest.
-[`evals/results/qwen3-8b.json`](https://github.com/hupe1980/nameplate/blob/main/evals/results/qwen3-8b.json)
-enthält den Lauf für `questions` und `dialects` (nameplate 0.5.0; ein erster Lauf ergab 30,5 %
-und 0,0 %). Der Wert für `bauarten` stammt aus diesem ersten Lauf. Größere Modelle brauchen mehr
-Speicher, als dieser Rechner hat: führ den Befehl oben mit deinem aus und vergleiche.
+Lokale Modelle ohne Nachdenken bestehen keine Schwelle. Sie schreiben Herstellerkürzel, die es
+nicht gibt (`hersteller:LAG`, wo das FLAG von Landis+Gyr `LGZ` ist), verwechseln `befund:` mit
+`status:` und lassen die `zeile:` weg, die eine Zeile der Anlage 7 braucht. Bei `dialects` lässt
+das 35B-Modell Spalten unzugeordnet oder erfindet Schlüssel; das 8B-Modell liest drei Exporte
+falsch und läuft bei zweien in die Zeitgrenze. Das 8B-Modell kann nicht sehen, also lehnt es
+jedes Typenschild ab; das 35B-Modell liest Seriennummer und Bezeichnung gut, Zulassungsnummer
+und FLAG schlecht. Ohne feste Temperatur schwankt `questions` zwischen Läufen um ein paar Punkte.
+Genau das fangen die Schwellen ab: miss ein Modell, bevor du es für dein Team einschaltest. Die
+Berichte liegen in
+[`evals/results/`](https://github.com/hupe1980/nameplate/tree/main/evals/results), mit jedem
+Fehlgriff und Feld; der Site-Build prüft, dass diese Tabelle zu ihnen passt.
 
 ## Der Regelwächter
 

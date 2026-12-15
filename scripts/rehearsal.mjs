@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Roadmap step 1 of the Open Utility Stack, rehearsed against `just demo`: nameplate plans a
-// meter exchange, fieldlink 0.5.0 carries it out, the outcome comes back into the register.
+// meter exchange, fieldlink 0.6.0 carries it out, the outcome comes back into the register.
 //
 //   node scripts/rehearsal.mjs [nameplate] [fieldlink]
 //
@@ -46,7 +46,7 @@ async function call(base, method, path, { token, body, type, headers = {} } = {}
     json = text ? JSON.parse(text) : null;
   } catch {}
   if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${text.slice(0, 600)}`);
-  return { status: r.status, json, replayed: r.headers.get("idempotent-replayed") === "true" };
+  return { status: r.status, json };
 }
 const np = (method, path, opts) => call(nameplate, method, path, opts).then((r) => r.json);
 const fl = (method, path, opts) => call(fieldlink, method, path, opts).then((r) => r.json);
@@ -115,8 +115,9 @@ const repeat = await call(fieldlink, "POST", "/api/v1/workOrder", {
   type: "application/json",
   headers: { "idempotency-key": again.reference },
 });
-const same = repeat.json.work_order?.id === again.work_order;
-say(`    ${again.reference} noch einmal gesendet: ${same ? "derselbe Arbeitsauftrag" : "ein anderer!"}${repeat.replayed ? ", die erste Antwort wiederholt" : ""}.`);
+// REF-4: a repeat is 200 with the work order as it is now.
+const same = repeat.status === 200 && (repeat.json.work_order?.id ?? repeat.json.id) === again.work_order;
+say(`    ${again.reference} noch einmal gesendet: ${same ? "200, derselbe Arbeitsauftrag" : `${repeat.status}, ein anderer!`}.`);
 
 // 3 · The field.
 const pkg = (await fl("GET", "/api/v1/packages?state=proposed", { token: coordinator })).items.find(

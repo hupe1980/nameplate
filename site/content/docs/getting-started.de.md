@@ -1,7 +1,7 @@
 +++
 title = "Einstieg"
 slug = "einstieg"
-description = "In fünf Minuten vom leeren Rechner zum Register mit 48.000 Zählern: Datenbank, Schema, Musterstadt, Schreibtisch."
+description = "In fünf Minuten vom leeren Rechner zum Register mit 48.000 Zählern: Datenbank, Schema, Musterstadt, Desk."
 weight = 10
 
 [extra]
@@ -9,14 +9,15 @@ group = "Loslegen"
 +++
 
 Du brauchst Rust 1.94.1 oder neuer, Node.js 26 oder neuer und Docker (oder ein eigenes
-PostgreSQL 18). `just doctor` sagt dir, was fehlt.
+PostgreSQL 18). `just doctor` sagt dir, was fehlt; `just dev` erledigt die Schritte 1 bis 4 in
+einem Zug, den Desk mit Hot Reload.
 
 ## 1. Holen und bauen
 
 ```sh
 git clone https://github.com/hupe1980/nameplate && cd nameplate
 cargo build --release -p nameplated
-(cd desk && npm ci && npm run build)     # der Schreibtisch, nach desk/dist
+(cd desk && npm ci && npm run build)     # der Desk, nach desk/dist
 ```
 
 ## 2. Die Datenbank
@@ -45,7 +46,7 @@ festen Seed reproduzierbar.
 ./target/release/nameplated seed         # ×1, Seed 1; --scale 20 für knapp eine Million
 ```
 
-## 4. Der Schreibtisch
+## 4. Der Desk
 
 ```sh
 ./target/release/nameplated serve

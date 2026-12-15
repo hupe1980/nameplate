@@ -7,9 +7,10 @@
 //! `client_reference`) and a bearer token from the operator's OAuth client-credentials
 //! grant (`NAMEPLATE_WORK_TOKEN_URL`, `_CLIENT_ID`, `_CLIENT_SECRET[_FILE]`, `_SCOPE`).
 //!
-//! A 2xx answer marks the request `sent` (and keeps a returned work order id); `400`, `409`
-//! or `422` marks it `rejected` with the receiver's reason; a `401` drops the token once;
-//! anything else is tried again after the [`Backoff`]. Endpoints are `https://`, or
+//! Answers follow the stack's REF-4. A 2xx marks the request `sent` (and keeps a returned
+//! work order id); `400` or `422` marks it `rejected` with the receiver's reason; a `401`
+//! drops the token once; a `409` (the first is still being processed) and anything else is
+//! tried again after the [`Backoff`], or after `Retry-After` when that is longer. Endpoints are `https://`, or
 //! `http://` to this machine or a host in `NAMEPLATE_ALLOW_HOSTS`; redirects are not followed.
 
 use std::time::{Duration, Instant};
@@ -225,8 +226,12 @@ enum Answer {
     Taken(Option<String>),
     Refused(String),
     Unauthorized,
-    Retry(String),
+    /// Try again: the receiver's words, and its `Retry-After` when it gave one.
+    Retry(String, Option<Duration>),
 }
+
+/// The longest `Retry-After` honoured: a receiver cannot park a request for longer.
+const RETRY_AFTER_CAP: Duration = Duration::from_secs(3600);
 
 #[derive(Deserialize)]
 struct Taken {
@@ -267,28 +272,55 @@ async fn post(client: &reqwest::Client, s: &Sender, token: &str, reference: &str
     let r = match r {
         Ok(r) => r,
         // Without the URL: its path may hold a token.
-        Err(e) => return Answer::Retry(e.without_url().to_string()),
+        Err(e) => return Answer::Retry(e.without_url().to_string(), None),
     };
     let status = r.status();
+    let after = r.headers().get(reqwest::header::RETRY_AFTER).and_then(|v| retry_after(v.as_bytes()));
     let body = r.bytes().await.unwrap_or_default();
-    answer(status, &body)
+    match answer(status, &body) {
+        Answer::Retry(why, None)
+            if matches!(
+                status,
+                StatusCode::CONFLICT | StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE
+            ) =>
+        {
+            Answer::Retry(why, after)
+        }
+        a => a,
+    }
 }
 
-/// What an answer means. `409` under an `Idempotency-Key` is another body under a key
-/// already used: sending again cannot help, so it is a refusal like `400` and `422`.
+/// `Retry-After` as delta-seconds (RFC 9110 § 10.2.3), at most [`RETRY_AFTER_CAP`]. The
+/// date form and anything else is ignored: the backoff holds.
+fn retry_after(v: &[u8]) -> Option<Duration> {
+    let v = std::str::from_utf8(v).ok()?.trim();
+    if v.is_empty() || !v.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    // All digits: too large to parse means larger than the cap.
+    Some(v.parse::<u64>().map_or(RETRY_AFTER_CAP, Duration::from_secs).min(RETRY_AFTER_CAP))
+}
+
+/// What an answer means, under REF-4: `400` and `422` are final; `409` says the first send
+/// is still being processed, so asking again later gets its answer.
 fn answer(status: StatusCode, body: &[u8]) -> Answer {
+    let why = || {
+        let words = serde_json::from_slice::<Refusal>(body).ok().and_then(|p| p.detail.or(p.title));
+        let code = format!("HTTP {}", status.as_u16());
+        clip(&words.map_or(code.clone(), |w| format!("{code}: {w}")), 300)
+    };
     match status {
         s if s.is_success() => {
             let t: Option<Taken> = serde_json::from_slice(body).ok();
             let id = t.and_then(|t| t.work_order.map(|o| o.id).or(t.id)).map(|id| clip(&id, 128));
             Answer::Taken(id.filter(|i| !i.is_empty()))
         }
-        StatusCode::BAD_REQUEST | StatusCode::CONFLICT | StatusCode::UNPROCESSABLE_ENTITY => {
-            let why = serde_json::from_slice::<Refusal>(body).ok().and_then(|p| p.detail.or(p.title));
-            Answer::Refused(clip(&why.unwrap_or_else(|| format!("HTTP {}", status.as_u16())), 300))
+        StatusCode::BAD_REQUEST | StatusCode::UNPROCESSABLE_ENTITY => {
+            let words = serde_json::from_slice::<Refusal>(body).ok().and_then(|p| p.detail.or(p.title));
+            Answer::Refused(clip(&words.unwrap_or_else(|| format!("HTTP {}", status.as_u16())), 300))
         }
         StatusCode::UNAUTHORIZED => Answer::Unauthorized,
-        s => Answer::Retry(format!("HTTP {}", s.as_u16())),
+        _ => Answer::Retry(why(), None),
     }
 }
 
@@ -323,7 +355,7 @@ async fn turn(
                     fresh.0
                 }
                 Err(e) => {
-                    answer = Answer::Retry(e);
+                    answer = Answer::Retry(e, None);
                     break;
                 }
             },
@@ -360,13 +392,13 @@ async fn turn(
             tracing::warn!(%reference, %reason, "work: rejected");
             Turn::Rejected
         }
-        Answer::Unauthorized | Answer::Retry(_) => {
-            let error = match answer {
-                Answer::Retry(e) => clip(&e, 300),
-                _ => "HTTP 401".to_owned(),
+        Answer::Unauthorized | Answer::Retry(..) => {
+            let (error, floor) = match answer {
+                Answer::Retry(e, after) => (clip(&e, 300), after),
+                _ => ("HTTP 401".to_owned(), None),
             };
             let attempts = u32::try_from(attempts).unwrap_or(0).saturating_add(1);
-            let wait = s.backoff.after(attempts);
+            let wait = s.backoff.after(attempts).max(floor.unwrap_or_default());
             sqlx::query(
                 "UPDATE work_request SET attempts = $2, last_error = $3, \
                  next_attempt = now() + make_interval(secs => $4) WHERE reference = $1",
@@ -440,23 +472,49 @@ mod tests {
         assert!(!format!("{s:?}").contains(SECRET));
         assert_eq!(
             post(&c, &s, "t", "nameplate:plan/P-1/0001", "{}").await,
-            Answer::Retry("HTTP 307".into())
+            Answer::Retry("HTTP 307".into(), None)
         );
     }
 
+    /// REF-4: 400 and 422 final, 409 tried again [010-nachweis/SR-002].
     #[test]
     fn each_answer_means_one_thing() {
         let refused =
             |s: u16| answer(StatusCode::from_u16(s).unwrap(), r#"{"detail":"Zähler unbekannt"}"#.as_bytes());
-        for s in [400, 409, 422] {
+        for s in [400, 422] {
             assert_eq!(refused(s), Answer::Refused("Zähler unbekannt".into()), "{s}");
         }
-        assert_eq!(answer(StatusCode::CONFLICT, b""), Answer::Refused("HTTP 409".into()));
+        // REF-4: the first send is still being processed; ask again later.
+        assert_eq!(refused(409), Answer::Retry("HTTP 409: Zähler unbekannt".into(), None));
+        assert_eq!(answer(StatusCode::CONFLICT, b""), Answer::Retry("HTTP 409".into(), None));
         assert_eq!(answer(StatusCode::CREATED, br#"{"id":"wo-1"}"#), Answer::Taken(Some("wo-1".into())));
         assert_eq!(answer(StatusCode::ACCEPTED, b""), Answer::Taken(None));
         assert_eq!(answer(StatusCode::UNAUTHORIZED, b""), Answer::Unauthorized);
         for s in [403, 404, 429, 500, 503] {
-            assert_eq!(refused(s), Answer::Retry(format!("HTTP {s}")), "{s}");
+            assert_eq!(refused(s), Answer::Retry(format!("HTTP {s}: Zähler unbekannt"), None), "{s}");
+        }
+        assert_eq!(answer(StatusCode::BAD_GATEWAY, b"<html>"), Answer::Retry("HTTP 502".into(), None));
+    }
+
+    /// [010-nachweis/SR-003]
+    #[test]
+    fn a_receivers_words_are_one_short_line() {
+        let detail = format!(r#"{{"detail":"<script>{}\nx"}}"#, "a".repeat(500));
+        let Answer::Retry(why, _) = answer(StatusCode::CONFLICT, detail.as_bytes()) else { panic!() };
+        assert_eq!(why.chars().count(), 300);
+        assert!(why.starts_with("HTTP 409: <script>"));
+        assert!(!why.chars().any(char::is_control));
+    }
+
+    /// [010-nachweis/SR-001]
+    #[test]
+    fn retry_after_is_seconds_and_bounded() {
+        assert_eq!(retry_after(b"30"), Some(Duration::from_secs(30)));
+        assert_eq!(retry_after(b" 0 "), Some(Duration::ZERO));
+        assert_eq!(retry_after(b"7200"), Some(RETRY_AFTER_CAP));
+        assert_eq!(retry_after(b"99999999999999999999999"), Some(RETRY_AFTER_CAP));
+        for v in [&b"-5"[..], b"", b"1.5", b"Wed, 21 Oct 2026 07:28:00 GMT", b"soon", b"\xff"] {
+            assert_eq!(retry_after(v), None, "{}", String::from_utf8_lossy(v));
         }
     }
 }

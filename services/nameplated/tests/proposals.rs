@@ -305,10 +305,7 @@ async fn a_proposal_that_is_no_profile_is_invalid() {
 async fn a_bauart_the_model_cannot_place_comes_back_as_a_question() {
     let db = db_or_skip!();
     let ask = "Ist der BK-G4 T ein Balgengaszähler bis 10 m³/h?";
-    let model = scripted(
-        vec![("Typ: BK-G4 T\n", json!({"row": null, "exempt": null, "question": ask, "reason": "Unklar."}))],
-        false,
-    );
+    let model = scripted(vec![("Typ: BK-G4 T\n", json!({"reason": ask, "verdict": "question"}))], false);
     let (app, r) = setup(&db, Some(model)).await;
     let (s, p) = post(&app, "/api/v1/proposals/bauart", json!({"bauart": r.gas})).await;
     assert_eq!(s, StatusCode::OK, "{p}");
@@ -324,13 +321,8 @@ async fn a_bauart_the_model_cannot_place_comes_back_as_a_question() {
 #[tokio::test]
 async fn a_bauart_row_is_judged_against_its_devices_and_confirmed_as_a_correction() {
     let db = db_or_skip!();
-    let model = scripted(
-        vec![(
-            "Typ: BK-G4 T\n",
-            json!({"row": "6.3", "exempt": null, "question": null, "reason": "Elektronisch."}),
-        )],
-        false,
-    );
+    let model =
+        scripted(vec![("Typ: BK-G4 T\n", json!({"reason": "Elektronisch.", "verdict": "6.3"}))], false);
     let (app, r) = setup(&db, Some(model)).await;
     let before = facts(&db).await;
     let (s, p) = post(&app, "/api/v1/proposals/bauart", json!({"bauart": r.gas})).await;

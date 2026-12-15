@@ -480,7 +480,8 @@ export const de = {
     sending: (to: string) => `Aufträge gehen an ${to}.`,
     filter: "Nach Zustand filtern",
     all: "alle",
-    openNotes: (n: string) => `${n} Zeilen mit offenen Hinweisen`,
+    openNotes: (n: number, shown: string) =>
+      n === 1 ? "1 Zeile mit offenen Hinweisen" : `${shown} Zeilen mit offenen Hinweisen`,
     leftOut: (n: string) =>
       `${n} Geräte ohne Auftrag: Ihre Bauart hat keine Zeile der Anlage 7. Ohne Zeile kein Medium für den Auftrag.`,
     none: "Keine Aufträge in diesem Zustand.",
@@ -776,7 +777,7 @@ export const de = {
   } as Record<string, string>,
   loading: "Lädt …",
   footer: "Eichfristen nach MessEV § 34 und Anlage 7, hergeleitet aus den erfassten Fakten.",
-  footerLink: "Wie der Schreibtisch rechnet",
+  footerLink: "Wie der Desk rechnet",
 } as const;
 
 export const t = de;

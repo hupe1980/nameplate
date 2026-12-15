@@ -26,7 +26,7 @@
 
 <section class="band" aria-labelledby="desk">
   <div class="wrap">
-    <p class="eyebrow">Der Schreibtisch</p>
+    <p class="eyebrow">Der Desk</p>
     <h2 id="desk">Wann welche Zähler fällig werden, auf einen Blick</h2>
     <p class="lede">Der Fristenhorizont zeigt die Wellen deines Bestands, je Bauart und Jahr. Ein Klick führt zur Liste, ein zweiter zum Gerät und seiner Herleitung.</p>
     {{<shot name="horizon" alt="Fristenhorizont von Stadtwerke Musterstadt: 1.988 Geräte überfällig, die größte Welle 2027" eager={true} />}}
@@ -75,7 +75,7 @@
     <div class="feature-text">
       <p class="eyebrow">Abfragen</p>
       <h3>Eine Zeile findet jedes Gerät</h3>
-      <p><code>frist:2027 sparte:gas -ist:lager</code>: dieselbe Abfrage im Schreibtisch, in der API, auf der Kommandozeile und für KI-Assistenten. Was nameplate nicht versteht, lehnt es ab und zeigt die Stelle, statt zu raten.</p>
+      <p><code>frist:2027 sparte:gas -ist:lager</code>: dieselbe Abfrage im Desk, in der API, auf der Kommandozeile und für KI-Assistenten. Was nameplate nicht versteht, lehnt es ab und zeigt die Stelle, statt zu raten.</p>
       <p><a href="{{ get_url(path='@/docs/queries.md') | safe }}">Abfragen →</a></p>
     </div>
     {{<shot name="devices" alt="Geräte zur Abfrage frist:2027 ist:eingebaut -hersteller:EMH, mit Chips und Liste" />}}
@@ -93,7 +93,7 @@
     <div class="feature-text">
       <p class="eyebrow">Suche</p>
       <h3>⌘K findet jedes Gerät und jeden Platz</h3>
-      <p>Gerätenummer, Seriennummer, DIN-43863-5-Nummer, MeLo-ID oder die Kennung aus deinem ERP: ein Feld für alles. Der Schreibtisch lässt sich ganz mit der Tastatur bedienen und erfüllt WCAG 2.2 AA, hell wie dunkel.</p>
+      <p>Gerätenummer, Seriennummer, DIN-43863-5-Nummer, MeLo-ID oder die Kennung aus deinem ERP: ein Feld für alles. Der Desk lässt sich ganz mit der Tastatur bedienen und erfüllt WCAG 2.2 AA, hell wie dunkel.</p>
     </div>
     {{<shot name="palette" alt="Befehlspalette mit der Suche nach DE9999" />}}
   </div>
@@ -133,7 +133,7 @@
   <h2 id="ways">Drei Wege, dieselbe Antwort</h2>
   <ol class="cards three">
     <li><a href="{{ get_url(path='@/calculator.md') | safe }}"><strong>Im Browser</strong><span>Eine Frist, ein Los, eine Losnummer. Das Rechenmodul läuft als WebAssembly auf deinem Gerät; nichts wird gesendet.</span></a></li>
-    <li><a href="{{ get_url(path='@/docs/getting-started.md') | safe }}"><strong>Im Register</strong><span>Dein ganzer Bestand als Fakten, in PostgreSQL. Der Schreibtisch, die API und MCP lesen dieselbe Herleitung.</span></a></li>
+    <li><a href="{{ get_url(path='@/docs/getting-started.md') | safe }}"><strong>Im Register</strong><span>Dein ganzer Bestand als Fakten, in PostgreSQL. Der Desk, die API und MCP lesen dieselbe Herleitung.</span></a></li>
     <li><a href="{{ get_url(path='@/docs/command-line.md') | safe }}"><strong>Auf der Kommandozeile</strong><span><code>nameplate eichfrist 6.3 M19</code>, für Skripte und Stichproben, auch als Rust-Bibliothek.</span></a></li>
   </ol>
 </section>

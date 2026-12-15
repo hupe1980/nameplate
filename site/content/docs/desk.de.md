@@ -1,14 +1,14 @@
 +++
-title = "Schreibtisch"
-slug = "schreibtisch"
-description = "Fristenhorizont, Befunde, Geräte, Platz, Pläne, Aufträge, Lose, Gateways und Abgleich: was der Schreibtisch zeigt und wie du ihn mit Maus, Tastatur und Zeitreise bedienst."
+title = "Desk"
+slug = "desk"
+description = "Fristenhorizont, Befunde, Geräte, Platz, Pläne, Aufträge, Lose, Gateways und Abgleich: was der Desk zeigt und wie du ihn mit Maus, Tastatur und Zeitreise bedienst."
 weight = 20
 
 [extra]
 group = "Loslegen"
 +++
 
-Der Schreibtisch ist die Oberfläche des Registers. `nameplated serve` liefert ihn unter
+Der Desk ist die Oberfläche des Registers. `nameplated serve` liefert ihn unter
 derselben Adresse wie die [API](@/docs/api.de.md) aus; er liest nur über diese API und kann
 nichts, was ein anderes System nicht auch könnte.
 
@@ -88,7 +88,7 @@ die gestrichelte Kapazität (rot schraffiert: ein Monat mit Geräten nach Frist)
 Szenarien, jedes mit „Übernehmen". Gespeichert wird ein Entwurf erst mit „Als Entwurf
 speichern", festgeschrieben mit deinem Kürzel. Ein festgeschriebener Plan zeigt seine Wellen,
 die offenen Besuche laut Plan und laut Register, die nächsten Besuche und seine
-[Aufträge](@/docs/work-requests.de.md#auf-dem-schreibtisch).
+[Aufträge](@/docs/work-requests.de.md#auf-dem-desk).
 
 ## Lose
 
@@ -143,10 +143,10 @@ Empfänger genau, was du gesehen hast.
 
 ## Barrierefreiheit und Sicherheit
 
-Der Schreibtisch erfüllt WCAG 2.2 AA in hellem und dunklem Modus; ein Browser-Test prüft
+Der Desk erfüllt WCAG 2.2 AA in hellem und dunklem Modus; ein Browser-Test prüft
 jede Seite mit axe. Farbe trägt nie allein eine Aussage: jeder Zustand hat ein Wort und ein
 Zeichen. Text aus Fakten erscheint immer als Text: wer `<script>` als Gerätenummer erfasst,
 sieht `<script>`. Die Content Security Policy lässt nur Skripte vom eigenen Ursprung zu und
 Stile nur mit der Nonce der Seite; kein Inline-Skript läuft.
 
-Der Schreibtisch spricht Deutsch, mit „du", Daten wie 31.12.2026 und Zahlen wie 53.464.
+Der Desk spricht Deutsch, mit „du", Daten wie 31.12.2026 und Zahlen wie 53.464.

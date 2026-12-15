@@ -384,13 +384,7 @@ fn terms(q: &str) -> Option<Vec<String>> {
 }
 
 fn answer_of(r: &Value) -> Option<BauartAnswer> {
-    let s = |k: &str| r[k].as_str().map(str::to_owned);
-    match (s("row"), s("exempt"), s("question")) {
-        (Some(x), None, None) => Some(BauartAnswer::Row(x)),
-        (None, Some(x), None) => Some(BauartAnswer::Exempt(x)),
-        (None, None, Some(x)) => Some(BauartAnswer::Question(x)),
-        _ => None,
-    }
+    ask::verdict(r["verdict"].as_str()?, r["reason"].as_str().unwrap_or_default())
 }
 
 /// The same row, or both an exemption, or both a question: the wording may differ.

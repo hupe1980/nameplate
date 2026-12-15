@@ -55,5 +55,5 @@ MessEV and GM-VA SPV with their dates. When a provision changes, the rule versio
 a stored answer shows which version it was computed under.
 
 ```console
-Regelstand: nameplate 0.5.0 · metering 0.36 · MessEG 23.10.2024 · MessEV 11.12.2024 · GM-VA SPV 07.11.2023
+Regelstand: nameplate 0.6.0 · metering 0.36 · MessEG 23.10.2024 · MessEV 11.12.2024 · GM-VA SPV 07.11.2023
 ```

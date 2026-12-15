@@ -9,7 +9,8 @@ group = "Get started"
 
 This page takes you from a clean checkout to a running register with sample data, then
 records one fact of your own. You need Rust 1.94.1 or newer, Node.js 26 or newer and Docker
-(or your own PostgreSQL 18). `just doctor` tells you what is missing.
+(or your own PostgreSQL 18). `just doctor` tells you what is missing; `just dev` does steps 1
+to 4 in one go, with the desk on hot reload.
 
 ## 1. Fetch and build
 ```sh

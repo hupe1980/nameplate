@@ -10,7 +10,9 @@ msrv := "1.94.1"
 wasm_built := "target/wasm32-unknown-unknown/wasm/nameplate_wasm.wasm"
 
 # The compose database: the owner applies the schema, nameplated runs as the app role.
-pg := "postgres://{role}:{role}@127.0.0.1:55434/nameplate"
+# NAMEPLATE_POSTGRES_PORT moves it when 55434 is taken.
+pg_port := env("NAMEPLATE_POSTGRES_PORT", "55434")
+pg := "postgres://{role}:{role}@127.0.0.1:" + pg_port + "/nameplate"
 owner_url := replace(pg, "{role}", "nameplate_owner")
 app_url := replace(pg, "{role}", "nameplate_app")
 wasm_site := "site/static/wasm/nameplate.wasm"
@@ -28,7 +30,7 @@ doctor:
     missing=0
     need() { if command -v "$1" >/dev/null 2>&1; then echo "✓ $1"; else echo "✗ $1: $2"; missing=1; fi; }
     need cargo "install Rust from https://rustup.rs"
-    need node "install Node.js 22 or later from https://nodejs.org"
+    need node "install Node.js 26 or later from https://nodejs.org"
     need zola "install zola 0.23 (https://www.getzola.org), for the site only"
     need cargo-deny "cargo install cargo-deny"
     need docker "install Docker (or Podman with compose) for PostgreSQL 18"
@@ -95,7 +97,7 @@ deny:
 
 # ── The register ─────────────────────────────────────────────────────────────
 
-# 🐘 Start PostgreSQL 18 on 127.0.0.1:55434
+# 🐘 Start PostgreSQL 18 on 127.0.0.1:55434 (NAMEPLATE_POSTGRES_PORT)
 db-up:
     docker compose up -d --wait
 
@@ -124,7 +126,7 @@ serve today="2026-11-02": desk-build
 gateway-example:
     NAMEPLATE_GATEWAY_HOOK_SECRET={{dev_gateway_secret}} node scripts/gateway-example.mjs
 
-# 🚚 nameplate and fieldlink 0.5.0 side by side (Compose): desk :8080, fieldlink :8090
+# 🚚 nameplate and fieldlink 0.6.0 side by side (Compose): desk :8080, fieldlink :8090
 demo:
     docker compose -f deploy/demo/compose.yaml up -d --wait
 
@@ -165,6 +167,18 @@ desk-build:
 
 # ⚡ The desk with hot reload, against a running nameplated
 desk-dev:
+    cd desk && npm run dev
+
+# ⚡ Database, schema, Musterstadt (once), daemon :8080, desk with hot reload :5173
+dev today="2026-11-02": db-up schema
+    #!/usr/bin/env bash
+    set -euo pipefail
+    NAMEPLATE_DATABASE_URL={{app_url}} cargo run -q --release -p nameplated -- seed --once --on {{today}}
+    [ -d desk/node_modules ] || (cd desk && npm ci)
+    [ -d desk/dist ] || (cd desk && npm run build)
+    NAMEPLATE_DATABASE_URL={{app_url}} NAMEPLATE_HOOKS_BIND=127.0.0.1:8280 NAMEPLATE_GATEWAY_HOOK_SECRET={{dev_gateway_secret}} cargo run -q -p nameplated -- serve --today {{today}} &
+    daemon=$!
+    trap 'kill $daemon 2>/dev/null' EXIT
     cd desk && npm run dev
 
 # 🎭 Browser tests against a running `just serve` and `just serve-ai`

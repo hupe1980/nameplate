@@ -21,7 +21,7 @@ in der Datei, heißt das nicht, dass es ausgebaut ist.
 
 ## In fünf Schritten
 
-1. Im [Schreibtisch](@/docs/desk.de.md) auf **Abgleich**, das Profil wählen
+1. Im [Desk](@/docs/desk.de.md) auf **Abgleich**, das Profil wählen
    (`standard` oder `sap-isu`), die CSV-Datei hineinziehen.
 2. Die Vorschau lesen: die Zahlen je Klasse, die neuen Bauarten, die abgewiesenen Zeilen
    nach Grund, die Änderungen Feld für Feld.
@@ -173,7 +173,7 @@ auskommentiert zum Ausfüllen.
 
 Den Vorschlag von `nameplate profile` füllst du von Hand: die Codetabellen, und was es nicht
 erkennt. Mit einem [Modell](@/docs/ai.de.md) füllt das Modell sie aus, und nameplate prüft das
-Ergebnis. Wirft die Vorschau viele Zeilen ab, bietet der Schreibtisch **✦ Profil vorschlagen**
+Ergebnis. Wirft die Vorschau viele Zeilen ab, bietet der Desk **✦ Profil vorschlagen**
 an; auf der Kommandozeile heißt es `nameplated propose profile`.
 
 nameplate liest dann **die ganze Datei mit beiden Profilen**: wie viele Zeilen das alte und

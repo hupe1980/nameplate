@@ -64,3 +64,17 @@ fn the_demo_publishes_on_this_machine_only() {
     assert!(ports >= 3, "the desk, the hooks and fieldlink are published");
     assert!(DEMO.contains("every key and password here is public"), "the demo says its keys are public");
 }
+
+/// Every image the demo pulls is pinned by digest; nameplate's own is built from this checkout
+/// or pulled by its release tag (010-nachweis/SR-004).
+#[test]
+fn the_demo_pulls_by_digest() {
+    let images: Vec<&str> = DEMO.lines().filter_map(|l| l.trim().strip_prefix("image: ")).collect();
+    assert!(images.len() >= 4, "{images:?}");
+    for image in images {
+        if image.starts_with("ghcr.io/hupe1980/nameplate-nameplated:") {
+            continue;
+        }
+        assert!(image.contains("@sha256:"), "not pinned by digest: {image}");
+    }
+}
